@@ -102,6 +102,11 @@
       background-color: var(--accent-hover);
     }
 
+    .btn-accent:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
     [data-theme="dark"] .btn-accent {
       color: #161615;
     }
@@ -350,7 +355,15 @@
       color: var(--accent);
     }
 
-    /* Toast animation */
+    .spin-slow {
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
     .toast-enter {
       animation: toastSlideUp 0.22s ease forwards;
     }
@@ -368,12 +381,11 @@
   </style>
 </head>
 <body class="min-h-screen">
-  <!-- Reading Progress Indicator (visible in Reader view) -->
+  <!-- Reading Progress Indicator -->
   <div id="readingProgressBar" class="progress-bar hidden" aria-hidden="true"></div>
 
   <!-- ================= LIBRARY VIEW ================= -->
   <div id="libraryView" class="min-h-screen flex flex-col">
-    <!-- Top Header -->
     <header class="sticky top-0 z-30 border-b border-theme backdrop-blur-md" style="background-color: color-mix(in srgb, var(--bg-page) 88%, transparent);">
       <div class="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
@@ -385,7 +397,23 @@
           <span class="font-semibold text-lg tracking-tight text-main truncate">Folio</span>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <!-- Manual Refresh Sync (visible when connected) -->
+          <button id="quickSyncBtn" type="button" class="hidden icon-btn w-9 h-9 rounded-lg items-center justify-center" title="Sync now with GitHub" aria-label="Sync now with GitHub">
+            <svg id="quickSyncIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+              <path d="M3 3v5h5"/>
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+              <path d="M16 16h5v5"/>
+            </svg>
+          </button>
+
+          <!-- GitHub Sync Settings Button -->
+          <button id="openSyncModalBtn" type="button" class="icon-btn h-9 px-2.5 rounded-lg text-xs font-medium flex items-center gap-1.5 border border-theme" title="GitHub Sync settings" aria-label="GitHub Sync settings">
+            <span id="syncStatusDot" class="w-2 h-2 rounded-full shrink-0" style="background-color: var(--text-muted);"></span>
+            <span id="syncBtnLabel" class="hidden sm:inline">Sync</span>
+          </button>
+
           <button id="libraryThemeBtn" type="button" class="icon-btn w-9 h-9 rounded-lg flex items-center justify-center" title="Switch theme" aria-label="Switch theme">
             <svg id="libraryThemeIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="4"/>
@@ -403,9 +431,7 @@
       </div>
     </header>
 
-    <!-- Main Library Content -->
     <main class="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
-      <!-- Tabs & Search Row -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-theme pb-3 mb-6">
         <div class="flex items-center gap-6" role="tablist" aria-label="Reading lists">
           <button id="tabUnread" type="button" role="tab" aria-selected="true" class="nav-tab active pb-3 -mb-3 text-sm font-medium flex items-center gap-2">
@@ -427,10 +453,8 @@
         </div>
       </div>
 
-      <!-- Article List -->
       <div id="articleList" class="space-y-3"></div>
 
-      <!-- Empty State -->
       <div id="emptyState" class="hidden text-center py-16 px-4">
         <div class="w-12 h-12 rounded-2xl subtle-bg text-dim mx-auto mb-4 flex items-center justify-center">
           <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -448,14 +472,13 @@
     </main>
 
     <footer class="max-w-3xl w-full mx-auto px-4 sm:px-6 py-5 border-t border-theme flex flex-wrap items-center justify-between gap-2 text-xs text-dim">
-      <span>Saved locally in your browser</span>
+      <span id="footerSyncStatus">Saved locally in your browser</span>
       <span>Press <kbd class="px-1.5 py-0.5 rounded subtle-bg text-sub font-mono text-[11px]">N</kbd> to save an article</span>
     </footer>
   </div>
 
   <!-- ================= READER VIEW ================= -->
   <div id="readerView" class="hidden min-h-screen flex flex-col">
-    <!-- Minimal Sticky Reader Bar -->
     <header class="sticky top-0 z-30 border-b border-theme backdrop-blur-md" style="background-color: color-mix(in srgb, var(--bg-page) 90%, transparent);">
       <div class="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
         <button id="backToLibraryBtn" type="button" class="icon-btn h-9 px-2.5 -ml-2 rounded-lg text-sm font-medium flex items-center gap-1.5 shrink-0">
@@ -497,7 +520,6 @@
               <button id="resetFormatBtn" type="button" class="text-xs text-sub hover:text-main underline underline-offset-2">Reset</button>
             </div>
 
-            <!-- Theme -->
             <div class="mb-4">
               <div class="text-xs text-sub mb-2">Theme</div>
               <div class="grid grid-cols-3 gap-2">
@@ -507,7 +529,6 @@
               </div>
             </div>
 
-            <!-- Font Family -->
             <div class="mb-4">
               <div class="text-xs text-sub mb-2">Typeface</div>
               <div class="grid grid-cols-3 gap-1 p-1 rounded-lg subtle-bg">
@@ -517,7 +538,6 @@
               </div>
             </div>
 
-            <!-- Font Size -->
             <div class="mb-4">
               <div class="flex items-center justify-between text-xs text-sub mb-2">
                 <span>Font size</span>
@@ -529,7 +549,6 @@
               </div>
             </div>
 
-            <!-- Line Spacing -->
             <div class="mb-4">
               <div class="text-xs text-sub mb-2">Line spacing</div>
               <div class="grid grid-cols-3 gap-1 p-1 rounded-lg subtle-bg">
@@ -539,7 +558,6 @@
               </div>
             </div>
 
-            <!-- Page Width & Alignment -->
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <div class="text-xs text-sub mb-2">Width</div>
@@ -562,7 +580,6 @@
       </div>
     </header>
 
-    <!-- Article Canvas -->
     <main class="reader-shell flex-1 px-5 sm:px-8 pt-10 sm:pt-14 pb-24" id="readerShell">
       <article class="reader-container">
         <header class="mb-8 sm:mb-10 pb-6 border-b border-theme">
@@ -573,7 +590,6 @@
 
         <div id="readerBody" class="reader-prose"></div>
 
-        <!-- Calm End-of-Article Footer -->
         <footer class="mt-14 pt-8 border-t border-theme flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div class="text-xs text-dim space-y-1">
             <div id="readerFooterStats"></div>
@@ -605,7 +621,6 @@
         </button>
       </div>
 
-      <!-- Mode Switcher (hidden when editing) -->
       <div id="saveModeTabs" class="px-5 pt-4">
         <div class="grid grid-cols-2 gap-1 p-1 rounded-lg subtle-bg">
           <button id="modeUrlBtn" type="button" class="seg-btn active h-8 rounded-md text-xs font-medium">Fetch from URL</button>
@@ -614,7 +629,6 @@
       </div>
 
       <div class="p-5 overflow-y-auto flex-1">
-        <!-- URL Fetch Panel -->
         <form id="urlFetchForm" class="space-y-4">
           <div>
             <label for="fetchUrlInput" class="block text-xs font-medium text-sub mb-1.5">Article URL</label>
@@ -635,7 +649,6 @@
           </div>
         </form>
 
-        <!-- Paste / Edit Article Panel -->
         <form id="pasteArticleForm" class="hidden space-y-3.5">
           <div>
             <label for="articleTitleInput" class="block text-xs font-medium text-sub mb-1">Title *</label>
@@ -667,6 +680,65 @@
     </div>
   </div>
 
+  <!-- ================= GITHUB SYNC SETTINGS MODAL ================= -->
+  <div id="syncModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background-color: rgba(0, 0, 0, 0.48);" role="dialog" aria-modal="true" aria-labelledby="syncModalTitle">
+    <div class="surface border rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 border-b border-theme flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-sub" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+          </svg>
+          <h2 id="syncModalTitle" class="text-base font-semibold text-main">GitHub Sync</h2>
+        </div>
+        <button id="closeSyncModalBtn" type="button" class="icon-btn w-8 h-8 rounded-lg flex items-center justify-center" aria-label="Close sync modal">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto flex-1 space-y-4">
+        <p class="text-xs text-sub leading-relaxed">
+          Sync your reading list, articles, and formatting preferences across devices using a <strong>private GitHub repository</strong>. Folio stores an index in <code class="px-1 py-0.5 rounded subtle-bg">library.json</code> and each article in <code class="px-1 py-0.5 rounded subtle-bg">articles/&lt;id&gt;.json</code>.
+        </p>
+
+        <div id="syncModalStatusBox" class="hidden rounded-lg p-3 text-xs border border-theme subtle-bg text-main"></div>
+
+        <form id="syncSettingsForm" class="space-y-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label for="ghRepoInput" class="block text-xs font-medium text-sub mb-1">Repository (owner/repo) *</label>
+              <input id="ghRepoInput" type="text" required placeholder="username/folio-data" autocomplete="off" spellcheck="false" class="input-field w-full h-9 px-3 rounded-lg text-sm font-mono" />
+            </div>
+            <div>
+              <label for="ghBranchInput" class="block text-xs font-medium text-sub mb-1">Branch</label>
+              <input id="ghBranchInput" type="text" value="main" placeholder="main" autocomplete="off" spellcheck="false" class="input-field w-full h-9 px-3 rounded-lg text-sm font-mono" />
+            </div>
+          </div>
+
+          <div>
+            <label for="ghTokenInput" class="block text-xs font-medium text-sub mb-1">Personal Access Token (Fine-grained PAT) *</label>
+            <div class="relative">
+              <input id="ghTokenInput" type="password" required placeholder="github_pat_..." autocomplete="off" spellcheck="false" class="input-field w-full h-9 pl-3 pr-14 rounded-lg text-sm font-mono" />
+              <button id="toggleTokenVisBtn" type="button" class="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-sub hover:text-main px-1.5 py-0.5 rounded">Show</button>
+            </div>
+            <p class="text-[11px] text-dim mt-1.5 leading-relaxed">
+              Scope the token only to your private data repo with <strong>Contents: Read and write</strong>. It stays in this browser's local storage and is sent only to GitHub.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-theme">
+            <button id="disconnectSyncBtn" type="button" class="hidden h-9 px-3 rounded-lg text-xs font-medium text-red-600 hover:bg-red-500/10 transition-colors">Disconnect</button>
+            <div class="flex items-center gap-2 ml-auto">
+              <button id="cancelSyncBtn" type="button" class="h-9 px-3.5 rounded-lg text-sm text-sub hover:text-main">Cancel</button>
+              <button id="saveSyncBtn" type="submit" class="btn-accent h-9 px-4 rounded-lg text-sm font-medium">Connect &amp; Sync</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- ================= DELETE CONFIRMATION MODAL ================= -->
   <div id="deleteModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background-color: rgba(0, 0, 0, 0.48);" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
     <div class="surface border rounded-2xl w-full max-w-sm p-5 shadow-2xl">
@@ -688,6 +760,7 @@
 
       const STORAGE_ARTICLES_KEY = 'folio_read_later_articles_v1';
       const STORAGE_PREFS_KEY = 'folio_read_later_prefs_v1';
+      const STORAGE_SYNC_KEY = 'folio_github_sync_config_v1';
 
       const DEFAULT_PREFS = {
         theme: 'light',
@@ -712,7 +785,10 @@
           source: 'Sample Essay',
           url: '',
           savedAt: Date.now() - 1000 * 60 * 60 * 5,
+          updatedAt: Date.now() - 1000 * 60 * 60 * 5,
           archived: false,
+          tags: [],
+          highlights: [],
           content: `Most of the web is built to keep your eyes moving rather than settling. Sidebars pulse with trending links, sticky headers claim a fifth of the screen, and newsletter modals arrive before you have finished the opening paragraph. Reading in that environment feels less like sitting in a chair with a book and more like trying to hold a conversation in a crowded train station.
 
 When you strip away the chrome and leave only well-proportioned type on a quiet surface, something subtle changes in how your mind receives a sentence. You stop skimming for takeaways and start noticing cadence, qualification, and argument.
@@ -742,7 +818,10 @@ Try opening the **Aa** menu in the top-right corner while reading this piece. Sw
           source: 'Sample Essay',
           url: '',
           savedAt: Date.now() - 1000 * 60 * 60 * 28,
+          updatedAt: Date.now() - 1000 * 60 * 60 * 28,
           archived: false,
+          tags: [],
+          highlights: [],
           content: `Long before browser tabs and cloud notebooks, readers kept commonplace books: bound volumes where they copied out passages, observations, proverbs, and counterarguments from everything they read. John Locke even published a small indexing method for them in 1685, convinced that memory alone was too leaky a vessel for a lifetime of reading.
 
 The discipline was never about hoarding information. Because copying a paragraph by hand took time, you had to decide whether an idea was worth the ink.
@@ -768,7 +847,10 @@ Even a lightweight reading app can support this mindset: save what deserves your
           source: 'Sample Essay',
           url: '',
           savedAt: Date.now() - 1000 * 60 * 60 * 72,
+          updatedAt: Date.now() - 1000 * 60 * 60 * 72,
           archived: true,
+          tags: [],
+          highlights: [],
           content: `Early desktop software borrowed metaphors freely from the physical desk: folders, documents, margins, and pages. Yet as the web matured into an application platform, the humble reading page was gradually reshaped into an attention funnel.
 
 Paper had one accidental superpower: it could not interrupt you. Once a book was open in your hands, the page stayed still until you turned it.
@@ -785,7 +867,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
         }
       ];
 
-      // ---------- Safe Storage Helpers ----------
+      const SAMPLE_IDS = new Set(SAMPLE_ARTICLES.map((a) => a.id));
+
       function loadFromStorage(key, fallback) {
         try {
           const raw = window.localStorage.getItem(key);
@@ -805,26 +888,66 @@ Everything else can wait until you actually miss it. Starting with the basics en
         }
       }
 
-      // ---------- State ----------
+      function removeFromStorage(key) {
+        try {
+          window.localStorage.removeItem(key);
+        } catch (err) {
+          // Ignore storage restrictions
+        }
+      }
+
+      function utf8ToBase64(str) {
+        const bytes = new TextEncoder().encode(str);
+        let binary = '';
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+        }
+        return btoa(binary);
+      }
+
+      function base64ToUtf8(b64) {
+        const cleaned = String(b64 || '').replace(/\s/g, '');
+        const binary = atob(cleaned);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        return new TextDecoder().decode(bytes);
+      }
+
       const storedArticles = loadFromStorage(STORAGE_ARTICLES_KEY, null);
-      let articles = Array.isArray(storedArticles) ? storedArticles : SAMPLE_ARTICLES.map((a) => ({ ...a }));
+      let articles = Array.isArray(storedArticles)
+        ? storedArticles.map((a) => Object.assign({ tags: [], highlights: [], updatedAt: a.savedAt || Date.now() }, a))
+        : SAMPLE_ARTICLES.map((a) => ({ ...a }));
       if (!Array.isArray(storedArticles)) {
         saveToStorage(STORAGE_ARTICLES_KEY, articles);
       }
 
       let prefs = Object.assign({}, DEFAULT_PREFS, loadFromStorage(STORAGE_PREFS_KEY, {}));
-      let activeTab = 'unread'; // 'unread' | 'archived'
+      let syncConfig = loadFromStorage(STORAGE_SYNC_KEY, null);
+      let syncState = syncConfig ? 'connected' : 'disconnected';
+      let lastSyncError = '';
+      let prefsSyncTimer = null;
+
+      let activeTab = 'unread';
       let searchQuery = '';
       let currentArticleId = null;
       let editingArticleId = null;
       let pendingDeleteId = null;
       let toastTimer = null;
 
-      // ---------- DOM References ----------
       const readingProgressBar = document.getElementById('readingProgressBar');
       const libraryView = document.getElementById('libraryView');
       const readerView = document.getElementById('readerView');
       const readerShell = document.getElementById('readerShell');
+
+      const quickSyncBtn = document.getElementById('quickSyncBtn');
+      const quickSyncIcon = document.getElementById('quickSyncIcon');
+      const openSyncModalBtn = document.getElementById('openSyncModalBtn');
+      const syncStatusDot = document.getElementById('syncStatusDot');
+      const syncBtnLabel = document.getElementById('syncBtnLabel');
+      const footerSyncStatus = document.getElementById('footerSyncStatus');
 
       const libraryThemeBtn = document.getElementById('libraryThemeBtn');
       const openSaveModalBtn = document.getElementById('openSaveModalBtn');
@@ -884,6 +1007,18 @@ Everything else can wait until you actually miss it. Starting with the basics en
       const cancelPasteBtn = document.getElementById('cancelPasteBtn');
       const pasteSubmitBtn = document.getElementById('pasteSubmitBtn');
 
+      const syncModal = document.getElementById('syncModal');
+      const closeSyncModalBtn = document.getElementById('closeSyncModalBtn');
+      const syncModalStatusBox = document.getElementById('syncModalStatusBox');
+      const syncSettingsForm = document.getElementById('syncSettingsForm');
+      const ghRepoInput = document.getElementById('ghRepoInput');
+      const ghBranchInput = document.getElementById('ghBranchInput');
+      const ghTokenInput = document.getElementById('ghTokenInput');
+      const toggleTokenVisBtn = document.getElementById('toggleTokenVisBtn');
+      const disconnectSyncBtn = document.getElementById('disconnectSyncBtn');
+      const cancelSyncBtn = document.getElementById('cancelSyncBtn');
+      const saveSyncBtn = document.getElementById('saveSyncBtn');
+
       const deleteModal = document.getElementById('deleteModal');
       const deleteModalMessage = document.getElementById('deleteModalMessage');
       const cancelDeleteBtn = document.getElementById('cancelDeleteBtn');
@@ -891,7 +1026,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
       const toastEl = document.getElementById('toast');
 
-      // ---------- Utility Functions ----------
       function escapeHtml(str) {
         return String(str || '')
           .replace(/&/g, '&amp;')
@@ -943,6 +1077,15 @@ Everything else can wait until you actually miss it. Starting with the basics en
         }
       }
 
+      function formatSyncTime(ts) {
+        if (!ts) return '';
+        try {
+          return new Date(ts).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+        } catch (err) {
+          return '';
+        }
+      }
+
       function showToast(message) {
         if (toastTimer) clearTimeout(toastTimer);
         toastEl.textContent = message;
@@ -951,17 +1094,367 @@ Everything else can wait until you actually miss it. Starting with the basics en
         toastEl.classList.add('toast-enter');
         toastTimer = setTimeout(() => {
           toastEl.classList.add('hidden');
-        }, 2600);
+        }, 2800);
       }
 
-      // ---------- Safe Markdown / Plain Text to Clean Reader HTML ----------
+      function buildLibraryIndexPayload() {
+        return {
+          version: 1,
+          updatedAt: Date.now(),
+          prefs: Object.assign({}, prefs),
+          items: articles.map((a) => ({
+            id: a.id,
+            title: a.title || 'Untitled',
+            author: a.author || '',
+            source: a.source || extractDomain(a.url) || 'Saved Article',
+            url: a.url || '',
+            savedAt: a.savedAt || Date.now(),
+            updatedAt: a.updatedAt || a.savedAt || Date.now(),
+            archived: Boolean(a.archived),
+            excerpt: a.content ? stripMarkdownForExcerpt(a.content).slice(0, 220) : (a.excerpt || ''),
+            wordCount: a.content ? getWordCount(a.content) : (a.wordCount || 0),
+            readingTime: a.content ? getReadingTimeMinutes(a.content) : (a.readingTime || 1),
+            tags: Array.isArray(a.tags) ? a.tags : []
+          }))
+        };
+      }
+
+      function buildArticleFilePayload(article) {
+        return {
+          id: article.id,
+          title: article.title || 'Untitled',
+          author: article.author || '',
+          source: article.source || extractDomain(article.url) || 'Saved Article',
+          url: article.url || '',
+          savedAt: article.savedAt || Date.now(),
+          updatedAt: article.updatedAt || Date.now(),
+          archived: Boolean(article.archived),
+          content: article.content || '',
+          tags: Array.isArray(article.tags) ? article.tags : [],
+          highlights: Array.isArray(article.highlights) ? article.highlights : []
+        };
+      }
+
+      function isSyncConfigured() {
+        return Boolean(syncConfig && syncConfig.owner && syncConfig.repo && syncConfig.token);
+      }
+
+      function getGitHubHeaders(token) {
+        return {
+          Accept: 'application/vnd.github+json',
+          Authorization: 'Bearer ' + token,
+          'X-GitHub-Api-Version': '2022-11-28'
+        };
+      }
+
+      async function ghVerifyRepo(cfg) {
+        const res = await fetch(`https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}`, {
+          method: 'GET',
+          headers: getGitHubHeaders(cfg.token)
+        });
+        if (res.status === 401) throw new Error('Invalid or expired GitHub token.');
+        if (res.status === 404) throw new Error('Repository not found or token lacks access to it.');
+        if (!res.ok) throw new Error('GitHub returned status ' + res.status + '.');
+        return res.json();
+      }
+
+      async function ghGetJsonFile(cfg, path) {
+        const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+        const branchQuery = cfg.branch ? '?ref=' + encodeURIComponent(cfg.branch) : '';
+        const res = await fetch(
+          `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${encodedPath}${branchQuery}`,
+          {
+            method: 'GET',
+            headers: getGitHubHeaders(cfg.token),
+            cache: 'no-store'
+          }
+        );
+        if (res.status === 404) return null;
+        if (res.status === 401) throw new Error('GitHub token is unauthorized.');
+        if (!res.ok) throw new Error('Could not read ' + path + ' (HTTP ' + res.status + ').');
+
+        const payload = await res.json();
+        if (!payload || !payload.content) return { data: null, sha: payload ? payload.sha : null };
+        const decoded = base64ToUtf8(payload.content);
+        return { data: JSON.parse(decoded), sha: payload.sha };
+      }
+
+      async function ghPutJsonFile(cfg, path, jsonObj, message, retryOnConflict = true) {
+        const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+        let sha = null;
+        try {
+          const existing = await ghGetJsonFile(cfg, path);
+          if (existing && existing.sha) sha = existing.sha;
+        } catch (err) {
+          // Proceed if 404 or empty repo
+        }
+
+        const body = {
+          message,
+          content: utf8ToBase64(JSON.stringify(jsonObj, null, 2)),
+          branch: cfg.branch || 'main'
+        };
+        if (sha) body.sha = sha;
+
+        const res = await fetch(
+          `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${encodedPath}`,
+          {
+            method: 'PUT',
+            headers: Object.assign({ 'Content-Type': 'application/json' }, getGitHubHeaders(cfg.token)),
+            body: JSON.stringify(body)
+          }
+        );
+
+        if (res.status === 409 && retryOnConflict) {
+          return ghPutJsonFile(cfg, path, jsonObj, message, false);
+        }
+        if (res.status === 401 || res.status === 403) {
+          throw new Error('Token does not have Contents: Read and write permission.');
+        }
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.message || ('GitHub write failed (HTTP ' + res.status + ').'));
+        }
+        return res.json();
+      }
+
+      async function ghDeleteFile(cfg, path, message) {
+        const existing = await ghGetJsonFile(cfg, path);
+        if (!existing || !existing.sha) return;
+
+        const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+        const res = await fetch(
+          `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${encodedPath}`,
+          {
+            method: 'DELETE',
+            headers: Object.assign({ 'Content-Type': 'application/json' }, getGitHubHeaders(cfg.token)),
+            body: JSON.stringify({
+              message,
+              sha: existing.sha,
+              branch: cfg.branch || 'main'
+            })
+          }
+        );
+        if (!res.ok && res.status !== 404) {
+          throw new Error('Could not delete ' + path + ' on GitHub (HTTP ' + res.status + ').');
+        }
+      }
+
+      function updateSyncUI() {
+        if (!isSyncConfigured()) {
+          syncState = 'disconnected';
+          syncStatusDot.style.backgroundColor = 'var(--text-muted)';
+          syncBtnLabel.textContent = 'Sync';
+          quickSyncBtn.classList.add('hidden');
+          quickSyncBtn.classList.remove('flex');
+          quickSyncIcon.classList.remove('spin-slow');
+          footerSyncStatus.textContent = 'Saved locally in your browser';
+          return;
+        }
+
+        quickSyncBtn.classList.remove('hidden');
+        quickSyncBtn.classList.add('flex');
+
+        const repoFull = syncConfig.owner + '/' + syncConfig.repo;
+        if (syncState === 'syncing') {
+          syncStatusDot.style.backgroundColor = '#d97706';
+          syncBtnLabel.textContent = 'Syncing';
+          quickSyncIcon.classList.add('spin-slow');
+          footerSyncStatus.textContent = 'Syncing with ' + repoFull + '...';
+        } else if (syncState === 'error') {
+          syncStatusDot.style.backgroundColor = '#dc2626';
+          syncBtnLabel.textContent = 'Sync Error';
+          quickSyncIcon.classList.remove('spin-slow');
+          footerSyncStatus.textContent = 'Sync error (' + repoFull + ')';
+        } else {
+          syncStatusDot.style.backgroundColor = '#16a34a';
+          syncBtnLabel.textContent = 'Synced';
+          quickSyncIcon.classList.remove('spin-slow');
+          const t = formatSyncTime(syncConfig.lastSyncedAt);
+          footerSyncStatus.textContent = 'Synced with ' + repoFull + (t ? ' · ' + t : '');
+        }
+      }
+
+      function markSyncSuccess() {
+        if (!syncConfig) return;
+        syncConfig.lastSyncedAt = Date.now();
+        saveToStorage(STORAGE_SYNC_KEY, syncConfig);
+        syncState = 'connected';
+        lastSyncError = '';
+        updateSyncUI();
+      }
+
+      function markSyncError(err) {
+        syncState = 'error';
+        lastSyncError = err && err.message ? err.message : 'Sync failed';
+        updateSyncUI();
+      }
+
+      async function pullFromGitHub(options = { silent: false, pushLocalIfMissing: false }) {
+        if (!isSyncConfigured()) return;
+        syncState = 'syncing';
+        updateSyncUI();
+
+        try {
+          const remote = await ghGetJsonFile(syncConfig, 'library.json');
+
+          if (!remote || !remote.data) {
+            if (options.pushLocalIfMissing) {
+              for (const article of articles) {
+                if (article.content) {
+                  await ghPutJsonFile(
+                    syncConfig,
+                    'articles/' + article.id + '.json',
+                    buildArticleFilePayload(article),
+                    'Add article: ' + (article.title || article.id)
+                  );
+                }
+              }
+              await ghPutJsonFile(syncConfig, 'library.json', buildLibraryIndexPayload(), 'Initialize Folio library');
+              markSyncSuccess();
+              if (!options.silent) showToast('Connected & uploaded library to GitHub');
+              return;
+            }
+            markSyncSuccess();
+            return;
+          }
+
+          const remoteData = remote.data;
+          const remoteItems = Array.isArray(remoteData.items) ? remoteData.items : [];
+
+          if (remoteData.prefs && typeof remoteData.prefs === 'object') {
+            prefs = Object.assign({}, DEFAULT_PREFS, remoteData.prefs);
+            applyPreferences(false);
+          }
+
+          const localById = new Map(articles.map((a) => [a.id, a]));
+          const remoteIds = new Set(remoteItems.map((r) => r.id));
+          const merged = [];
+
+          for (const rItem of remoteItems) {
+            const local = localById.get(rItem.id);
+            const useLocalContent = local && local.content && (local.updatedAt || 0) >= (rItem.updatedAt || 0);
+            merged.push({
+              id: rItem.id,
+              title: rItem.title,
+              author: rItem.author || '',
+              source: rItem.source || extractDomain(rItem.url) || 'Saved Article',
+              url: rItem.url || '',
+              savedAt: rItem.savedAt || Date.now(),
+              updatedAt: rItem.updatedAt || rItem.savedAt || Date.now(),
+              archived: Boolean(rItem.archived),
+              excerpt: rItem.excerpt || '',
+              wordCount: rItem.wordCount || 0,
+              readingTime: rItem.readingTime || 1,
+              tags: Array.isArray(rItem.tags) ? rItem.tags : [],
+              highlights: local && Array.isArray(local.highlights) ? local.highlights : [],
+              content: useLocalContent ? local.content : ''
+            });
+          }
+
+          const localOnly = options.pushLocalIfMissing
+            ? articles.filter((a) => !remoteIds.has(a.id) && !SAMPLE_IDS.has(a.id))
+            : [];
+
+          if (localOnly.length > 0) {
+            for (const a of localOnly) {
+              merged.unshift(a);
+              if (a.content) {
+                await ghPutJsonFile(
+                  syncConfig,
+                  'articles/' + a.id + '.json',
+                  buildArticleFilePayload(a),
+                  'Sync local article: ' + (a.title || a.id)
+                );
+              }
+            }
+          }
+
+          articles = merged;
+          saveToStorage(STORAGE_ARTICLES_KEY, articles);
+
+          if (localOnly.length > 0) {
+            await ghPutJsonFile(syncConfig, 'library.json', buildLibraryIndexPayload(), 'Merge local articles into library');
+          }
+
+          markSyncSuccess();
+          renderLibrary();
+          if (!options.silent) showToast('Synced with GitHub');
+        } catch (err) {
+          markSyncError(err);
+          if (!options.silent) showToast('Sync failed: ' + lastSyncError);
+        }
+      }
+
+      async function syncArticleUpsert(article, commitMessage) {
+        if (!isSyncConfigured()) return;
+        syncState = 'syncing';
+        updateSyncUI();
+        try {
+          if (article && article.content) {
+            await ghPutJsonFile(
+              syncConfig,
+              'articles/' + article.id + '.json',
+              buildArticleFilePayload(article),
+              commitMessage || ('Save article: ' + article.title)
+            );
+          }
+          await ghPutJsonFile(
+            syncConfig,
+            'library.json',
+            buildLibraryIndexPayload(),
+            commitMessage || 'Update Folio library'
+          );
+          markSyncSuccess();
+        } catch (err) {
+          markSyncError(err);
+          showToast('Saved locally (GitHub sync failed)');
+        }
+      }
+
+      async function syncLibraryIndexOnly(commitMessage) {
+        if (!isSyncConfigured()) return;
+        syncState = 'syncing';
+        updateSyncUI();
+        try {
+          await ghPutJsonFile(
+            syncConfig,
+            'library.json',
+            buildLibraryIndexPayload(),
+            commitMessage || 'Update Folio library'
+          );
+          markSyncSuccess();
+        } catch (err) {
+          markSyncError(err);
+        }
+      }
+
+      async function syncArticleDelete(articleId, title) {
+        if (!isSyncConfigured()) return;
+        syncState = 'syncing';
+        updateSyncUI();
+        try {
+          await ghDeleteFile(syncConfig, 'articles/' + articleId + '.json', 'Delete article: ' + (title || articleId));
+          await ghPutJsonFile(syncConfig, 'library.json', buildLibraryIndexPayload(), 'Remove article from library');
+          markSyncSuccess();
+        } catch (err) {
+          markSyncError(err);
+          showToast('Deleted locally (GitHub sync failed)');
+        }
+      }
+
+      function schedulePrefsSync() {
+        if (!isSyncConfigured()) return;
+        if (prefsSyncTimer) clearTimeout(prefsSyncTimer);
+        prefsSyncTimer = setTimeout(() => {
+          syncLibraryIndexOnly('Update reader preferences');
+        }, 1200);
+      }
+
       function formatInlineMarkdown(raw) {
         let s = escapeHtml(raw);
-        // Inline code
         s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
-        // Links [text](https://...)
         s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-        // Bold & italic
         s = s.replace(/\*\*\*([^*]+)\*\*\*/g, '<strong><em>$1</em></strong>');
         s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
         s = s.replace(/__([^_]+)__/g, '<strong>$1</strong>');
@@ -975,7 +1468,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const html = [];
         let inCodeBlock = false;
         let codeBuffer = [];
-        let listType = null; // 'ul' | 'ol'
+        let listType = null;
         let quoteBuffer = [];
         let paraBuffer = [];
 
@@ -1007,7 +1500,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
           const line = lines[i];
           const trimmed = line.trim();
 
-          // Fenced code blocks
           if (trimmed.startsWith('```')) {
             if (!inCodeBlock) {
               flushPara();
@@ -1028,7 +1520,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
             continue;
           }
 
-          // Blank line
           if (!trimmed) {
             flushPara();
             flushList();
@@ -1036,7 +1527,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
             continue;
           }
 
-          // Horizontal rule
           if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
             flushPara();
             flushList();
@@ -1045,7 +1535,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
             continue;
           }
 
-          // Headings
           const headingMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
           if (headingMatch) {
             flushPara();
@@ -1056,7 +1545,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
             continue;
           }
 
-          // Blockquote
           const quoteMatch = trimmed.match(/^>\s?(.*)$/);
           if (quoteMatch) {
             flushPara();
@@ -1067,7 +1555,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
             continue;
           }
 
-          // Unordered list
           const ulMatch = trimmed.match(/^[-*•]\s+(.+)$/);
           if (ulMatch) {
             flushPara();
@@ -1081,7 +1568,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
             continue;
           }
 
-          // Ordered list
           const olMatch = trimmed.match(/^\d+[.)]\s+(.+)$/);
           if (olMatch) {
             flushPara();
@@ -1095,7 +1581,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
             continue;
           }
 
-          // Standalone Markdown image ![alt](https://...)
           const imgMatch = trimmed.match(/^!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)$/);
           if (imgMatch) {
             flushPara();
@@ -1105,7 +1590,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
             continue;
           }
 
-          // Regular paragraph line
           flushList();
           flushQuote();
           paraBuffer.push(trimmed);
@@ -1121,8 +1605,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         return html.join('\n');
       }
 
-      // ---------- Apply Preferences ----------
-      function applyPreferences() {
+      function applyPreferences(triggerRemoteSync = false) {
         document.documentElement.setAttribute('data-theme', prefs.theme);
         readerShell.style.setProperty('--reader-font', FONT_STACKS[prefs.font] || FONT_STACKS.serif);
         readerShell.style.setProperty('--reader-size', prefs.fontSize + 'px');
@@ -1149,9 +1632,11 @@ Everything else can wait until you actually miss it. Starting with the basics en
         });
 
         saveToStorage(STORAGE_PREFS_KEY, prefs);
+        if (triggerRemoteSync) {
+          schedulePrefsSync();
+        }
       }
 
-      // ---------- Render Library ----------
       function renderLibrary() {
         const unreadItems = articles.filter((a) => !a.archived);
         const archivedItems = articles.filter((a) => a.archived);
@@ -1172,12 +1657,12 @@ Everything else can wait until you actually miss it. Starting with the basics en
                 (a.title || '').toLowerCase().includes(q) ||
                 (a.author || '').toLowerCase().includes(q) ||
                 (a.source || '').toLowerCase().includes(q) ||
+                (a.excerpt || '').toLowerCase().includes(q) ||
                 (a.content || '').toLowerCase().includes(q)
               );
             })
           : baseList;
 
-        // Sort newest saved first
         filtered.sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
 
         if (filtered.length === 0) {
@@ -1207,8 +1692,10 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
         articleListEl.innerHTML = filtered
           .map((article) => {
-            const excerpt = stripMarkdownForExcerpt(article.content).slice(0, 210);
-            const mins = getReadingTimeMinutes(article.content);
+            const excerpt = article.content
+              ? stripMarkdownForExcerpt(article.content).slice(0, 210)
+              : (article.excerpt || '');
+            const mins = article.content ? getReadingTimeMinutes(article.content) : (article.readingTime || 1);
             const sourceLabel = article.source || extractDomain(article.url) || 'Saved Note';
             const authorPart = article.author ? ' · ' + escapeHtml(article.author) : '';
             const archiveActionLabel = article.archived ? 'Move to Reading List' : 'Mark as Read';
@@ -1244,13 +1731,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           .join('');
       }
 
-      // ---------- Open / Close Reader ----------
-      function openReader(articleId) {
-        const article = articles.find((a) => a.id === articleId);
-        if (!article) return;
-
-        currentArticleId = article.id;
-
+      function renderReaderContent(article) {
         const domain = extractDomain(article.url);
         const sourceText = article.source || domain || 'Saved Article';
         readerSourceRow.innerHTML = `<span>${escapeHtml(sourceText)}</span>` +
@@ -1259,8 +1740,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
         readerTitle.textContent = article.title;
         readerStickyTitle.textContent = article.title;
 
-        const words = getWordCount(article.content);
-        const mins = getReadingTimeMinutes(article.content);
+        const words = article.content ? getWordCount(article.content) : (article.wordCount || 0);
+        const mins = article.content ? getReadingTimeMinutes(article.content) : (article.readingTime || 1);
         const metaParts = [];
         if (article.author) metaParts.push('By ' + article.author);
         metaParts.push(mins + ' min read');
@@ -1278,12 +1759,47 @@ Everything else can wait until you actually miss it. Starting with the basics en
         }
 
         updateReaderArchiveUI(article);
+      }
+
+      async function openReader(articleId) {
+        const article = articles.find((a) => a.id === articleId);
+        if (!article) return;
+
+        currentArticleId = article.id;
 
         libraryView.classList.add('hidden');
         readerView.classList.remove('hidden');
         readingProgressBar.classList.remove('hidden');
         closeFormatPopover();
 
+        if (!article.content && isSyncConfigured()) {
+          renderReaderContent(Object.assign({}, article, { content: '' }));
+          readerBody.innerHTML = '<p class="text-sm text-dim italic">Loading article from GitHub...</p>';
+          window.scrollTo({ top: 0, behavior: 'instant' });
+          try {
+            const remoteArticle = await ghGetJsonFile(syncConfig, 'articles/' + article.id + '.json');
+            if (remoteArticle && remoteArticle.data && remoteArticle.data.content) {
+              article.content = remoteArticle.data.content;
+              if (Array.isArray(remoteArticle.data.highlights)) {
+                article.highlights = remoteArticle.data.highlights;
+              }
+              saveToStorage(STORAGE_ARTICLES_KEY, articles);
+              if (currentArticleId === article.id) {
+                renderReaderContent(article);
+                updateScrollProgress();
+              }
+            } else if (currentArticleId === article.id) {
+              readerBody.innerHTML = '<p class="text-sm text-sub">Article content could not be found in your GitHub repository.</p>';
+            }
+          } catch (err) {
+            if (currentArticleId === article.id) {
+              readerBody.innerHTML = '<p class="text-sm text-sub">Could not load article from GitHub. Check your connection or sync settings.</p>';
+            }
+          }
+          return;
+        }
+
+        renderReaderContent(article);
         window.scrollTo({ top: 0, behavior: 'instant' });
         updateScrollProgress();
       }
@@ -1328,7 +1844,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
         }
       }
 
-      // ---------- Formatting Popover ----------
       function toggleFormatPopover() {
         const isOpen = !formatPopover.classList.contains('hidden');
         if (isOpen) {
@@ -1346,7 +1861,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
         toggleFormatBtn.setAttribute('aria-expanded', 'false');
       }
 
-      // ---------- Save / Edit Modal ----------
       function setSaveModalMode(mode) {
         fetchErrorBox.classList.add('hidden');
         if (mode === 'url') {
@@ -1404,6 +1918,96 @@ Everything else can wait until you actually miss it. Starting with the basics en
         fetchErrorBox.classList.add('hidden');
       }
 
+      function showSyncModalStatus(text, isError = false) {
+        syncModalStatusBox.textContent = text;
+        syncModalStatusBox.classList.remove('hidden');
+        syncModalStatusBox.style.borderColor = isError ? '#dc2626' : 'var(--border-color)';
+      }
+
+      function openSyncModal() {
+        syncModalStatusBox.classList.add('hidden');
+        ghTokenInput.type = 'password';
+        toggleTokenVisBtn.textContent = 'Show';
+
+        if (isSyncConfigured()) {
+          ghRepoInput.value = syncConfig.owner + '/' + syncConfig.repo;
+          ghBranchInput.value = syncConfig.branch || 'main';
+          ghTokenInput.value = syncConfig.token;
+          disconnectSyncBtn.classList.remove('hidden');
+          saveSyncBtn.textContent = 'Save & Sync';
+          if (syncState === 'error' && lastSyncError) {
+            showSyncModalStatus('Last sync error: ' + lastSyncError, true);
+          } else {
+            const t = formatSyncTime(syncConfig.lastSyncedAt);
+            showSyncModalStatus('Connected to ' + syncConfig.owner + '/' + syncConfig.repo + (t ? ' · Last synced ' + t : ''), false);
+          }
+        } else {
+          ghRepoInput.value = '';
+          ghBranchInput.value = 'main';
+          ghTokenInput.value = '';
+          disconnectSyncBtn.classList.add('hidden');
+          saveSyncBtn.textContent = 'Connect & Sync';
+        }
+
+        syncModal.classList.remove('hidden');
+        setTimeout(() => ghRepoInput.focus(), 30);
+      }
+
+      function closeSyncModal() {
+        syncModal.classList.add('hidden');
+      }
+
+      async function handleSyncSettingsSubmit(e) {
+        e.preventDefault();
+        const rawRepo = ghRepoInput.value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/^\/|\/$/g, '');
+        const parts = rawRepo.split('/').filter(Boolean);
+        const branch = ghBranchInput.value.trim() || 'main';
+        const token = ghTokenInput.value.trim();
+
+        if (parts.length !== 2) {
+          showSyncModalStatus('Please enter the repository as owner/repo (for example, username/folio-data).', true);
+          return;
+        }
+        if (!token) {
+          showSyncModalStatus('Please enter your GitHub Personal Access Token.', true);
+          return;
+        }
+
+        const candidate = {
+          owner: parts[0],
+          repo: parts[1],
+          branch,
+          token,
+          lastSyncedAt: null
+        };
+
+        saveSyncBtn.disabled = true;
+        saveSyncBtn.textContent = 'Connecting...';
+        syncModalStatusBox.classList.add('hidden');
+
+        try {
+          await ghVerifyRepo(candidate);
+          syncConfig = candidate;
+          saveToStorage(STORAGE_SYNC_KEY, syncConfig);
+          await pullFromGitHub({ silent: false, pushLocalIfMissing: true });
+          closeSyncModal();
+        } catch (err) {
+          showSyncModalStatus(err.message || 'Could not connect to GitHub.', true);
+        } finally {
+          saveSyncBtn.disabled = false;
+          saveSyncBtn.textContent = isSyncConfigured() ? 'Save & Sync' : 'Connect & Sync';
+        }
+      }
+
+      function handleDisconnectSync() {
+        syncConfig = null;
+        lastSyncError = '';
+        removeFromStorage(STORAGE_SYNC_KEY);
+        updateSyncUI();
+        closeSyncModal();
+        showToast('GitHub Sync disconnected');
+      }
+
       function parseJinaReaderResponse(rawText, url) {
         let title = '';
         let body = rawText.trim();
@@ -1417,7 +2021,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
         if (mdIndex !== -1) {
           body = body.slice(mdIndex + 'Markdown Content:'.length).trim();
         } else {
-          // Strip header metadata lines if present
           body = body
             .replace(/^Title:.*\n?/m, '')
             .replace(/^URL Source:.*\n?/m, '')
@@ -1464,7 +2067,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const timeoutId = setTimeout(() => controller.abort(), 12000);
 
         try {
-          const readerEndpoint = 'https://r.jina.ai/' + normalizedUrl;
+          const readerEndpoint = '[https://r.jina.ai/](https://r.jina.ai/)' + normalizedUrl;
           const res = await fetch(readerEndpoint, {
             method: 'GET',
             headers: { Accept: 'text/plain' },
@@ -1483,14 +2086,18 @@ Everything else can wait until you actually miss it. Starting with the basics en
             throw new Error('The page did not return readable article text (it may require a login or paywall).');
           }
 
+          const now = Date.now();
           const newArticle = {
-            id: 'art-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+            id: 'art-' + now + '-' + Math.random().toString(36).slice(2, 7),
             title: parsed.title,
             author: '',
             source: extractDomain(normalizedUrl),
             url: normalizedUrl,
-            savedAt: Date.now(),
+            savedAt: now,
+            updatedAt: now,
             archived: false,
+            tags: [],
+            highlights: [],
             content: parsed.content
           };
 
@@ -1500,6 +2107,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           activeTab = 'unread';
           renderLibrary();
           showToast('Article saved to Reading List');
+          syncArticleUpsert(newArticle, 'Save article: ' + newArticle.title);
         } catch (err) {
           clearTimeout(timeoutId);
           fetchErrorText.textContent =
@@ -1520,6 +2128,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
         if (!title || !content) return;
 
+        const now = Date.now();
+
         if (editingArticleId) {
           const idx = articles.findIndex((a) => a.id === editingArticleId);
           if (idx !== -1) {
@@ -1528,29 +2138,34 @@ Everything else can wait until you actually miss it. Starting with the basics en
               author,
               url,
               source: extractDomain(url) || articles[idx].source || (author ? author : 'Saved Article'),
-              content
+              content,
+              updatedAt: now
             });
             saveToStorage(STORAGE_ARTICLES_KEY, articles);
-            const updatedId = articles[idx].id;
+            const updatedArticle = articles[idx];
             closeSaveModal();
-            if (currentArticleId === updatedId) {
-              openReader(updatedId);
+            if (currentArticleId === updatedArticle.id) {
+              openReader(updatedArticle.id);
             } else {
               renderLibrary();
             }
             showToast('Article updated');
+            syncArticleUpsert(updatedArticle, 'Edit article: ' + updatedArticle.title);
           }
           return;
         }
 
         const newArticle = {
-          id: 'art-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+          id: 'art-' + now + '-' + Math.random().toString(36).slice(2, 7),
           title,
           author,
           source: extractDomain(url) || (author ? author : 'Saved Article'),
           url,
-          savedAt: Date.now(),
+          savedAt: now,
+          updatedAt: now,
           archived: false,
+          tags: [],
+          highlights: [],
           content
         };
 
@@ -1560,14 +2175,15 @@ Everything else can wait until you actually miss it. Starting with the basics en
         activeTab = 'unread';
         renderLibrary();
         showToast('Article saved to Reading List');
+        syncArticleUpsert(newArticle, 'Save article: ' + newArticle.title);
       }
 
-      // ---------- Archive & Delete Actions ----------
       function toggleArchiveArticle(articleId) {
         const article = articles.find((a) => a.id === articleId);
         if (!article) return;
 
         article.archived = !article.archived;
+        article.updatedAt = Date.now();
         saveToStorage(STORAGE_ARTICLES_KEY, articles);
 
         if (currentArticleId === articleId) {
@@ -1581,6 +2197,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         }
 
         showToast(article.archived ? 'Moved to Archive' : 'Restored to Reading List');
+        syncLibraryIndexOnly((article.archived ? 'Archive: ' : 'Unarchive: ') + article.title);
       }
 
       function requestDeleteArticle(articleId) {
@@ -1599,6 +2216,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
       function confirmDeleteArticle() {
         if (!pendingDeleteId) return;
         const targetId = pendingDeleteId;
+        const target = articles.find((a) => a.id === targetId);
         articles = articles.filter((a) => a.id !== targetId);
         saveToStorage(STORAGE_ARTICLES_KEY, articles);
         closeDeleteModal();
@@ -1609,14 +2227,32 @@ Everything else can wait until you actually miss it. Starting with the basics en
           renderLibrary();
         }
         showToast('Article deleted');
+        syncArticleDelete(targetId, target ? target.title : targetId);
       }
 
-      // ---------- Event Listeners ----------
+      quickSyncBtn.addEventListener('click', () => {
+        pullFromGitHub({ silent: false, pushLocalIfMissing: false });
+      });
+
+      openSyncModalBtn.addEventListener('click', openSyncModal);
+      closeSyncModalBtn.addEventListener('click', closeSyncModal);
+      cancelSyncBtn.addEventListener('click', closeSyncModal);
+      disconnectSyncBtn.addEventListener('click', handleDisconnectSync);
+      syncSettingsForm.addEventListener('submit', handleSyncSettingsSubmit);
+      toggleTokenVisBtn.addEventListener('click', () => {
+        const isHidden = ghTokenInput.type === 'password';
+        ghTokenInput.type = isHidden ? 'text' : 'password';
+        toggleTokenVisBtn.textContent = isHidden ? 'Hide' : 'Show';
+      });
+      syncModal.addEventListener('click', (e) => {
+        if (e.target === syncModal) closeSyncModal();
+      });
+
       libraryThemeBtn.addEventListener('click', () => {
         const order = ['light', 'sepia', 'dark'];
         const nextIndex = (order.indexOf(prefs.theme) + 1) % order.length;
         prefs.theme = order[nextIndex];
-        applyPreferences();
+        applyPreferences(true);
         showToast('Theme: ' + prefs.theme.charAt(0).toUpperCase() + prefs.theme.slice(1));
       });
 
@@ -1645,7 +2281,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
         renderLibrary();
       });
 
-      // Delegated clicks on library cards
       articleListEl.addEventListener('click', (e) => {
         const archiveBtn = e.target.closest('[data-archive-id]');
         if (archiveBtn) {
@@ -1677,7 +2312,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
         }
       });
 
-      // Reader controls
       backToLibraryBtn.addEventListener('click', closeReader);
       toggleFormatBtn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -1707,64 +2341,61 @@ Everything else can wait until you actually miss it. Starting with the basics en
         if (currentArticleId) requestDeleteArticle(currentArticleId);
       });
 
-      // Formatting popover controls
       formatPopover.addEventListener('click', (e) => {
         e.stopPropagation();
         const themeBtn = e.target.closest('[data-theme-choice]');
         if (themeBtn) {
           prefs.theme = themeBtn.getAttribute('data-theme-choice');
-          applyPreferences();
+          applyPreferences(true);
           return;
         }
         const fontBtn = e.target.closest('[data-font-choice]');
         if (fontBtn) {
           prefs.font = fontBtn.getAttribute('data-font-choice');
-          applyPreferences();
+          applyPreferences(true);
           return;
         }
         const leadingBtn = e.target.closest('[data-leading-choice]');
         if (leadingBtn) {
           prefs.leading = leadingBtn.getAttribute('data-leading-choice');
-          applyPreferences();
+          applyPreferences(true);
           return;
         }
         const widthBtn = e.target.closest('[data-width-choice]');
         if (widthBtn) {
           prefs.width = widthBtn.getAttribute('data-width-choice');
-          applyPreferences();
+          applyPreferences(true);
           return;
         }
         const alignBtn = e.target.closest('[data-align-choice]');
         if (alignBtn) {
           prefs.align = alignBtn.getAttribute('data-align-choice');
-          applyPreferences();
+          applyPreferences(true);
         }
       });
 
       fontSmallerBtn.addEventListener('click', () => {
         prefs.fontSize = Math.max(15, prefs.fontSize - 1);
-        applyPreferences();
+        applyPreferences(true);
       });
 
       fontLargerBtn.addEventListener('click', () => {
         prefs.fontSize = Math.min(26, prefs.fontSize + 1);
-        applyPreferences();
+        applyPreferences(true);
       });
 
       resetFormatBtn.addEventListener('click', () => {
         prefs = Object.assign({}, DEFAULT_PREFS);
-        applyPreferences();
+        applyPreferences(true);
         showToast('Formatting reset to defaults');
       });
 
-      // Close popover on outside click
       document.addEventListener('click', (e) => {
         if (!formatPopover.classList.contains('hidden') && !formatPopover.contains(e.target) && e.target !== toggleFormatBtn) {
           closeFormatPopover();
         }
       });
 
-      // Save modal controls
       closeSaveModalBtn.addEventListener('click', closeSaveModal);
       cancelUrlBtn.addEventListener('click', closeSaveModal);
       cancelPasteBtn.addEventListener('click', closeSaveModal);
@@ -1782,20 +2413,22 @@ Everything else can wait until you actually miss it. Starting with the basics en
         if (e.target === saveModal) closeSaveModal();
       });
 
-      // Delete modal controls
       cancelDeleteBtn.addEventListener('click', closeDeleteModal);
       confirmDeleteBtn.addEventListener('click', confirmDeleteArticle);
       deleteModal.addEventListener('click', (e) => {
         if (e.target === deleteModal) closeDeleteModal();
       });
 
-      // Scroll & keyboard shortcuts
       window.addEventListener('scroll', updateScrollProgress, { passive: true });
 
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           if (!deleteModal.classList.contains('hidden')) {
             closeDeleteModal();
+            return;
+          }
+          if (!syncModal.classList.contains('hidden')) {
+            closeSyncModal();
             return;
           }
           if (!saveModal.classList.contains('hidden')) {
@@ -1815,16 +2448,20 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const tag = (e.target && e.target.tagName) || '';
         const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable);
         if (!isTyping && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'n' || e.key === 'N')) {
-          if (!currentArticleId && saveModal.classList.contains('hidden') && deleteModal.classList.contains('hidden')) {
+          if (!currentArticleId && saveModal.classList.contains('hidden') && syncModal.classList.contains('hidden') && deleteModal.classList.contains('hidden')) {
             e.preventDefault();
             openSaveModal('url');
           }
         }
       });
 
-      // ---------- Init ----------
-      applyPreferences();
+      applyPreferences(false);
+      updateSyncUI();
       renderLibrary();
+
+      if (isSyncConfigured()) {
+        pullFromGitHub({ silent: true, pushLocalIfMissing: false });
+      }
     })();
   </script>
 </body>
