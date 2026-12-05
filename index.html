@@ -595,4 +595,2120 @@
           </div>
 
           <button id="readerFinishBtn" type="button" class="btn-accent h-10 px-5 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 shrink-0">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 6 9 17l-5-5"/>
+            </svg>
+            <span id="readerFinishBtnLabel">Mark as Read</span>
+          </button>
+        </footer>
+      </article>
+    </main>
+  </div>
+
+  <!-- ================= SAVE / EDIT ARTICLE MODAL ================= -->
+  <div id="saveModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background-color: rgba(0, 0, 0, 0.48);" role="dialog" aria-modal="true" aria-labelledby="saveModalTitle">
+    <div class="surface border rounded-2xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 border-b border-theme flex items-center justify-between">
+        <h2 id="saveModalTitle" class="text-base font-semibold text-main">Save Article</h2>
+        <button id="closeSaveModalBtn" type="button" class="icon-btn w-8 h-8 rounded-lg flex items-center justify-center" aria-label="Close modal">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div id="saveModeTabs" class="px-5 pt-4">
+        <div class="grid grid-cols-2 gap-1 p-1 rounded-lg subtle-bg">
+          <button id="modeUrlBtn" type="button" class="seg-btn active h-8 rounded-md text-xs font-medium">Fetch from URL</button>
+          <button id="modePasteBtn" type="button" class="seg-btn h-8 rounded-md text-xs font-medium">Paste Article</button>
+        </div>
+      </div>
+
+      <div class="p-5 overflow-y-auto flex-1">
+        <form id="urlFetchForm" class="space-y-4">
+          <div>
+            <label for="fetchUrlInput" class="block text-xs font-medium text-sub mb-1.5">Article URL</label>
+            <input id="fetchUrlInput" type="url" required placeholder="https://example.com/essay-title" class="input-field w-full h-10 px-3 rounded-lg text-sm" />
+            <p id="fetchStatusHint" class="text-xs text-dim mt-1.5">Extracts the clean article using Mozilla Readability with automatic proxy fallback.</p>
+          </div>
+
+          <div id="fetchErrorBox" class="hidden rounded-lg p-3 text-xs border" style="background-color: var(--accent-soft); border-color: var(--quote-border); color: var(--text-primary);">
+            <div id="fetchErrorText" class="mb-2"></div>
+            <button id="switchToPasteBtn" type="button" class="font-semibold underline underline-offset-2">Paste the article text manually instead →</button>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-2">
+            <button id="cancelUrlBtn" type="button" class="h-9 px-4 rounded-lg text-sm text-sub hover:text-main">Cancel</button>
+            <button id="fetchSubmitBtn" type="submit" class="btn-accent h-9 px-4 rounded-lg text-sm font-medium inline-flex items-center gap-2">
+              <span id="fetchSubmitLabel">Fetch &amp; Save</span>
+            </button>
+          </div>
+        </form>
+
+        <form id="pasteArticleForm" class="hidden space-y-3.5">
+          <div>
+            <label for="articleTitleInput" class="block text-xs font-medium text-sub mb-1">Title *</label>
+            <input id="articleTitleInput" type="text" required placeholder="Article headline" class="input-field w-full h-10 px-3 rounded-lg text-sm" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="articleAuthorInput" class="block text-xs font-medium text-sub mb-1">Author or Publication</label>
+              <input id="articleAuthorInput" type="text" placeholder="e.g. Craig Mod" class="input-field w-full h-9 px-3 rounded-lg text-sm" />
+            </div>
+            <div>
+              <label for="articleSourceUrlInput" class="block text-xs font-medium text-sub mb-1">Original URL (optional)</label>
+              <input id="articleSourceUrlInput" type="url" placeholder="https://..." class="input-field w-full h-9 px-3 rounded-lg text-sm" />
+            </div>
+          </div>
+
+          <div>
+            <label for="articleContentInput" class="block text-xs font-medium text-sub mb-1">Article Text * <span class="text-dim font-normal">(plain text or Markdown)</span></label>
+            <textarea id="articleContentInput" required rows="8" placeholder="Paste the article paragraphs here. Blank lines create paragraphs; ## creates headings; > creates blockquotes." class="input-field w-full p-3 rounded-lg text-sm leading-relaxed resize-y"></textarea>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-1">
+            <button id="cancelPasteBtn" type="button" class="h-9 px-4 rounded-lg text-sm text-sub hover:text-main">Cancel</button>
+            <button id="pasteSubmitBtn" type="submit" class="btn-accent h-9 px-4 rounded-lg text-sm font-medium">Save to Reading List</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= GITHUB SYNC & EXTRACTOR SETTINGS MODAL ================= -->
+  <div id="syncModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background-color: rgba(0, 0, 0, 0.48);" role="dialog" aria-modal="true" aria-labelledby="syncModalTitle">
+    <div class="surface border rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 border-b border-theme flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-sub" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+          </svg>
+          <h2 id="syncModalTitle" class="text-base font-semibold text-main">GitHub Sync &amp; Settings</h2>
+        </div>
+        <button id="closeSyncModalBtn" type="button" class="icon-btn w-8 h-8 rounded-lg flex items-center justify-center" aria-label="Close sync modal">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto flex-1 space-y-4">
+        <p class="text-xs text-sub leading-relaxed">
+          Sync your reading list, articles, and formatting preferences across devices using a <strong>private GitHub repository</strong>. Folio stores an index in <code class="px-1 py-0.5 rounded subtle-bg">library.json</code> and each article in <code class="px-1 py-0.5 rounded subtle-bg">articles/&lt;id&gt;.json</code>.
+        </p>
+
+        <div id="syncModalStatusBox" class="hidden rounded-lg p-3 text-xs border border-theme subtle-bg text-main"></div>
+
+        <form id="syncSettingsForm" class="space-y-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label for="ghRepoInput" class="block text-xs font-medium text-sub mb-1">Repository (owner/repo) *</label>
+              <input id="ghRepoInput" type="text" required placeholder="username/folio-data" autocomplete="off" spellcheck="false" class="input-field w-full h-9 px-3 rounded-lg text-sm font-mono" />
+            </div>
+            <div>
+              <label for="ghBranchInput" class="block text-xs font-medium text-sub mb-1">Branch</label>
+              <input id="ghBranchInput" type="text" value="main" placeholder="main" autocomplete="off" spellcheck="false" class="input-field w-full h-9 px-3 rounded-lg text-sm font-mono" />
+            </div>
+          </div>
+
+          <div>
+            <label for="ghTokenInput" class="block text-xs font-medium text-sub mb-1">Personal Access Token (Fine-grained PAT) *</label>
+            <div class="relative">
+              <input id="ghTokenInput" type="password" required placeholder="github_pat_..." autocomplete="off" spellcheck="false" class="input-field w-full h-9 pl-3 pr-14 rounded-lg text-sm font-mono" />
+              <button id="toggleTokenVisBtn" type="button" class="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-sub hover:text-main px-1.5 py-0.5 rounded">Show</button>
+            </div>
+            <p class="text-[11px] text-dim mt-1.5 leading-relaxed">
+              Scope the token only to your private data repo with <strong>Contents: Read and write</strong>. It stays in this browser's local storage.
+            </p>
+          </div>
+
+          <div class="pt-2 border-t border-theme">
+            <label for="customProxyInput" class="block text-xs font-medium text-sub mb-1">Custom Extractor Proxy URL <span class="text-dim font-normal">(optional)</span></label>
+            <input id="customProxyInput" type="url" placeholder="https://your-worker.workers.dev/?url=" autocomplete="off" spellcheck="false" class="input-field w-full h-9 px-3 rounded-lg text-sm font-mono" />
+            <p class="text-[11px] text-dim mt-1 leading-relaxed">
+              Leave blank to use built-in public extractors. If you set up a personal Cloudflare Worker, Folio will try it first.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-theme">
+            <button id="disconnectSyncBtn" type="button" class="hidden h-9 px-3 rounded-lg text-xs font-medium text-red-600 hover:bg-red-500/10 transition-colors">Disconnect</button>
+            <div class="flex items-center gap-2 ml-auto">
+              <button id="cancelSyncBtn" type="button" class="h-9 px-3.5 rounded-lg text-sm text-sub hover:text-main">Cancel</button>
+              <button id="saveSyncBtn" type="submit" class="btn-accent h-9 px-4 rounded-lg text-sm font-medium">Connect &amp; Sync</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= DELETE CONFIRMATION MODAL ================= -->
+  <div id="deleteModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background-color: rgba(0, 0, 0, 0.48);" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="surface border rounded-2xl w-full max-w-sm p-5 shadow-2xl">
+      <h2 id="deleteModalTitle" class="text-base font-semibold text-main mb-1.5">Delete article?</h2>
+      <p id="deleteModalMessage" class="text-sm text-sub mb-5">This will permanently remove the article from your library.</p>
+      <div class="flex items-center justify-end gap-2">
+        <button id="cancelDeleteBtn" type="button" class="h-9 px-4 rounded-lg text-sm text-sub hover:text-main">Cancel</button>
+        <button id="confirmDeleteBtn" type="button" class="h-9 px-4 rounded-lg text-sm font-medium bg-red-600 hover:bg-red-700 text-white transition-colors">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= TOAST NOTIFICATION ================= -->
+  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full text-xs font-medium shadow-lg pointer-events-none" style="background-color: var(--text-primary); color: var(--bg-page);" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_ARTICLES_KEY = 'folio_read_later_articles_v1';
+      const STORAGE_PREFS_KEY = 'folio_read_later_prefs_v1';
+      const STORAGE_SYNC_KEY = 'folio_github_sync_config_v1';
+      const STORAGE_PROXY_KEY = 'folio_custom_proxy_url_v1';
+      const CODE_FENCE = String.fromCharCode(96, 96, 96);
+      const CODE_FENCE_RE = new RegExp(CODE_FENCE + '[\\s\\S]*?' + CODE_FENCE, 'g');
+
+      const DEFAULT_PREFS = {
+        theme: 'light',
+        font: 'serif',
+        fontSize: 19,
+        leading: '1.75',
+        width: '68ch',
+        align: 'left'
+      };
+
+      const FONT_STACKS = {
+        serif: 'Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, serif',
+        sans: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        mono: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
+      };
+
+      const SAMPLE_ARTICLES = [
+        {
+          id: 'sample-slow-reading',
+          title: 'The Quiet Architecture of Unhurried Reading',
+          author: 'Clara Vance',
+          source: 'Sample Essay',
+          url: '',
+          savedAt: Date.now() - 1000 * 60 * 60 * 5,
+          updatedAt: Date.now() - 1000 * 60 * 60 * 5,
+          archived: false,
+          tags: [],
+          highlights: [],
+          content: `Most of the web is built to keep your eyes moving rather than settling. Sidebars pulse with trending links, sticky headers claim a fifth of the screen, and newsletter modals arrive before you have finished the opening paragraph. Reading in that environment feels less like sitting in a chair with a book and more like trying to hold a conversation in a crowded train station.
+
+When you strip away the chrome and leave only well-proportioned type on a quiet surface, something subtle changes in how your mind receives a sentence. You stop skimming for takeaways and start noticing cadence, qualification, and argument.
+
+## Why Measure and Rhythm Matter
+
+Typographers have known for centuries that the human eye tires quickly when lines stretch too wide. Somewhere between fifty-five and seventy-five characters per line, the eye can sweep from the end of one line back to the start of the next without losing its place.
+
+> Good typography is invisible until it is absent; when a page feels effortless to read, every margin and line break is quietly doing its job.
+
+Line spacing works as a partner to line length. Slightly more generous leading gives dense essays room to breathe, especially on backlit screens where contrast is higher than ink on paper.
+
+## Building a Personal Reading Queue
+
+A read-it-later queue works best when it is treated as a small bedside table rather than an infinite warehouse.
+
+- Save pieces you genuinely intend to sit with for ten minutes, not every link that crosses a feed.
+- Archive articles as soon as you finish them so the queue stays light and inviting.
+- Adjust the typeface, size, and warmth of the page to match the time of day.
+
+Try opening the **Aa** menu in the top-right corner while reading this piece. Switch between Light, Sepia, and Dark, or compare a classic serif against a clean sans-serif to see what feels easiest on your eyes.`
+        },
+        {
+          id: 'sample-commonplace-books',
+          title: 'Commonplace Books and the Art of Keeping What Resonates',
+          author: 'Julian Mercer',
+          source: 'Sample Essay',
+          url: '',
+          savedAt: Date.now() - 1000 * 60 * 60 * 28,
+          updatedAt: Date.now() - 1000 * 60 * 60 * 28,
+          archived: false,
+          tags: [],
+          highlights: [],
+          content: `Long before browser tabs and cloud notebooks, readers kept commonplace books: bound volumes where they copied out passages, observations, proverbs, and counterarguments from everything they read. John Locke even published a small indexing method for them in 1685, convinced that memory alone was too leaky a vessel for a lifetime of reading.
+
+The discipline was never about hoarding information. Because copying a paragraph by hand took time, you had to decide whether an idea was worth the ink.
+
+## From Passive Consumption to Dialogue
+
+Reading quickly produces the illusion of understanding. You nod along with a well-crafted essay, close the tab, and by Friday you can barely recall the central claim. Slowing down enough to read an article cleanly—and occasionally pausing to reflect on a paragraph—turns reading back into a two-way exchange.
+
+> A book or essay is only half-written on the page; the other half is assembled in the reader's own connections.
+
+### Three Simple Habits for Better Retention
+
+1. Read in dedicated sessions rather than between notifications.
+2. Keep one calm place for long-form essays so they are not competing with your inbox.
+3. Revisit finished pieces occasionally; a paragraph that seemed ordinary a year ago often reads differently today.
+
+Even a lightweight reading app can support this mindset: save what deserves your attention, read it without clutter, and let the rest pass by.`
+        },
+        {
+          id: 'sample-digital-paper',
+          title: 'What Screens Borrowed from Paper (and What They Forgot)',
+          author: 'Elena Sato',
+          source: 'Sample Essay',
+          url: '',
+          savedAt: Date.now() - 1000 * 60 * 60 * 72,
+          updatedAt: Date.now() - 1000 * 60 * 60 * 72,
+          archived: true,
+          tags: [],
+          highlights: [],
+          content: `Early desktop software borrowed metaphors freely from the physical desk: folders, documents, margins, and pages. Yet as the web matured into an application platform, the humble reading page was gradually reshaped into an attention funnel.
+
+Paper had one accidental superpower: it could not interrupt you. Once a book was open in your hands, the page stayed still until you turned it.
+
+## Designing for Calm Focus
+
+Bringing that stillness back to a browser requires restraint more than cleverness. A reading interface needs only a few honest controls:
+
+- A clear list of what is waiting to be read.
+- A distraction-free canvas that respects typography and whitespace.
+- Simple formatting adjustments—theme, font, size, spacing, and width—so every reader can tune the page to their own comfort.
+
+Everything else can wait until you actually miss it. Starting with the basics ensures the core experience feels fast, durable, and pleasant to return to every day.`
+        }
+      ];
+
+      const SAMPLE_IDS = new Set(SAMPLE_ARTICLES.map((a) => a.id));
+
+      function loadFromStorage(key, fallback) {
+        try {
+          const raw = window.localStorage.getItem(key);
+          if (!raw) return fallback;
+          const parsed = JSON.parse(raw);
+          return parsed !== null && parsed !== undefined ? parsed : fallback;
+        } catch (err) {
+          return fallback;
+        }
+      }
+
+      function saveToStorage(key, value) {
+        try {
+          window.localStorage.setItem(key, JSON.stringify(value));
+        } catch (err) {
+          // Ignore storage quota or sandbox restrictions
+        }
+      }
+
+      function removeFromStorage(key) {
+        try {
+          window.localStorage.removeItem(key);
+        } catch (err) {
+          // Ignore storage restrictions
+        }
+      }
+
+      function utf8ToBase64(str) {
+        const bytes = new TextEncoder().encode(str);
+        let binary = '';
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+        }
+        return btoa(binary);
+      }
+
+      function base64ToUtf8(b64) {
+        const cleaned = String(b64 || '').replace(/\s/g, '');
+        const binary = atob(cleaned);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        return new TextDecoder().decode(bytes);
+      }
+
+      const storedArticles = loadFromStorage(STORAGE_ARTICLES_KEY, null);
+      let articles = Array.isArray(storedArticles)
+        ? storedArticles.map((a) => Object.assign({ tags: [], highlights: [], updatedAt: a.savedAt || Date.now() }, a))
+        : SAMPLE_ARTICLES.map((a) => ({ ...a }));
+      if (!Array.isArray(storedArticles)) {
+        saveToStorage(STORAGE_ARTICLES_KEY, articles);
+      }
+
+      let prefs = Object.assign({}, DEFAULT_PREFS, loadFromStorage(STORAGE_PREFS_KEY, {}));
+      let syncConfig = loadFromStorage(STORAGE_SYNC_KEY, null);
+      let customProxyUrl = loadFromStorage(STORAGE_PROXY_KEY, '') || '';
+      let syncState = syncConfig ? 'connected' : 'disconnected';
+      let lastSyncError = '';
+      let prefsSyncTimer = null;
+
+      let activeTab = 'unread';
+      let searchQuery = '';
+      let currentArticleId = null;
+      let editingArticleId = null;
+      let pendingDeleteId = null;
+      let toastTimer = null;
+
+      const readingProgressBar = document.getElementById('readingProgressBar');
+      const libraryView = document.getElementById('libraryView');
+      const readerView = document.getElementById('readerView');
+      const readerShell = document.getElementById('readerShell');
+
+      const quickSyncBtn = document.getElementById('quickSyncBtn');
+      const quickSyncIcon = document.getElementById('quickSyncIcon');
+      const openSyncModalBtn = document.getElementById('openSyncModalBtn');
+      const syncStatusDot = document.getElementById('syncStatusDot');
+      const syncBtnLabel = document.getElementById('syncBtnLabel');
+      const footerSyncStatus = document.getElementById('footerSyncStatus');
+
+      const libraryThemeBtn = document.getElementById('libraryThemeBtn');
+      const openSaveModalBtn = document.getElementById('openSaveModalBtn');
+      const tabUnread = document.getElementById('tabUnread');
+      const tabArchived = document.getElementById('tabArchived');
+      const unreadCountEl = document.getElementById('unreadCount');
+      const archivedCountEl = document.getElementById('archivedCount');
+      const searchInput = document.getElementById('searchInput');
+      const articleListEl = document.getElementById('articleList');
+      const emptyStateEl = document.getElementById('emptyState');
+      const emptyStateTitle = document.getElementById('emptyStateTitle');
+      const emptyStateSubtitle = document.getElementById('emptyStateSubtitle');
+      const emptySaveBtn = document.getElementById('emptySaveBtn');
+      const restoreSamplesBtn = document.getElementById('restoreSamplesBtn');
+
+      const backToLibraryBtn = document.getElementById('backToLibraryBtn');
+      const readerStickyTitle = document.getElementById('readerStickyTitle');
+      const toggleFormatBtn = document.getElementById('toggleFormatBtn');
+      const formatPopover = document.getElementById('formatPopover');
+      const resetFormatBtn = document.getElementById('resetFormatBtn');
+      const fontSizeReadout = document.getElementById('fontSizeReadout');
+      const fontSmallerBtn = document.getElementById('fontSmallerBtn');
+      const fontLargerBtn = document.getElementById('fontLargerBtn');
+      const readerArchiveBtn = document.getElementById('readerArchiveBtn');
+      const readerEditBtn = document.getElementById('readerEditBtn');
+      const readerDeleteBtn = document.getElementById('readerDeleteBtn');
+      const readerSourceRow = document.getElementById('readerSourceRow');
+      const readerTitle = document.getElementById('readerTitle');
+      const readerMeta = document.getElementById('readerMeta');
+      const readerBody = document.getElementById('readerBody');
+      const readerFooterStats = document.getElementById('readerFooterStats');
+      const readerOriginalLinkWrap = document.getElementById('readerOriginalLinkWrap');
+      const readerOriginalLink = document.getElementById('readerOriginalLink');
+      const readerFinishBtn = document.getElementById('readerFinishBtn');
+      const readerFinishBtnLabel = document.getElementById('readerFinishBtnLabel');
+
+      const saveModal = document.getElementById('saveModal');
+      const saveModalTitle = document.getElementById('saveModalTitle');
+      const closeSaveModalBtn = document.getElementById('closeSaveModalBtn');
+      const saveModeTabs = document.getElementById('saveModeTabs');
+      const modeUrlBtn = document.getElementById('modeUrlBtn');
+      const modePasteBtn = document.getElementById('modePasteBtn');
+      const urlFetchForm = document.getElementById('urlFetchForm');
+      const fetchUrlInput = document.getElementById('fetchUrlInput');
+      const fetchStatusHint = document.getElementById('fetchStatusHint');
+      const fetchErrorBox = document.getElementById('fetchErrorBox');
+      const fetchErrorText = document.getElementById('fetchErrorText');
+      const switchToPasteBtn = document.getElementById('switchToPasteBtn');
+      const cancelUrlBtn = document.getElementById('cancelUrlBtn');
+      const fetchSubmitBtn = document.getElementById('fetchSubmitBtn');
+      const fetchSubmitLabel = document.getElementById('fetchSubmitLabel');
+
+      const pasteArticleForm = document.getElementById('pasteArticleForm');
+      const articleTitleInput = document.getElementById('articleTitleInput');
+      const articleAuthorInput = document.getElementById('articleAuthorInput');
+      const articleSourceUrlInput = document.getElementById('articleSourceUrlInput');
+      const articleContentInput = document.getElementById('articleContentInput');
+      const cancelPasteBtn = document.getElementById('cancelPasteBtn');
+      const pasteSubmitBtn = document.getElementById('pasteSubmitBtn');
+
+      const syncModal = document.getElementById('syncModal');
+      const closeSyncModalBtn = document.getElementById('closeSyncModalBtn');
+      const syncModalStatusBox = document.getElementById('syncModalStatusBox');
+      const syncSettingsForm = document.getElementById('syncSettingsForm');
+      const ghRepoInput = document.getElementById('ghRepoInput');
+      const ghBranchInput = document.getElementById('ghBranchInput');
+      const ghTokenInput = document.getElementById('ghTokenInput');
+      const customProxyInput = document.getElementById('customProxyInput');
+      const toggleTokenVisBtn = document.getElementById('toggleTokenVisBtn');
+      const disconnectSyncBtn = document.getElementById('disconnectSyncBtn');
+      const cancelSyncBtn = document.getElementById('cancelSyncBtn');
+      const saveSyncBtn = document.getElementById('saveSyncBtn');
+
+      const deleteModal = document.getElementById('deleteModal');
+      const deleteModalMessage = document.getElementById('deleteModalMessage');
+      const cancelDeleteBtn = document.getElementById('cancelDeleteBtn');
+      const confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
+
+      const toastEl = document.getElementById('toast');
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function stripMarkdownForExcerpt(text) {
+        return String(text || '')
+          .replace(CODE_FENCE_RE, ' ')
+          .replace(/!\[([^\]]*)\]\([^)]+\)/g, '')
+          .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+          .replace(/^#{1,6}\s+/gm, '')
+          .replace(/^>\s?/gm, '')
+          .replace(/[*_`~]/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      function getWordCount(text) {
+        const clean = stripMarkdownForExcerpt(text);
+        if (!clean) return 0;
+        return clean.split(/\s+/).filter(Boolean).length;
+      }
+
+      function getReadingTimeMinutes(text) {
+        const words = getWordCount(text);
+        return Math.max(1, Math.round(words / 220));
+      }
+
+      function extractDomain(url) {
+        if (!url) return '';
+        try {
+          const u = new URL(url);
+          return u.hostname.replace(/^www\./, '');
+        } catch (err) {
+          return '';
+        }
+      }
+
+      function resolveUrl(raw, baseUrl) {
+        if (!raw) return '';
+        try {
+          return new URL(raw, baseUrl).href;
+        } catch (err) {
+          return raw;
+        }
+      }
+
+      function formatSavedDate(ts) {
+        try {
+          const d = new Date(ts);
+          return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+        } catch (err) {
+          return '';
+        }
+      }
+
+      function formatSyncTime(ts) {
+        if (!ts) return '';
+        try {
+          return new Date(ts).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+        } catch (err) {
+          return '';
+        }
+      }
+
+      function showToast(message) {
+        if (toastTimer) clearTimeout(toastTimer);
+        toastEl.textContent = message;
+        toastEl.classList.remove('hidden', 'toast-enter');
+        void toastEl.offsetWidth;
+        toastEl.classList.add('toast-enter');
+        toastTimer = setTimeout(() => {
+          toastEl.classList.add('hidden');
+        }, 2800);
+      }
+
+      function htmlToCleanMarkdown(html, baseUrl) {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(html || '', 'text/html');
+        doc.querySelectorAll('script, style, noscript, iframe, form, button, svg, nav, footer, aside').forEach((el) => el.remove());
+
+        function walk(node) {
+          if (!node) return '';
+          if (node.nodeType === Node.TEXT_NODE) {
+            return node.nodeValue.replace(/\s+/g, ' ');
+          }
+          if (node.nodeType !== Node.ELEMENT_NODE) return '';
+
+          const tag = node.tagName.toLowerCase();
+          const childrenText = () => Array.from(node.childNodes).map(walk).join('');
+
+          if (tag === 'br') return '\n';
+          if (tag === 'hr') return '\n\n---\n\n';
+          if (tag === 'h1' || tag === 'h2') {
+            const t = childrenText().trim();
+            return t ? '\n\n## ' + t + '\n\n' : '';
+          }
+          if (tag === 'h3' || tag === 'h4' || tag === 'h5' || tag === 'h6') {
+            const t = childrenText().trim();
+            return t ? '\n\n### ' + t + '\n\n' : '';
+          }
+          if (tag === 'p') {
+            const t = childrenText().trim();
+            return t ? '\n\n' + t + '\n\n' : '';
+          }
+          if (tag === 'blockquote') {
+            const inner = childrenText().trim();
+            if (!inner) return '';
+            const quoted = inner
+              .split(/\n+/)
+              .map((line) => line.trim())
+              .filter(Boolean)
+              .map((line) => '> ' + line)
+              .join('\n');
+            return '\n\n' + quoted + '\n\n';
+          }
+          if (tag === 'pre') {
+            const code = (node.textContent || '').replace(/\r\n/g, '\n').trim();
+            return code ? '\n\n' + CODE_FENCE + '\n' + code + '\n' + CODE_FENCE + '\n\n' : '';
+          }
+          if (tag === 'code') {
+            const t = (node.textContent || '').trim();
+            return t ? '`' + t + '`' : '';
+          }
+          if (tag === 'strong' || tag === 'b') {
+            const t = childrenText().trim();
+            return t ? '**' + t + '**' : '';
+          }
+          if (tag === 'em' || tag === 'i') {
+            const t = childrenText().trim();
+            return t ? '*' + t + '*' : '';
+          }
+          if (tag === 'a') {
+            const text = childrenText().trim();
+            const href = resolveUrl(node.getAttribute('href'), baseUrl);
+            if (!text) return '';
+            if (href && /^https?:\/\//i.test(href)) {
+              return '[' + text + '](' + href + ')';
+            }
+            return text;
+          }
+          if (tag === 'img') {
+            const src = resolveUrl(node.getAttribute('src') || node.getAttribute('data-src'), baseUrl);
+            const alt = (node.getAttribute('alt') || '').replace(/[\[\]]/g, '').trim();
+            if (src && /^https?:\/\//i.test(src)) {
+              return '\n\n[' + src + ']\n\n';
+            }
+            return '';
+          }
+          if (tag === 'ul') {
+            const items = Array.from(node.children)
+              .filter((c) => c.tagName && c.tagName.toLowerCase() === 'li')
+              .map((li) => '- ' + walk(li).trim().replace(/\n+/g, ' '))
+              .filter((line) => line.length > 2);
+            return items.length ? '\n\n' + items.join('\n') + '\n\n' : '';
+          }
+          if (tag === 'ol') {
+            const items = Array.from(node.children)
+              .filter((c) => c.tagName && c.tagName.toLowerCase() === 'li')
+              .map((li, idx) => (idx + 1) + '. ' + walk(li).trim().replace(/\n+/g, ' '))
+              .filter((line) => line.length > 3);
+            return items.length ? '\n\n' + items.join('\n') + '\n\n' : '';
+          }
+          if (tag === 'li') {
+            return childrenText().trim();
+          }
+          if (tag === 'figcaption') {
+            const t = childrenText().trim();
+            return t ? '\n\n*' + t + '*\n\n' : '';
+          }
+          if (tag === 'div' || tag === 'section' || tag === 'article' || tag === 'figure') {
+            const t = childrenText().trim();
+            return t ? '\n\n' + t + '\n\n' : '';
+          }
+          return childrenText();
+        }
+
+        return walk(doc.body)
+          .replace(/[ \t]+\n/g, '\n')
+          .replace(/\n{3,}/g, '\n\n')
+          .trim();
+      }
+
+      function extractArticleFromHtml(html, normalizedUrl) {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(html, 'text/html');
+
+        if (!doc.querySelector('base')) {
+          const base = doc.createElement('base');
+          base.href = normalizedUrl;
+          if (doc.head) doc.head.prepend(base);
+        }
+
+        let title = '';
+        let author = '';
+        let siteName = '';
+        let contentMd = '';
+
+        if (typeof window.Readability === 'function') {
+          try {
+            const reader = new window.Readability(doc);
+            const parsed = reader.parse();
+            if (parsed && parsed.content) {
+              title = (parsed.title || '').trim();
+              author = (parsed.byline || '').trim();
+              siteName = (parsed.siteName || '').trim();
+              contentMd = htmlToCleanMarkdown(parsed.content, normalizedUrl);
+            }
+          } catch (err) {
+            // Fall through to DOM fallback
+          }
+        }
+
+        if (!contentMd || contentMd.length < 80) {
+          const fallbackDoc = parser.parseFromString(html, 'text/html');
+          const mainEl = fallbackDoc.querySelector('article, main, [role="main"], .post-content, .entry-content') || fallbackDoc.body;
+          if (!title) {
+            const h1 = fallbackDoc.querySelector('h1');
+            title = (h1 && h1.textContent.trim()) || (fallbackDoc.title || '').trim();
+          }
+          contentMd = htmlToCleanMarkdown(mainEl ? mainEl.innerHTML : '', normalizedUrl);
+        }
+
+        if (!title) title = extractDomain(normalizedUrl) || 'Saved Article';
+        return { title, author, siteName, content: contentMd };
+      }
+
+      async function fetchWithTimeout(url, options, timeoutMs) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const res = await fetch(url, Object.assign({}, options, { signal: controller.signal }));
+          clearTimeout(timer);
+          return res;
+        } catch (err) {
+          clearTimeout(timer);
+          throw err;
+        }
+      }
+
+      function parseJinaReaderResponse(rawText, url) {
+        let title = '';
+        let body = rawText.trim();
+
+        const titleMatch = body.match(/^Title:\s*(.+)$/m);
+        if (titleMatch) title = titleMatch[1].trim();
+
+        const mdIndex = body.indexOf('Markdown Content:');
+        if (mdIndex !== -1) {
+          body = body.slice(mdIndex + 'Markdown Content:'.length).trim();
+        } else {
+          body = body
+            .replace(/^Title:.*\n?/m, '')
+            .replace(/^URL Source:.*\n?/m, '')
+            .replace(/^Published Time:.*\n?/m, '')
+            .trim();
+        }
+
+        if (!title) {
+          const h1Match = body.match(/^#\s+(.+)$/m);
+          if (h1Match) {
+            title = h1Match[1].trim();
+            body = body.replace(/^#\s+.+\n?/, '').trim();
+          } else {
+            title = extractDomain(url) || 'Saved Article';
+          }
+        }
+
+        return { title, author: '', siteName: '', content: body };
+      }
+
+      async function extractArticleFromUrl(normalizedUrl, onProgress) {
+        const encoded = encodeURIComponent(normalizedUrl);
+        const strategies = [];
+
+        if (customProxyUrl && /^https?:\/\//i.test(customProxyUrl)) {
+          strategies.push({
+            name: 'custom proxy',
+            run: async () => {
+              const sep = customProxyUrl.includes('?') ? '' : '?url=';
+              const target = customProxyUrl.endsWith('=') || customProxyUrl.endsWith('/')
+                ? customProxyUrl + encoded
+                : customProxyUrl + sep + encoded;
+              const res = await fetchWithTimeout(target, { method: 'GET' }, 12000);
+              if (!res.ok) throw new Error('HTTP ' + res.status);
+              const html = await res.text();
+              return extractArticleFromHtml(html, normalizedUrl);
+            }
+          });
+        }
+
+        strategies.push(
+          {
+            name: 'AllOrigins',
+            run: async () => {
+              const res = await fetchWithTimeout('https://api.allorigins.win/get?url=' + encoded, { method: 'GET' }, 10000);
+              if (!res.ok) throw new Error('HTTP ' + res.status);
+              const data = await res.json();
+              if (!data || !data.contents || data.contents.length < 200) throw new Error('Empty HTML');
+              return extractArticleFromHtml(data.contents, normalizedUrl);
+            }
+          },
+          {
+            name: 'CorsProxy',
+            run: async () => {
+              const res = await fetchWithTimeout('https://corsproxy.io/?url=' + encoded, { method: 'GET' }, 10000);
+              if (!res.ok) throw new Error('HTTP ' + res.status);
+              const html = await res.text();
+              if (!html || html.length < 200) throw new Error('Empty HTML');
+              return extractArticleFromHtml(html, normalizedUrl);
+            }
+          },
+          {
+            name: 'CodeTabs',
+            run: async () => {
+              const res = await fetchWithTimeout('https://api.codetabs.com/v1/proxy?quest=' + encoded, { method: 'GET' }, 10000);
+              if (!res.ok) throw new Error('HTTP ' + res.status);
+              const html = await res.text();
+              if (!html || html.length < 200) throw new Error('Empty HTML');
+              return extractArticleFromHtml(html, normalizedUrl);
+            }
+          },
+          {
+            name: 'Jina Reader',
+            run: async () => {
+              const res = await fetchWithTimeout('https://r.jina.ai/' + normalizedUrl, { method: 'GET', headers: { Accept: 'text/plain' } }, 15000);
+              if (!res.ok) throw new Error('HTTP ' + res.status);
+              const text = await res.text();
+              return parseJinaReaderResponse(text, normalizedUrl);
+            }
+          }
+        );
+
+        let lastErr = null;
+        for (let i = 0; i < strategies.length; i++) {
+          const strat = strategies[i];
+          if (onProgress) onProgress(`Trying extractor ${i + 1}/${strategies.length}...`);
+          try {
+            const parsed = await strat.run();
+            if (parsed && parsed.content && parsed.content.length >= 60) {
+              return parsed;
+            }
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+
+        throw lastErr || new Error('All extractors failed');
+      }
+
+      function buildLibraryIndexPayload() {
+        return {
+          version: 1,
+          updatedAt: Date.now(),
+          prefs: Object.assign({}, prefs),
+          items: articles.map((a) => ({
+            id: a.id,
+            title: a.title || 'Untitled',
+            author: a.author || '',
+            source: a.source || extractDomain(a.url) || 'Saved Article',
+            url: a.url || '',
+            savedAt: a.savedAt || Date.now(),
+            updatedAt: a.updatedAt || a.savedAt || Date.now(),
+            archived: Boolean(a.archived),
+            excerpt: a.content ? stripMarkdownForExcerpt(a.content).slice(0, 220) : (a.excerpt || ''),
+            wordCount: a.content ? getWordCount(a.content) : (a.wordCount || 0),
+            readingTime: a.content ? getReadingTimeMinutes(a.content) : (a.readingTime || 1),
+            tags: Array.isArray(a.tags) ? a.tags : []
+          }))
+        };
+      }
+
+      function buildArticleFilePayload(article) {
+        return {
+          id: article.id,
+          title: article.title || 'Untitled',
+          author: article.author || '',
+          source: article.source || extractDomain(article.url) || 'Saved Article',
+          url: article.url || '',
+          savedAt: article.savedAt || Date.now(),
+          updatedAt: article.updatedAt || Date.now(),
+          archived: Boolean(article.archived),
+          content: article.content || '',
+          tags: Array.isArray(article.tags) ? article.tags : [],
+          highlights: Array.isArray(article.highlights) ? article.highlights : []
+        };
+      }
+
+      function isSyncConfigured() {
+        return Boolean(syncConfig && syncConfig.owner && syncConfig.repo && syncConfig.token);
+      }
+
+      function getGitHubHeaders(token) {
+        return {
+          Accept: 'application/vnd.github+json',
+          Authorization: 'Bearer ' + token,
+          'X-GitHub-Api-Version': '2022-11-28'
+        };
+      }
+
+      async function ghVerifyRepo(cfg) {
+        const res = await fetch(`https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}`, {
+          method: 'GET',
+          headers: getGitHubHeaders(cfg.token)
+        });
+        if (res.status === 401) throw new Error('Invalid or expired GitHub token.');
+        if (res.status === 404) throw new Error('Repository not found or token lacks access to it.');
+        if (!res.ok) throw new Error('GitHub returned status ' + res.status + '.');
+        return res.json();
+      }
+
+      async function ghGetJsonFile(cfg, path) {
+        const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+        const branchQuery = cfg.branch ? '?ref=' + encodeURIComponent(cfg.branch) : '';
+        const res = await fetch(
+          `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${encodedPath}${branchQuery}`,
+          {
+            method: 'GET',
+            headers: getGitHubHeaders(cfg.token),
+            cache: 'no-store'
+          }
+        );
+        if (res.status === 404) return null;
+        if (res.status === 401) throw new Error('GitHub token is unauthorized.');
+        if (!res.ok) throw new Error('Could not read ' + path + ' (HTTP ' + res.status + ').');
+
+        const payload = await res.json();
+        if (!payload || !payload.content) return { data: null, sha: payload ? payload.sha : null };
+        const decoded = base64ToUtf8(payload.content);
+        return { data: JSON.parse(decoded), sha: payload.sha };
+      }
+
+      async function ghPutJsonFile(cfg, path, jsonObj, message, retryOnConflict = true) {
+        const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+        let sha = null;
+        try {
+          const existing = await ghGetJsonFile(cfg, path);
+          if (existing && existing.sha) sha = existing.sha;
+        } catch (err) {
+          // Proceed if 404 or empty repo
+        }
+
+        const body = {
+          message,
+          content: utf8ToBase64(JSON.stringify(jsonObj, null, 2)),
+          branch: cfg.branch || 'main'
+        };
+        if (sha) body.sha = sha;
+
+        const res = await fetch(
+          `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${encodedPath}`,
+          {
+            method: 'PUT',
+            headers: Object.assign({ 'Content-Type': 'application/json' }, getGitHubHeaders(cfg.token)),
+            body: JSON.stringify(body)
+          }
+        );
+
+        if (res.status === 409 && retryOnConflict) {
+          return ghPutJsonFile(cfg, path, jsonObj, message, false);
+        }
+        if (res.status === 401 || res.status === 403) {
+          throw new Error('Token does not have Contents: Read and write permission.');
+        }
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.message || ('GitHub write failed (HTTP ' + res.status + ').'));
+        }
+        return res.json();
+      }
+
+      async function ghDeleteFile(cfg, path, message) {
+        const existing = await ghGetJsonFile(cfg, path);
+        if (!existing || !existing.sha) return;
+
+        const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+        const res = await fetch(
+          `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${encodedPath}`,
+          {
+            method: 'DELETE',
+            headers: Object.assign({ 'Content-Type': 'application/json' }, getGitHubHeaders(cfg.token)),
+            body: JSON.stringify({
+              message,
+              sha: existing.sha,
+              branch: cfg.branch || 'main'
+            })
+          }
+        );
+        if (!res.ok && res.status !== 404) {
+          throw new Error('Could not delete ' + path + ' on GitHub (HTTP ' + res.status + ').');
+        }
+      }
+
+      function updateSyncUI() {
+        if (!isSyncConfigured()) {
+          syncState = 'disconnected';
+          syncStatusDot.style.backgroundColor = 'var(--text-muted)';
+          syncBtnLabel.textContent = 'Sync';
+          quickSyncBtn.classList.add('hidden');
+          quickSyncBtn.classList.remove('flex');
+          quickSyncIcon.classList.remove('spin-slow');
+          footerSyncStatus.textContent = 'Saved locally in your browser';
+          return;
+        }
+
+        quickSyncBtn.classList.remove('hidden');
+        quickSyncBtn.classList.add('flex');
+
+        const repoFull = syncConfig.owner + '/' + syncConfig.repo;
+        if (syncState === 'syncing') {
+          syncStatusDot.style.backgroundColor = '#d97706';
+          syncBtnLabel.textContent = 'Syncing';
+          quickSyncIcon.classList.add('spin-slow');
+          footerSyncStatus.textContent = 'Syncing with ' + repoFull + '...';
+        } else if (syncState === 'error') {
+          syncStatusDot.style.backgroundColor = '#dc2626';
+          syncBtnLabel.textContent = 'Sync Error';
+          quickSyncIcon.classList.remove('spin-slow');
+          footerSyncStatus.textContent = 'Sync error (' + repoFull + ')';
+        } else {
+          syncStatusDot.style.backgroundColor = '#16a34a';
+          syncBtnLabel.textContent = 'Synced';
+          quickSyncIcon.classList.remove('spin-slow');
+          const t = formatSyncTime(syncConfig.lastSyncedAt);
+          footerSyncStatus.textContent = 'Synced with ' + repoFull + (t ? ' · ' + t : '');
+        }
+      }
+
+      function markSyncSuccess() {
+        if (!syncConfig) return;
+        syncConfig.lastSyncedAt = Date.now();
+        saveToStorage(STORAGE_SYNC_KEY, syncConfig);
+        syncState = 'connected';
+        lastSyncError = '';
+        updateSyncUI();
+      }
+
+      function markSyncError(err) {
+        syncState = 'error';
+        lastSyncError = err && err.message ? err.message : 'Sync failed';
+        updateSyncUI();
+      }
+
+      async function pullFromGitHub(options = { silent: false, pushLocalIfMissing: false }) {
+        if (!isSyncConfigured()) return;
+        syncState = 'syncing';
+        updateSyncUI();
+
+        try {
+          const remote = await ghGetJsonFile(syncConfig, 'library.json');
+
+          if (!remote || !remote.data) {
+            if (options.pushLocalIfMissing) {
+              for (const article of articles) {
+                if (article.content) {
+                  await ghPutJsonFile(
+                    syncConfig,
+                    'articles/' + article.id + '.json',
+                    buildArticleFilePayload(article),
+                    'Add article: ' + (article.title || article.id)
+                  );
+                }
+              }
+              await ghPutJsonFile(syncConfig, 'library.json', buildLibraryIndexPayload(), 'Initialize Folio library');
+              markSyncSuccess();
+              if (!options.silent) showToast('Connected & uploaded library to GitHub');
+              return;
+            }
+            markSyncSuccess();
+            return;
+          }
+
+          const remoteData = remote.data;
+          const remoteItems = Array.isArray(remoteData.items) ? remoteData.items : [];
+
+          if (remoteData.prefs && typeof remoteData.prefs === 'object') {
+            prefs = Object.assign({}, DEFAULT_PREFS, remoteData.prefs);
+            applyPreferences(false);
+          }
+
+          const localById = new Map(articles.map((a) => [a.id, a]));
+          const remoteIds = new Set(remoteItems.map((r) => r.id));
+          const merged = [];
+
+          for (const rItem of remoteItems) {
+            const local = localById.get(rItem.id);
+            const useLocalContent = local && local.content && (local.updatedAt || 0) >= (rItem.updatedAt || 0);
+            merged.push({
+              id: rItem.id,
+              title: rItem.title,
+              author: rItem.author || '',
+              source: rItem.source || extractDomain(rItem.url) || 'Saved Article',
+              url: rItem.url || '',
+              savedAt: rItem.savedAt || Date.now(),
+              updatedAt: rItem.updatedAt || rItem.savedAt || Date.now(),
+              archived: Boolean(rItem.archived),
+              excerpt: rItem.excerpt || '',
+              wordCount: rItem.wordCount || 0,
+              readingTime: rItem.readingTime || 1,
+              tags: Array.isArray(rItem.tags) ? rItem.tags : [],
+              highlights: local && Array.isArray(local.highlights) ? local.highlights : [],
+              content: useLocalContent ? local.content : ''
+            });
+          }
+
+          const localOnly = options.pushLocalIfMissing
+            ? articles.filter((a) => !remoteIds.has(a.id) && !SAMPLE_IDS.has(a.id))
+            : [];
+
+          if (localOnly.length > 0) {
+            for (const a of localOnly) {
+              merged.unshift(a);
+              if (a.content) {
+                await ghPutJsonFile(
+                  syncConfig,
+                  'articles/' + a.id + '.json',
+                  buildArticleFilePayload(a),
+                  'Sync local article: ' + (a.title || a.id)
+                );
+              }
+            }
+          }
+
+          articles = merged;
+          saveToStorage(STORAGE_ARTICLES_KEY, articles);
+
+          if (localOnly.length > 0) {
+            await ghPutJsonFile(syncConfig, 'library.json', buildLibraryIndexPayload(), 'Merge local articles into library');
+          }
+
+          markSyncSuccess();
+          renderLibrary();
+          if (!options.silent) showToast('Synced with GitHub');
+        } catch (err) {
+          markSyncError(err);
+          if (!options.silent) showToast('Sync failed: ' + lastSyncError);
+        }
+      }
+
+      async function syncArticleUpsert(article, commitMessage) {
+        if (!isSyncConfigured()) return;
+        syncState = 'syncing';
+        updateSyncUI();
+        try {
+          if (article && article.content) {
+            await ghPutJsonFile(
+              syncConfig,
+              'articles/' + article.id + '.json',
+              buildArticleFilePayload(article),
+              commitMessage || ('Save article: ' + article.title)
+            );
+          }
+          await ghPutJsonFile(
+            syncConfig,
+            'library.json',
+            buildLibraryIndexPayload(),
+            commitMessage || 'Update Folio library'
+          );
+          markSyncSuccess();
+        } catch (err) {
+          markSyncError(err);
+          showToast('Saved locally (GitHub sync failed)');
+        }
+      }
+
+      async function syncLibraryIndexOnly(commitMessage) {
+        if (!isSyncConfigured()) return;
+        syncState = 'syncing';
+        updateSyncUI();
+        try {
+          await ghPutJsonFile(
+            syncConfig,
+            'library.json',
+            buildLibraryIndexPayload(),
+            commitMessage || 'Update Folio library'
+          );
+          markSyncSuccess();
+        } catch (err) {
+          markSyncError(err);
+        }
+      }
+
+      async function syncArticleDelete(articleId, title) {
+        if (!isSyncConfigured()) return;
+        syncState = 'syncing';
+        updateSyncUI();
+        try {
+          await ghDeleteFile(syncConfig, 'articles/' + articleId + '.json', 'Delete article: ' + (title || articleId));
+          await ghPutJsonFile(syncConfig, 'library.json', buildLibraryIndexPayload(), 'Remove article from library');
+          markSyncSuccess();
+        } catch (err) {
+          markSyncError(err);
+          showToast('Deleted locally (GitHub sync failed)');
+        }
+      }
+
+      function schedulePrefsSync() {
+        if (!isSyncConfigured()) return;
+        if (prefsSyncTimer) clearTimeout(prefsSyncTimer);
+        prefsSyncTimer = setTimeout(() => {
+          syncLibraryIndexOnly('Update reader preferences');
+        }, 1200);
+      }
+
+      function formatInlineMarkdown(raw) {
+        let s = escapeHtml(raw);
+        s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+        s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+        s = s.replace(/\*\*\*([^*]+)\*\*\*/g, '<strong><em>$1</em></strong>');
+        s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        s = s.replace(/__([^_]+)__/g, '<strong>$1</strong>');
+        s = s.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?;:]|$)/g, '$1<em>$2</em>');
+        s = s.replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?;:]|$)/g, '$1<em>$2</em>');
+        return s;
+      }
+
+      function renderArticleMarkdown(content) {
+        const lines = String(content || '').replace(/\r\n/g, '\n').split('\n');
+        const html = [];
+        let inCodeBlock = false;
+        let codeBuffer = [];
+        let listType = null;
+        let quoteBuffer = [];
+        let paraBuffer = [];
+
+        function flushPara() {
+          if (paraBuffer.length > 0) {
+            html.push('<p>' + formatInlineMarkdown(paraBuffer.join(' ')) + '</p>');
+            paraBuffer = [];
+          }
+        }
+
+        function flushList() {
+          if (listType) {
+            html.push('</' + listType + '>');
+            listType = null;
+          }
+        }
+
+        function flushQuote() {
+          if (quoteBuffer.length > 0) {
+            const inner = quoteBuffer
+              .map((q) => '<p>' + formatInlineMarkdown(q) + '</p>')
+              .join('');
+            html.push('<blockquote>' + inner + '</blockquote>');
+            quoteBuffer = [];
+          }
+        }
+
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          const trimmed = line.trim();
+
+          if (trimmed.startsWith(CODE_FENCE)) {
+            if (!inCodeBlock) {
+              flushPara();
+              flushList();
+              flushQuote();
+              inCodeBlock = true;
+              codeBuffer = [];
+            } else {
+              html.push('<pre><code>' + escapeHtml(codeBuffer.join('\n')) + '</code></pre>');
+              inCodeBlock = false;
+              codeBuffer = [];
+            }
+            continue;
+          }
+
+          if (inCodeBlock) {
+            codeBuffer.push(line);
+            continue;
+          }
+
+          if (!trimmed) {
+            flushPara();
+            flushList();
+            flushQuote();
+            continue;
+          }
+
+          if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+            flushPara();
+            flushList();
+            flushQuote();
+            html.push('<hr />');
+            continue;
+          }
+
+          const headingMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+          if (headingMatch) {
+            flushPara();
+            flushList();
+            flushQuote();
+            const level = Math.min(4, Math.max(2, headingMatch[1].length));
+            html.push('<h' + level + '>' + formatInlineMarkdown(headingMatch[2]) + '</h' + level + '>');
+            continue;
+          }
+
+          const quoteMatch = trimmed.match(/^>\s?(.*)$/);
+          if (quoteMatch) {
+            flushPara();
+            flushList();
+            if (quoteMatch[1].trim()) {
+              quoteBuffer.push(quoteMatch[1].trim());
+            }
+            continue;
+          }
+
+          const ulMatch = trimmed.match(/^[-*•]\s+(.+)$/);
+          if (ulMatch) {
+            flushPara();
+            flushQuote();
+            if (listType !== 'ul') {
+              flushList();
+              listType = 'ul';
+              html.push('<ul>');
+            }
+            html.push('<li>' + formatInlineMarkdown(ulMatch[1]) + '</li>');
+            continue;
+          }
+
+          const olMatch = trimmed.match(/^\d+[.)]\s+(.+)$/);
+          if (olMatch) {
+            flushPara();
+            flushQuote();
+            if (listType !== 'ol') {
+              flushList();
+              listType = 'ol';
+              html.push('<ol>');
+            }
+            html.push('<li>' + formatInlineMarkdown(olMatch[1]) + '</li>');
+            continue;
+          }
+
+          const imgMatch = trimmed.match(/^!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)$/);
+          if (imgMatch) {
+            flushPara();
+            flushList();
+            flushQuote();
+            html.push('<img src="' + escapeHtml(imgMatch[2]) + '" alt="' + escapeHtml(imgMatch[1]) + '" loading="lazy" />');
+            continue;
+          }
+
+          flushList();
+          flushQuote();
+          paraBuffer.push(trimmed);
+        }
+
+        if (inCodeBlock && codeBuffer.length > 0) {
+          html.push('<pre><code>' + escapeHtml(codeBuffer.join('\n')) + '</code></pre>');
+        }
+        flushPara();
+        flushList();
+        flushQuote();
+
+        return html.join('\n');
+      }
+
+      function applyPreferences(triggerRemoteSync = false) {
+        document.documentElement.setAttribute('data-theme', prefs.theme);
+        readerShell.style.setProperty('--reader-font', FONT_STACKS[prefs.font] || FONT_STACKS.serif);
+        readerShell.style.setProperty('--reader-size', prefs.fontSize + 'px');
+        readerShell.style.setProperty('--reader-leading', prefs.leading);
+        readerShell.style.setProperty('--reader-width', prefs.width);
+        readerShell.style.setProperty('--reader-align', prefs.align);
+
+        fontSizeReadout.textContent = prefs.fontSize + 'px';
+
+        document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-theme-choice') === prefs.theme);
+        });
+        document.querySelectorAll('[data-font-choice]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-font-choice') === prefs.font);
+        });
+        document.querySelectorAll('[data-leading-choice]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-leading-choice') === String(prefs.leading));
+        });
+        document.querySelectorAll('[data-width-choice]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-width-choice') === prefs.width);
+        });
+        document.querySelectorAll('[data-align-choice]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-align-choice') === prefs.align);
+        });
+
+        saveToStorage(STORAGE_PREFS_KEY, prefs);
+        if (triggerRemoteSync) {
+          schedulePrefsSync();
+        }
+      }
+
+      function renderLibrary() {
+        const unreadItems = articles.filter((a) => !a.archived);
+        const archivedItems = articles.filter((a) => a.archived);
+
+        unreadCountEl.textContent = String(unreadItems.length);
+        archivedCountEl.textContent = String(archivedItems.length);
+
+        tabUnread.classList.toggle('active', activeTab === 'unread');
+        tabUnread.setAttribute('aria-selected', String(activeTab === 'unread'));
+        tabArchived.classList.toggle('active', activeTab === 'archived');
+        tabArchived.setAttribute('aria-selected', String(activeTab === 'archived'));
+
+        const baseList = activeTab === 'unread' ? unreadItems : archivedItems;
+        const q = searchQuery.trim().toLowerCase();
+        const filtered = q
+          ? baseList.filter((a) => {
+              return (
+                (a.title || '').toLowerCase().includes(q) ||
+                (a.author || '').toLowerCase().includes(q) ||
+                (a.source || '').toLowerCase().includes(q) ||
+                (a.excerpt || '').toLowerCase().includes(q) ||
+                (a.content || '').toLowerCase().includes(q)
+              );
+            })
+          : baseList;
+
+        filtered.sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+
+        if (filtered.length === 0) {
+          articleListEl.innerHTML = '';
+          emptyStateEl.classList.remove('hidden');
+
+          if (q) {
+            emptyStateTitle.textContent = 'No matching articles';
+            emptyStateSubtitle.textContent = 'Try a different keyword or switch between Reading List and Archive.';
+            emptySaveBtn.classList.add('hidden');
+            restoreSamplesBtn.classList.add('hidden');
+          } else if (activeTab === 'archived') {
+            emptyStateTitle.textContent = 'No archived articles yet';
+            emptyStateSubtitle.textContent = 'Finished articles you mark as read will appear here for easy reference.';
+            emptySaveBtn.classList.add('hidden');
+            restoreSamplesBtn.classList.add('hidden');
+          } else {
+            emptyStateTitle.textContent = 'Your reading list is clear';
+            emptyStateSubtitle.textContent = 'Save an article by URL or paste text to read it in a calm, distraction-free layout.';
+            emptySaveBtn.classList.remove('hidden');
+            restoreSamplesBtn.classList.toggle('hidden', articles.length > 0);
+          }
+          return;
+        }
+
+        emptyStateEl.classList.add('hidden');
+
+        articleListEl.innerHTML = filtered
+          .map((article) => {
+            const excerpt = article.content
+              ? stripMarkdownForExcerpt(article.content).slice(0, 210)
+              : (article.excerpt || '');
+            const mins = article.content ? getReadingTimeMinutes(article.content) : (article.readingTime || 1);
+            const sourceLabel = article.source || extractDomain(article.url) || 'Saved Note';
+            const authorPart = article.author ? ' · ' + escapeHtml(article.author) : '';
+            const archiveActionLabel = article.archived ? 'Move to Reading List' : 'Mark as Read';
+            const archiveIcon = article.archived
+              ? '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>'
+              : '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+
+            return `
+              <div class="article-card rounded-xl p-4 sm:p-5 flex items-start justify-between gap-4 cursor-pointer" data-open-id="${escapeHtml(article.id)}" role="button" tabindex="0">
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-dim mb-1.5">
+                    <span class="font-medium text-sub">${escapeHtml(sourceLabel)}</span>
+                    <span>${authorPart}</span>
+                    <span>· ${mins} min read</span>
+                    <span class="hidden sm:inline">· ${escapeHtml(formatSavedDate(article.savedAt))}</span>
+                  </div>
+                  <h3 class="text-base sm:text-lg font-semibold text-main leading-snug mb-1.5">${escapeHtml(article.title)}</h3>
+                  <p class="text-sm text-sub line-clamp-2 leading-relaxed">${escapeHtml(excerpt)}</p>
+                </div>
+                <div class="flex items-center gap-1 shrink-0 pt-0.5">
+                  <button type="button" class="icon-btn w-8 h-8 rounded-lg flex items-center justify-center" data-archive-id="${escapeHtml(article.id)}" title="${archiveActionLabel}" aria-label="${archiveActionLabel}">
+                    ${archiveIcon}
+                  </button>
+                  <button type="button" class="icon-btn w-8 h-8 rounded-lg flex items-center justify-center" data-delete-id="${escapeHtml(article.id)}" title="Delete article" aria-label="Delete article">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      function renderReaderContent(article) {
+        const domain = extractDomain(article.url);
+        const sourceText = article.source || domain || 'Saved Article';
+        readerSourceRow.innerHTML = `<span>${escapeHtml(sourceText)}</span>` +
+          (article.archived ? '<span class="px-2 py-0.5 rounded-full subtle-bg text-sub normal-case tracking-normal">Archived</span>' : '');
+
+        readerTitle.textContent = article.title;
+        readerStickyTitle.textContent = article.title;
+
+        const words = article.content ? getWordCount(article.content) : (article.wordCount || 0);
+        const mins = article.content ? getReadingTimeMinutes(article.content) : (article.readingTime || 1);
+        const metaParts = [];
+        if (article.author) metaParts.push('By ' + article.author);
+        metaParts.push(mins + ' min read');
+        metaParts.push(formatSavedDate(article.savedAt));
+        readerMeta.textContent = metaParts.join(' · ');
+
+        readerBody.innerHTML = renderArticleMarkdown(article.content);
+        readerFooterStats.textContent = words.toLocaleString() + ' words · ' + mins + ' min read';
+
+        if (article.url && /^https?:\/\//i.test(article.url)) {
+          readerOriginalLink.href = article.url;
+          readerOriginalLinkWrap.classList.remove('hidden');
+        } else {
+          readerOriginalLinkWrap.classList.add('hidden');
+        }
+
+        updateReaderArchiveUI(article);
+      }
+
+      async function openReader(articleId) {
+        const article = articles.find((a) => a.id === articleId);
+        if (!article) return;
+
+        currentArticleId = article.id;
+
+        libraryView.classList.add('hidden');
+        readerView.classList.remove('hidden');
+        readingProgressBar.classList.remove('hidden');
+        closeFormatPopover();
+
+        if (!article.content && isSyncConfigured()) {
+          renderReaderContent(Object.assign({}, article, { content: '' }));
+          readerBody.innerHTML = '<p class="text-sm text-dim italic">Loading article from GitHub...</p>';
+          window.scrollTo({ top: 0, behavior: 'instant' });
+          try {
+            const remoteArticle = await ghGetJsonFile(syncConfig, 'articles/' + article.id + '.json');
+            if (remoteArticle && remoteArticle.data && remoteArticle.data.content) {
+              article.content = remoteArticle.data.content;
+              if (Array.isArray(remoteArticle.data.highlights)) {
+                article.highlights = remoteArticle.data.highlights;
+              }
+              saveToStorage(STORAGE_ARTICLES_KEY, articles);
+              if (currentArticleId === article.id) {
+                renderReaderContent(article);
+                updateScrollProgress();
+              }
+            } else if (currentArticleId === article.id) {
+              readerBody.innerHTML = '<p class="text-sm text-sub">Article content could not be found in your GitHub repository.</p>';
+            }
+          } catch (err) {
+            if (currentArticleId === article.id) {
+              readerBody.innerHTML = '<p class="text-sm text-sub">Could not load article from GitHub. Check your connection or sync settings.</p>';
+            }
+          }
+          return;
+        }
+
+        renderReaderContent(article);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        updateScrollProgress();
+      }
+
+      function updateReaderArchiveUI(article) {
+        if (article.archived) {
+          readerArchiveBtn.title = 'Move back to Reading List';
+          readerArchiveBtn.setAttribute('aria-label', 'Move back to Reading List');
+          readerArchiveBtn.classList.add('active');
+          readerFinishBtnLabel.textContent = 'Move to Reading List';
+        } else {
+          readerArchiveBtn.title = 'Mark as read';
+          readerArchiveBtn.setAttribute('aria-label', 'Mark as read');
+          readerArchiveBtn.classList.remove('active');
+          readerFinishBtnLabel.textContent = 'Mark as Read & Archive';
+        }
+      }
+
+      function closeReader() {
+        currentArticleId = null;
+        closeFormatPopover();
+        readerView.classList.add('hidden');
+        readingProgressBar.classList.add('hidden');
+        libraryView.classList.remove('hidden');
+        renderLibrary();
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+
+      function updateScrollProgress() {
+        if (!currentArticleId) return;
+        const scrollTop = window.scrollY || document.documentElement.scrollTop;
+        const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+        const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
+        readingProgressBar.style.width = pct + '%';
+
+        if (scrollTop > 120) {
+          readerStickyTitle.classList.remove('opacity-0');
+          readerStickyTitle.classList.add('opacity-100');
+        } else {
+          readerStickyTitle.classList.add('opacity-0');
+          readerStickyTitle.classList.remove('opacity-100');
+        }
+      }
+
+      function toggleFormatPopover() {
+        const isOpen = !formatPopover.classList.contains('hidden');
+        if (isOpen) {
+          closeFormatPopover();
+        } else {
+          formatPopover.classList.remove('hidden');
+          toggleFormatBtn.classList.add('active');
+          toggleFormatBtn.setAttribute('aria-expanded', 'true');
+        }
+      }
+
+      function closeFormatPopover() {
+        formatPopover.classList.add('hidden');
+        toggleFormatBtn.classList.remove('active');
+        toggleFormatBtn.setAttribute('aria-expanded', 'false');
+      }
+
+      function setSaveModalMode(mode) {
+        fetchErrorBox.classList.add('hidden');
+        fetchStatusHint.textContent = 'Extracts the clean article using Mozilla Readability with automatic proxy fallback.';
+        if (mode === 'url') {
+          modeUrlBtn.classList.add('active');
+          modePasteBtn.classList.remove('active');
+          urlFetchForm.classList.remove('hidden');
+          pasteArticleForm.classList.add('hidden');
+          setTimeout(() => fetchUrlInput.focus(), 30);
+        } else {
+          modePasteBtn.classList.add('active');
+          modeUrlBtn.classList.remove('active');
+          pasteArticleForm.classList.remove('hidden');
+          urlFetchForm.classList.add('hidden');
+          setTimeout(() => articleTitleInput.focus(), 30);
+        }
+      }
+
+      function openSaveModal(mode = 'url') {
+        editingArticleId = null;
+        saveModalTitle.textContent = 'Save Article';
+        pasteSubmitBtn.textContent = 'Save to Reading List';
+        saveModeTabs.classList.remove('hidden');
+        fetchUrlInput.value = '';
+        articleTitleInput.value = '';
+        articleAuthorInput.value = '';
+        articleSourceUrlInput.value = '';
+        articleContentInput.value = '';
+        setSaveModalMode(mode);
+        saveModal.classList.remove('hidden');
+      }
+
+      function openEditModal(articleId) {
+        const article = articles.find((a) => a.id === articleId);
+        if (!article) return;
+
+        editingArticleId = article.id;
+        saveModalTitle.textContent = 'Edit Article';
+        pasteSubmitBtn.textContent = 'Save Changes';
+        saveModeTabs.classList.add('hidden');
+
+        articleTitleInput.value = article.title || '';
+        articleAuthorInput.value = article.author || '';
+        articleSourceUrlInput.value = article.url || '';
+        articleContentInput.value = article.content || '';
+
+        urlFetchForm.classList.add('hidden');
+        pasteArticleForm.classList.remove('hidden');
+        saveModal.classList.remove('hidden');
+        setTimeout(() => articleTitleInput.focus(), 30);
+      }
+
+      function closeSaveModal() {
+        saveModal.classList.add('hidden');
+        editingArticleId = null;
+        fetchErrorBox.classList.add('hidden');
+      }
+
+      function showSyncModalStatus(text, isError = false) {
+        syncModalStatusBox.textContent = text;
+        syncModalStatusBox.classList.remove('hidden');
+        syncModalStatusBox.style.borderColor = isError ? '#dc2626' : 'var(--border-color)';
+      }
+
+      function openSyncModal() {
+        syncModalStatusBox.classList.add('hidden');
+        ghTokenInput.type = 'password';
+        toggleTokenVisBtn.textContent = 'Show';
+        customProxyInput.value = customProxyUrl || '';
+
+        if (isSyncConfigured()) {
+          ghRepoInput.value = syncConfig.owner + '/' + syncConfig.repo;
+          ghBranchInput.value = syncConfig.branch || 'main';
+          ghTokenInput.value = syncConfig.token;
+          disconnectSyncBtn.classList.remove('hidden');
+          saveSyncBtn.textContent = 'Save & Sync';
+          if (syncState === 'error' && lastSyncError) {
+            showSyncModalStatus('Last sync error: ' + lastSyncError, true);
+          } else {
+            const t = formatSyncTime(syncConfig.lastSyncedAt);
+            showSyncModalStatus('Connected to ' + syncConfig.owner + '/' + syncConfig.repo + (t ? ' · Last synced ' + t : ''), false);
+          }
+        } else {
+          ghRepoInput.value = '';
+          ghBranchInput.value = 'main';
+          ghTokenInput.value = '';
+          disconnectSyncBtn.classList.add('hidden');
+          saveSyncBtn.textContent = 'Connect & Sync';
+        }
+
+        syncModal.classList.remove('hidden');
+        setTimeout(() => ghRepoInput.focus(), 30);
+      }
+
+      function closeSyncModal() {
+        syncModal.classList.add('hidden');
+      }
+
+      async function handleSyncSettingsSubmit(e) {
+        e.preventDefault();
+        const rawRepo = ghRepoInput.value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/^\/|\/$/g, '');
+        const parts = rawRepo.split('/').filter(Boolean);
+        const branch = ghBranchInput.value.trim() || 'main';
+        const token = ghTokenInput.value.trim();
+        customProxyUrl = customProxyInput.value.trim();
+        saveToStorage(STORAGE_PROXY_KEY, customProxyUrl);
+
+        if (parts.length !== 2) {
+          showSyncModalStatus('Please enter the repository as owner/repo (for example, username/folio-data).', true);
+          return;
+        }
+        if (!token) {
+          showSyncModalStatus('Please enter your GitHub Personal Access Token.', true);
+          return;
+        }
+
+        const candidate = {
+          owner: parts[0],
+          repo: parts[1],
+          branch,
+          token,
+          lastSyncedAt: null
+        };
+
+        saveSyncBtn.disabled = true;
+        saveSyncBtn.textContent = 'Connecting...';
+        syncModalStatusBox.classList.add('hidden');
+
+        try {
+          await ghVerifyRepo(candidate);
+          syncConfig = candidate;
+          saveToStorage(STORAGE_SYNC_KEY, syncConfig);
+          await pullFromGitHub({ silent: false, pushLocalIfMissing: true });
+          closeSyncModal();
+        } catch (err) {
+          showSyncModalStatus(err.message || 'Could not connect to GitHub.', true);
+        } finally {
+          saveSyncBtn.disabled = false;
+          saveSyncBtn.textContent = isSyncConfigured() ? 'Save & Sync' : 'Connect & Sync';
+        }
+      }
+
+      function handleDisconnectSync() {
+        syncConfig = null;
+        lastSyncError = '';
+        removeFromStorage(STORAGE_SYNC_KEY);
+        updateSyncUI();
+        closeSyncModal();
+        showToast('GitHub Sync disconnected');
+      }
+
+      async function handleFetchUrlSubmit(e) {
+        e.preventDefault();
+        const rawUrl = fetchUrlInput.value.trim();
+        if (!rawUrl) return;
+
+        let normalizedUrl = rawUrl;
+        if (!/^https?:\/\//i.test(normalizedUrl)) {
+          normalizedUrl = 'https://' + normalizedUrl;
+        }
+
+        try {
+          new URL(normalizedUrl);
+        } catch (err) {
+          fetchErrorText.textContent = 'Please enter a valid web address starting with https://.';
+          fetchErrorBox.classList.remove('hidden');
+          return;
+        }
+
+        fetchErrorBox.classList.add('hidden');
+        fetchSubmitBtn.disabled = true;
+        fetchSubmitLabel.textContent = 'Extracting...';
+
+        try {
+          const parsed = await extractArticleFromUrl(normalizedUrl, (msg) => {
+            fetchStatusHint.textContent = msg;
+          });
+
+          const now = Date.now();
+          const newArticle = {
+            id: 'art-' + now + '-' + Math.random().toString(36).slice(2, 7),
+            title: parsed.title,
+            author: parsed.author || '',
+            source: parsed.siteName || extractDomain(normalizedUrl),
+            url: normalizedUrl,
+            savedAt: now,
+            updatedAt: now,
+            archived: false,
+            tags: [],
+            highlights: [],
+            content: parsed.content
+          };
+
+          articles.unshift(newArticle);
+          saveToStorage(STORAGE_ARTICLES_KEY, articles);
+          closeSaveModal();
+          activeTab = 'unread';
+          renderLibrary();
+          showToast('Article saved to Reading List');
+          syncArticleUpsert(newArticle, 'Save article: ' + newArticle.title);
+        } catch (err) {
+          fetchErrorText.textContent =
+            'All built-in extractors were blocked by this site (it may use bot protection or require sign-in).';
+          fetchErrorBox.classList.remove('hidden');
+        } finally {
+          fetchSubmitBtn.disabled = false;
+          fetchSubmitLabel.textContent = 'Fetch & Save';
+          fetchStatusHint.textContent = 'Extracts the clean article using Mozilla Readability with automatic proxy fallback.';
+        }
+      }
+
+      function handlePasteArticleSubmit(e) {
+        e.preventDefault();
+        const title = articleTitleInput.value.trim();
+        const author = articleAuthorInput.value.trim();
+        const url = articleSourceUrlInput.value.trim();
+        const content = articleContentInput.value.trim();
+
+        if (!title || !content) return;
+
+        const now = Date.now();
+
+        if (editingArticleId) {
+          const idx = articles.findIndex((a) => a.id === editingArticleId);
+          if (idx !== -1) {
+            articles[idx] = Object.assign({}, articles[idx], {
+              title,
+              author,
+              url,
+              source: extractDomain(url) || articles[idx].source || (author ? author : 'Saved Article'),
+              content,
+              updatedAt: now
+            });
+            saveToStorage(STORAGE_ARTICLES_KEY, articles);
+            const updatedArticle = articles[idx];
+            closeSaveModal();
+            if (currentArticleId === updatedArticle.id) {
+              openReader(updatedArticle.id);
+            } else {
+              renderLibrary();
+            }
+            showToast('Article updated');
+            syncArticleUpsert(updatedArticle, 'Edit article: ' + updatedArticle.title);
+          }
+          return;
+        }
+
+        const newArticle = {
+          id: 'art-' + now + '-' + Math.random().toString(36).slice(2, 7),
+          title,
+          author,
+          source: extractDomain(url) || (author ? author : 'Saved Article'),
+          url,
+          savedAt: now,
+          updatedAt: now,
+          archived: false,
+          tags: [],
+          highlights: [],
+          content
+        };
+
+        articles.unshift(newArticle);
+        saveToStorage(STORAGE_ARTICLES_KEY, articles);
+        closeSaveModal();
+        activeTab = 'unread';
+        renderLibrary();
+        showToast('Article saved to Reading List');
+        syncArticleUpsert(newArticle, 'Save article: ' + newArticle.title);
+      }
+
+      function toggleArchiveArticle(articleId) {
+        const article = articles.find((a) => a.id === articleId);
+        if (!article) return;
+
+        article.archived = !article.archived;
+        article.updatedAt = Date.now();
+        saveToStorage(STORAGE_ARTICLES_KEY, articles);
+
+        if (currentArticleId === articleId) {
+          updateReaderArchiveUI(article);
+          const domain = extractDomain(article.url);
+          const sourceText = article.source || domain || 'Saved Article';
+          readerSourceRow.innerHTML = `<span>${escapeHtml(sourceText)}</span>` +
+            (article.archived ? '<span class="px-2 py-0.5 rounded-full subtle-bg text-sub normal-case tracking-normal">Archived</span>' : '');
+        } else {
+          renderLibrary();
+        }
+
+        showToast(article.archived ? 'Moved to Archive' : 'Restored to Reading List');
+        syncLibraryIndexOnly((article.archived ? 'Archive: ' : 'Unarchive: ') + article.title);
+      }
+
+      function requestDeleteArticle(articleId) {
+        const article = articles.find((a) => a.id === articleId);
+        if (!article) return;
+        pendingDeleteId = articleId;
+        deleteModalMessage.textContent = 'Remove "' + article.title + '" permanently from your library?';
+        deleteModal.classList.remove('hidden');
+      }
+
+      function closeDeleteModal() {
+        pendingDeleteId = null;
+        deleteModal.classList.add('hidden');
+      }
+
+      function confirmDeleteArticle() {
+        if (!pendingDeleteId) return;
+        const targetId = pendingDeleteId;
+        const target = articles.find((a) => a.id === targetId);
+        articles = articles.filter((a) => a.id !== targetId);
+        saveToStorage(STORAGE_ARTICLES_KEY, articles);
+        closeDeleteModal();
+
+        if (currentArticleId === targetId) {
+          closeReader();
+        } else {
+          renderLibrary();
+        }
+        showToast('Article deleted');
+        syncArticleDelete(targetId, target ? target.title : targetId);
+      }
+
+      quickSyncBtn.addEventListener('click', () => {
+        pullFromGitHub({ silent: false, pushLocalIfMissing: false });
+      });
+
+      openSyncModalBtn.addEventListener('click', openSyncModal);
+      closeSyncModalBtn.addEventListener('click', closeSyncModal);
+      cancelSyncBtn.addEventListener('click', closeSyncModal);
+      disconnectSyncBtn.addEventListener('click', handleDisconnectSync);
+      syncSettingsForm.addEventListener('submit', handleSyncSettingsSubmit);
+      toggleTokenVisBtn.addEventListener('click', () => {
+        const isHidden = ghTokenInput.type === 'password';
+        ghTokenInput.type = isHidden ? 'text' : 'password';
+        toggleTokenVisBtn.textContent = isHidden ? 'Hide' : 'Show';
+      });
+      syncModal.addEventListener('click', (e) => {
+        if (e.target === syncModal) closeSyncModal();
+      });
+
+      libraryThemeBtn.addEventListener('click', () => {
+        const order = ['light', 'sepia', 'dark'];
+        const nextIndex = (order.indexOf(prefs.theme) + 1) % order.length;
+        prefs.theme = order[nextIndex];
+        applyPreferences(true);
+        showToast('Theme: ' + prefs.theme.charAt(0).toUpperCase() + prefs.theme.slice(1));
+      });
+
+      openSaveModalBtn.addEventListener('click', () => openSaveModal('url'));
+      emptySaveBtn.addEventListener('click', () => openSaveModal('url'));
+
+      restoreSamplesBtn.addEventListener('click', () => {
+        articles = SAMPLE_ARTICLES.map((a) => ({ ...a }));
+        saveToStorage(STORAGE_ARTICLES_KEY, articles);
+        renderLibrary();
+        showToast('Sample articles loaded');
+      });
+
+      tabUnread.addEventListener('click', () => {
+        activeTab = 'unread';
+        renderLibrary();
+      });
+
+      tabArchived.addEventListener('click', () => {
+        activeTab = 'archived';
+        renderLibrary();
+      });
+
+      searchInput.addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        renderLibrary();
+      });
+
+      articleListEl.addEventListener('click', (e) => {
+        const archiveBtn = e.target.closest('[data-archive-id]');
+        if (archiveBtn) {
+          e.stopPropagation();
+          toggleArchiveArticle(archiveBtn.getAttribute('data-archive-id'));
+          return;
+        }
+
+        const deleteBtn = e.target.closest('[data-delete-id]');
+        if (deleteBtn) {
+          e.stopPropagation();
+          requestDeleteArticle(deleteBtn.getAttribute('data-delete-id'));
+          return;
+        }
+
+        const card = e.target.closest('[data-open-id]');
+        if (card) {
+          openReader(card.getAttribute('data-open-id'));
+        }
+      });
+
+      articleListEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          const card = e.target.closest('[data-open-id]');
+          if (card && e.target === card) {
+            e.preventDefault();
+            openReader(card.getAttribute('data-open-id'));
+          }
+        }
+      });
+
+      backToLibraryBtn.addEventListener('click', closeReader);
+      toggleFormatBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleFormatPopover();
+      });
+
+      readerArchiveBtn.addEventListener('click', () => {
+        if (currentArticleId) toggleArchiveArticle(currentArticleId);
+      });
+
+      readerFinishBtn.addEventListener('click', () => {
+        if (!currentArticleId) return;
+        const article = articles.find((a) => a.id === currentArticleId);
+        if (!article) return;
+        const willArchive = !article.archived;
+        toggleArchiveArticle(currentArticleId);
+        if (willArchive) {
+          closeReader();
+        }
+      });
+
+      readerEditBtn.addEventListener('click', () => {
+        if (currentArticleId) openEditModal(currentArticleId);
+      });
+
+      readerDeleteBtn.addEventListener('click', () => {
+        if (currentArticleId) requestDeleteArticle(currentArticleId);
+      });
+
+      formatPopover.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const themeBtn = e.target.closest('[data-theme-choice]');
+        if (themeBtn) {
+          prefs.theme = themeBtn.getAttribute('data-theme-choice');
+          applyPreferences(true);
+          return;
+        }
+        const fontBtn = e.target.closest('[data-font-choice]');
+        if (fontBtn) {
+          prefs.font = fontBtn.getAttribute('data-font-choice');
+          applyPreferences(true);
+          return;
+        }
+        const leadingBtn = e.target.closest('[data-leading-choice]');
+        if (leadingBtn) {
+          prefs.leading = leadingBtn.getAttribute('data-leading-choice');
+          applyPreferences(true);
+          return;
+        }
+        const widthBtn = e.target.closest('[data-width-choice]');
+        if (widthBtn) {
+          prefs.width = widthBtn.getAttribute('data-width-choice');
+          applyPreferences(true);
+          return;
+        }
+        const alignBtn = e.target.closest('[data-align-choice]');
+        if (alignBtn) {
+          prefs.align = alignBtn.getAttribute('data-align-choice');
+          applyPreferences(true);
+        }
+      });
+
+      fontSmallerBtn.addEventListener('click', () => {
+        prefs.fontSize = Math.max(15, prefs.fontSize - 1);
+        applyPreferences(true);
+      });
+
+      fontLargerBtn.addEventListener('click', () => {
+        prefs.fontSize = Math.min(26, prefs.fontSize + 1);
+        applyPreferences(true);
+      });
+
+      resetFormatBtn.addEventListener('click', () => {
+        prefs = Object.assign({}, DEFAULT_PREFS);
+        applyPreferences(true);
+        showToast('Formatting reset to defaults');
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!formatPopover.classList.contains('hidden') && !formatPopover.contains(e.target) && e.target !== toggleFormatBtn) {
+          closeFormatPopover();
+        }
+      });
+
+      closeSaveModalBtn.addEventListener('click', closeSaveModal);
+      cancelUrlBtn.addEventListener('click', closeSaveModal);
+      cancelPasteBtn.addEventListener('click', closeSaveModal);
+      modeUrlBtn.addEventListener('click', () => setSaveModalMode('url'));
+      modePasteBtn.addEventListener('click', () => setSaveModalMode('paste'));
+      switchToPasteBtn.addEventListener('click', () => {
+        articleSourceUrlInput.value = fetchUrlInput.value.trim();
+        setSaveModalMode('paste');
+      });
+
+      urlFetchForm.addEventListener('submit', handleFetchUrlSubmit);
+      pasteArticleForm.addEventListener('submit', handlePasteArticleSubmit);
+
+      saveModal.addEventListener('click', (e) => {
+        if (e.target === saveModal) closeSaveModal();
+      });
+
+      cancelDeleteBtn.addEventListener('click', closeDeleteModal);
+      confirmDeleteBtn.addEventListener('click', confirmDeleteArticle);
+      deleteModal.addEventListener('click', (e) => {
+        if (e.target === deleteModal) closeDeleteModal();
+      });
+
+      window.addEventListener('scroll', updateScrollProgress, { passive: true });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (!deleteModal.classList.contains('hidden')) {
+            closeDeleteModal();
+            return;
+          }
+          if (!syncModal.classList.contains('hidden')) {
+            closeSyncModal();
+            return;
+          }
+          if (!saveModal.classList.contains('hidden')) {
+            closeSaveModal();
+            return;
+          }
+          if (!formatPopover.classList.contains('hidden')) {
+            closeFormatPopover();
+            return;
+          }
+          if (currentArticleId) {
+            closeReader();
+          }
+          return;
+        }
+
+        const tag = (e.target && e.target.tagName) || '';
+        const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable);
+        if (!isTyping && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'n' || e.key === 'N')) {
+          if (!currentArticleId && saveModal.classList.contains('hidden') && syncModal.classList.contains('hidden') && deleteModal.classList.contains('hidden')) {
+            e.preventDefault();
+            openSaveModal('url');
+          }
+        }
+      });
+
+      applyPreferences(false);
+      updateSyncUI();
+      renderLibrary();
+
+      if (isSyncConfigured()) {
+        pullFromGitHub({ silent: true, pushLocalIfMissing: false });
+      }
+    })();
+  </script>
+</body>
+</html>
