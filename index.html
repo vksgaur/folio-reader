@@ -1,0 +1,1831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Folio — Read It Later</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    :root {
+      --bg-page: #faf9f6;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f2f0eb;
+      --border-color: #e6e2da;
+      --text-primary: #1c1917;
+      --text-secondary: #57534e;
+      --text-muted: #8a847c;
+      --accent: #b45309;
+      --accent-soft: #fef3c7;
+      --accent-hover: #92400e;
+      --quote-border: #d6cfc2;
+      --code-bg: #f3f1ec;
+      --shadow-popover: 0 12px 32px -4px rgba(28, 25, 23, 0.12), 0 4px 10px -2px rgba(28, 25, 23, 0.06);
+    }
+
+    [data-theme="sepia"] {
+      --bg-page: #f4ecd8;
+      --bg-surface: #faf4e6;
+      --bg-subtle: #eae0c8;
+      --border-color: #dfd3b8;
+      --text-primary: #3b2f21;
+      --text-secondary: #685744;
+      --text-muted: #8e7c66;
+      --accent: #9a3412;
+      --accent-soft: #ede0c4;
+      --accent-hover: #7c2d12;
+      --quote-border: #c9b998;
+      --code-bg: #ebe2cc;
+      --shadow-popover: 0 12px 32px -4px rgba(59, 47, 33, 0.14), 0 4px 10px -2px rgba(59, 47, 33, 0.08);
+    }
+
+    [data-theme="dark"] {
+      --bg-page: #161615;
+      --bg-surface: #1e1e1c;
+      --bg-subtle: #282825;
+      --border-color: #32322e;
+      --text-primary: #e7e5e0;
+      --text-secondary: #a8a49c;
+      --text-muted: #78746c;
+      --accent: #e09145;
+      --accent-soft: #2e261d;
+      --accent-hover: #eda55f;
+      --quote-border: #484640;
+      --code-bg: #252522;
+      --shadow-popover: 0 16px 36px -4px rgba(0, 0, 0, 0.48), 0 4px 12px -2px rgba(0, 0, 0, 0.32);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .surface {
+      background-color: var(--bg-surface);
+      border-color: var(--border-color);
+    }
+
+    .subtle-bg {
+      background-color: var(--bg-subtle);
+    }
+
+    .border-theme {
+      border-color: var(--border-color);
+    }
+
+    .text-main {
+      color: var(--text-primary);
+    }
+
+    .text-sub {
+      color: var(--text-secondary);
+    }
+
+    .text-dim {
+      color: var(--text-muted);
+    }
+
+    .btn-accent {
+      background-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-accent:hover {
+      background-color: var(--accent-hover);
+    }
+
+    [data-theme="dark"] .btn-accent {
+      color: #161615;
+    }
+
+    .nav-tab {
+      color: var(--text-secondary);
+      border-bottom: 2px solid transparent;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .nav-tab:hover {
+      color: var(--text-primary);
+    }
+
+    .nav-tab.active {
+      color: var(--text-primary);
+      border-bottom-color: var(--accent);
+    }
+
+    .article-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .article-card:hover {
+      border-color: var(--quote-border);
+      box-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.06);
+    }
+
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Reader Typography Engine */
+    .reader-shell {
+      --reader-font: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, serif;
+      --reader-size: 19px;
+      --reader-leading: 1.75;
+      --reader-width: 68ch;
+      --reader-align: left;
+    }
+
+    .reader-container {
+      max-width: var(--reader-width);
+      margin-left: auto;
+      margin-right: auto;
+      transition: max-width 0.2s ease;
+    }
+
+    .reader-prose {
+      font-family: var(--reader-font);
+      font-size: var(--reader-size);
+      line-height: var(--reader-leading);
+      text-align: var(--reader-align);
+      color: var(--text-primary);
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+    }
+
+    .reader-prose p {
+      margin-top: 0;
+      margin-bottom: 1.35em;
+    }
+
+    .reader-prose h1,
+    .reader-prose h2,
+    .reader-prose h3,
+    .reader-prose h4 {
+      color: var(--text-primary);
+      font-weight: 700;
+      line-height: 1.3;
+      letter-spacing: -0.015em;
+      margin-top: 1.85em;
+      margin-bottom: 0.65em;
+      text-align: left;
+    }
+
+    .reader-prose h2 {
+      font-size: 1.4em;
+    }
+
+    .reader-prose h3 {
+      font-size: 1.18em;
+    }
+
+    .reader-prose blockquote {
+      margin: 1.6em 0;
+      padding: 0.25em 0 0.25em 1.25em;
+      border-left: 3px solid var(--quote-border);
+      color: var(--text-secondary);
+      font-style: italic;
+    }
+
+    .reader-prose blockquote p:last-child {
+      margin-bottom: 0;
+    }
+
+    .reader-prose ul,
+    .reader-prose ol {
+      margin: 0 0 1.35em 0;
+      padding-left: 1.5em;
+    }
+
+    .reader-prose ul {
+      list-style-type: disc;
+    }
+
+    .reader-prose ol {
+      list-style-type: decimal;
+    }
+
+    .reader-prose li {
+      margin-bottom: 0.45em;
+    }
+
+    .reader-prose a {
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      text-decoration-thickness: 1px;
+    }
+
+    .reader-prose a:hover {
+      color: var(--accent-hover);
+    }
+
+    .reader-prose hr {
+      border: 0;
+      border-top: 1px solid var(--border-color);
+      margin: 2.2em auto;
+      width: 40%;
+    }
+
+    .reader-prose code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85em;
+      background-color: var(--code-bg);
+      padding: 0.15em 0.35em;
+      border-radius: 4px;
+    }
+
+    .reader-prose pre {
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-color);
+      padding: 1em 1.15em;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin: 1.5em 0;
+      text-align: left;
+    }
+
+    .reader-prose pre code {
+      background: transparent;
+      padding: 0;
+      font-size: 0.82em;
+      line-height: 1.55;
+    }
+
+    .reader-prose img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 8px;
+      margin: 1.6em auto;
+      display: block;
+    }
+
+    .popover-panel {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-popover);
+    }
+
+    .seg-btn {
+      background-color: transparent;
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+    }
+
+    .seg-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .seg-btn.active {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      border-color: var(--border-color);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+      font-weight: 600;
+    }
+
+    .theme-swatch {
+      border: 2px solid var(--border-color);
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+
+    .theme-swatch.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      width: 0%;
+      background-color: var(--accent);
+      z-index: 60;
+      transition: width 0.08s linear;
+    }
+
+    .input-field {
+      background-color: var(--bg-page);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .input-field:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .input-field::placeholder {
+      color: var(--text-muted);
+    }
+
+    .icon-btn {
+      color: var(--text-secondary);
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .icon-btn.active {
+      background-color: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    /* Toast animation */
+    .toast-enter {
+      animation: toastSlideUp 0.22s ease forwards;
+    }
+
+    @keyframes toastSlideUp {
+      from {
+        opacity: 0;
+        transform: translate(-50%, 10px);
+      }
+      to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+  <!-- Reading Progress Indicator (visible in Reader view) -->
+  <div id="readingProgressBar" class="progress-bar hidden" aria-hidden="true"></div>
+
+  <!-- ================= LIBRARY VIEW ================= -->
+  <div id="libraryView" class="min-h-screen flex flex-col">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 border-b border-theme backdrop-blur-md" style="background-color: color-mix(in srgb, var(--bg-page) 88%, transparent);">
+      <div class="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style="background-color: var(--accent-soft); color: var(--accent);">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+            </svg>
+          </div>
+          <span class="font-semibold text-lg tracking-tight text-main truncate">Folio</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="libraryThemeBtn" type="button" class="icon-btn w-9 h-9 rounded-lg flex items-center justify-center" title="Switch theme" aria-label="Switch theme">
+            <svg id="libraryThemeIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+            </svg>
+          </button>
+
+          <button id="openSaveModalBtn" type="button" class="btn-accent h-9 px-3.5 rounded-lg text-sm font-medium flex items-center gap-1.5 transition-colors shrink-0">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14"/>
+            </svg>
+            <span>Save Article</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Library Content -->
+    <main class="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+      <!-- Tabs & Search Row -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-theme pb-3 mb-6">
+        <div class="flex items-center gap-6" role="tablist" aria-label="Reading lists">
+          <button id="tabUnread" type="button" role="tab" aria-selected="true" class="nav-tab active pb-3 -mb-3 text-sm font-medium flex items-center gap-2">
+            <span>Reading List</span>
+            <span id="unreadCount" class="text-xs px-1.5 py-0.5 rounded-full subtle-bg text-sub font-normal">0</span>
+          </button>
+          <button id="tabArchived" type="button" role="tab" aria-selected="false" class="nav-tab pb-3 -mb-3 text-sm font-medium flex items-center gap-2">
+            <span>Archive</span>
+            <span id="archivedCount" class="text-xs px-1.5 py-0.5 rounded-full subtle-bg text-sub font-normal">0</span>
+          </button>
+        </div>
+
+        <div class="relative w-full sm:w-64">
+          <svg class="w-4 h-4 text-dim absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"/>
+            <path d="m21 21-4.3-4.3"/>
+          </svg>
+          <input id="searchInput" type="search" placeholder="Search saved articles..." aria-label="Search saved articles" class="input-field w-full h-9 pl-9 pr-3 rounded-lg text-sm" />
+        </div>
+      </div>
+
+      <!-- Article List -->
+      <div id="articleList" class="space-y-3"></div>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="hidden text-center py-16 px-4">
+        <div class="w-12 h-12 rounded-2xl subtle-bg text-dim mx-auto mb-4 flex items-center justify-center">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+          </svg>
+        </div>
+        <h2 id="emptyStateTitle" class="text-base font-semibold text-main mb-1">Your reading list is clear</h2>
+        <p id="emptyStateSubtitle" class="text-sm text-sub max-w-sm mx-auto mb-5">Save an article by URL or paste text to read it in a calm, distraction-free layout.</p>
+        <div class="flex flex-wrap items-center justify-center gap-2.5">
+          <button id="emptySaveBtn" type="button" class="btn-accent h-9 px-4 rounded-lg text-sm font-medium">Save an Article</button>
+          <button id="restoreSamplesBtn" type="button" class="hidden h-9 px-4 rounded-lg text-sm font-medium border border-theme text-sub hover:text-main transition-colors">Load Sample Articles</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="max-w-3xl w-full mx-auto px-4 sm:px-6 py-5 border-t border-theme flex flex-wrap items-center justify-between gap-2 text-xs text-dim">
+      <span>Saved locally in your browser</span>
+      <span>Press <kbd class="px-1.5 py-0.5 rounded subtle-bg text-sub font-mono text-[11px]">N</kbd> to save an article</span>
+    </footer>
+  </div>
+
+  <!-- ================= READER VIEW ================= -->
+  <div id="readerView" class="hidden min-h-screen flex flex-col">
+    <!-- Minimal Sticky Reader Bar -->
+    <header class="sticky top-0 z-30 border-b border-theme backdrop-blur-md" style="background-color: color-mix(in srgb, var(--bg-page) 90%, transparent);">
+      <div class="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+        <button id="backToLibraryBtn" type="button" class="icon-btn h-9 px-2.5 -ml-2 rounded-lg text-sm font-medium flex items-center gap-1.5 shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m15 18-6-6 6-6"/>
+          </svg>
+          <span>Library</span>
+        </button>
+
+        <div id="readerStickyTitle" class="text-xs font-medium text-dim truncate max-w-xs sm:max-w-md opacity-0 transition-opacity duration-200 pointer-events-none"></div>
+
+        <div class="flex items-center gap-1 shrink-0 relative">
+          <button id="toggleFormatBtn" type="button" class="icon-btn h-9 px-2.5 rounded-lg text-sm font-serif font-semibold flex items-center gap-1" title="Formatting options" aria-label="Formatting options" aria-expanded="false" aria-controls="formatPopover">
+            <span>Aa</span>
+          </button>
+
+          <button id="readerArchiveBtn" type="button" class="icon-btn w-9 h-9 rounded-lg flex items-center justify-center" title="Mark as read" aria-label="Mark as read">
+            <svg id="readerArchiveIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 6 9 17l-5-5"/>
+            </svg>
+          </button>
+
+          <button id="readerEditBtn" type="button" class="icon-btn w-9 h-9 rounded-lg flex items-center justify-center" title="Edit article" aria-label="Edit article">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
+            </svg>
+          </button>
+
+          <button id="readerDeleteBtn" type="button" class="icon-btn w-9 h-9 rounded-lg flex items-center justify-center" title="Delete article" aria-label="Delete article">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+            </svg>
+          </button>
+
+          <!-- Formatting Popover -->
+          <div id="formatPopover" class="hidden popover-panel absolute right-0 top-12 w-72 sm:w-80 rounded-xl p-4 z-50 text-left">
+            <div class="flex items-center justify-between mb-3.5">
+              <span class="text-xs font-semibold uppercase tracking-wider text-dim">Appearance</span>
+              <button id="resetFormatBtn" type="button" class="text-xs text-sub hover:text-main underline underline-offset-2">Reset</button>
+            </div>
+
+            <!-- Theme -->
+            <div class="mb-4">
+              <div class="text-xs text-sub mb-2">Theme</div>
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" data-theme-choice="light" class="theme-swatch h-9 rounded-lg text-xs font-medium flex items-center justify-center" style="background-color: #faf9f6; color: #1c1917;">Light</button>
+                <button type="button" data-theme-choice="sepia" class="theme-swatch h-9 rounded-lg text-xs font-medium flex items-center justify-center" style="background-color: #f4ecd8; color: #3b2f21;">Sepia</button>
+                <button type="button" data-theme-choice="dark" class="theme-swatch h-9 rounded-lg text-xs font-medium flex items-center justify-center" style="background-color: #161615; color: #e7e5e0;">Dark</button>
+              </div>
+            </div>
+
+            <!-- Font Family -->
+            <div class="mb-4">
+              <div class="text-xs text-sub mb-2">Typeface</div>
+              <div class="grid grid-cols-3 gap-1 p-1 rounded-lg subtle-bg">
+                <button type="button" data-font-choice="serif" class="seg-btn h-8 rounded-md text-xs font-serif">Serif</button>
+                <button type="button" data-font-choice="sans" class="seg-btn h-8 rounded-md text-xs font-sans">Sans</button>
+                <button type="button" data-font-choice="mono" class="seg-btn h-8 rounded-md text-xs font-mono">Mono</button>
+              </div>
+            </div>
+
+            <!-- Font Size -->
+            <div class="mb-4">
+              <div class="flex items-center justify-between text-xs text-sub mb-2">
+                <span>Font size</span>
+                <span id="fontSizeReadout" class="font-medium text-main">19px</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="fontSmallerBtn" type="button" class="h-9 rounded-lg subtle-bg text-main hover:opacity-80 text-sm font-medium flex items-center justify-center" aria-label="Decrease font size">A−</button>
+                <button id="fontLargerBtn" type="button" class="h-9 rounded-lg subtle-bg text-main hover:opacity-80 text-base font-medium flex items-center justify-center" aria-label="Increase font size">A+</button>
+              </div>
+            </div>
+
+            <!-- Line Spacing -->
+            <div class="mb-4">
+              <div class="text-xs text-sub mb-2">Line spacing</div>
+              <div class="grid grid-cols-3 gap-1 p-1 rounded-lg subtle-bg">
+                <button type="button" data-leading-choice="1.5" class="seg-btn h-8 rounded-md text-xs">Compact</button>
+                <button type="button" data-leading-choice="1.75" class="seg-btn h-8 rounded-md text-xs">Normal</button>
+                <button type="button" data-leading-choice="2.0" class="seg-btn h-8 rounded-md text-xs">Relaxed</button>
+              </div>
+            </div>
+
+            <!-- Page Width & Alignment -->
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <div class="text-xs text-sub mb-2">Width</div>
+                <div class="grid grid-cols-3 gap-1 p-1 rounded-lg subtle-bg">
+                  <button type="button" data-width-choice="58ch" class="seg-btn h-8 rounded-md text-xs" title="Narrow">S</button>
+                  <button type="button" data-width-choice="68ch" class="seg-btn h-8 rounded-md text-xs" title="Medium">M</button>
+                  <button type="button" data-width-choice="78ch" class="seg-btn h-8 rounded-md text-xs" title="Wide">L</button>
+                </div>
+              </div>
+              <div>
+                <div class="text-xs text-sub mb-2">Align</div>
+                <div class="grid grid-cols-2 gap-1 p-1 rounded-lg subtle-bg">
+                  <button type="button" data-align-choice="left" class="seg-btn h-8 rounded-md text-xs">Left</button>
+                  <button type="button" data-align-choice="justify" class="seg-btn h-8 rounded-md text-xs">Justify</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Article Canvas -->
+    <main class="reader-shell flex-1 px-5 sm:px-8 pt-10 sm:pt-14 pb-24" id="readerShell">
+      <article class="reader-container">
+        <header class="mb-8 sm:mb-10 pb-6 border-b border-theme">
+          <div id="readerSourceRow" class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium uppercase tracking-wider text-dim mb-3"></div>
+          <h1 id="readerTitle" class="text-2xl sm:text-4xl font-bold tracking-tight text-main leading-tight mb-4" style="font-family: var(--reader-font);"></h1>
+          <div id="readerMeta" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-sub"></div>
+        </header>
+
+        <div id="readerBody" class="reader-prose"></div>
+
+        <!-- Calm End-of-Article Footer -->
+        <footer class="mt-14 pt-8 border-t border-theme flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="text-xs text-dim space-y-1">
+            <div id="readerFooterStats"></div>
+            <div id="readerOriginalLinkWrap" class="hidden">
+              <a id="readerOriginalLink" href="https://example.com" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 hover:text-main">Open original source ↗</a>
+            </div>
+          </div>
+
+          <button id="readerFinishBtn" type="button" class="btn-accent h-10 px-5 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 shrink-0">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 6 9 17l-5-5"/>
+            </svg>
+            <span id="readerFinishBtnLabel">Mark as Read</span>
+          </button>
+        </footer>
+      </article>
+    </main>
+  </div>
+
+  <!-- ================= SAVE / EDIT ARTICLE MODAL ================= -->
+  <div id="saveModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background-color: rgba(0, 0, 0, 0.48);" role="dialog" aria-modal="true" aria-labelledby="saveModalTitle">
+    <div class="surface border rounded-2xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 border-b border-theme flex items-center justify-between">
+        <h2 id="saveModalTitle" class="text-base font-semibold text-main">Save Article</h2>
+        <button id="closeSaveModalBtn" type="button" class="icon-btn w-8 h-8 rounded-lg flex items-center justify-center" aria-label="Close modal">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Mode Switcher (hidden when editing) -->
+      <div id="saveModeTabs" class="px-5 pt-4">
+        <div class="grid grid-cols-2 gap-1 p-1 rounded-lg subtle-bg">
+          <button id="modeUrlBtn" type="button" class="seg-btn active h-8 rounded-md text-xs font-medium">Fetch from URL</button>
+          <button id="modePasteBtn" type="button" class="seg-btn h-8 rounded-md text-xs font-medium">Paste Article</button>
+        </div>
+      </div>
+
+      <div class="p-5 overflow-y-auto flex-1">
+        <!-- URL Fetch Panel -->
+        <form id="urlFetchForm" class="space-y-4">
+          <div>
+            <label for="fetchUrlInput" class="block text-xs font-medium text-sub mb-1.5">Article URL</label>
+            <input id="fetchUrlInput" type="url" required placeholder="https://example.com/essay-title" class="input-field w-full h-10 px-3 rounded-lg text-sm" />
+            <p class="text-xs text-dim mt-1.5">Fetches the clean article text and strips navigation, sidebars, and ads.</p>
+          </div>
+
+          <div id="fetchErrorBox" class="hidden rounded-lg p-3 text-xs border" style="background-color: var(--accent-soft); border-color: var(--quote-border); color: var(--text-primary);">
+            <div id="fetchErrorText" class="mb-2"></div>
+            <button id="switchToPasteBtn" type="button" class="font-semibold underline underline-offset-2">Paste the article text manually instead →</button>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-2">
+            <button id="cancelUrlBtn" type="button" class="h-9 px-4 rounded-lg text-sm text-sub hover:text-main">Cancel</button>
+            <button id="fetchSubmitBtn" type="submit" class="btn-accent h-9 px-4 rounded-lg text-sm font-medium inline-flex items-center gap-2">
+              <span id="fetchSubmitLabel">Fetch &amp; Save</span>
+            </button>
+          </div>
+        </form>
+
+        <!-- Paste / Edit Article Panel -->
+        <form id="pasteArticleForm" class="hidden space-y-3.5">
+          <div>
+            <label for="articleTitleInput" class="block text-xs font-medium text-sub mb-1">Title *</label>
+            <input id="articleTitleInput" type="text" required placeholder="Article headline" class="input-field w-full h-10 px-3 rounded-lg text-sm" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="articleAuthorInput" class="block text-xs font-medium text-sub mb-1">Author or Publication</label>
+              <input id="articleAuthorInput" type="text" placeholder="e.g. Craig Mod" class="input-field w-full h-9 px-3 rounded-lg text-sm" />
+            </div>
+            <div>
+              <label for="articleSourceUrlInput" class="block text-xs font-medium text-sub mb-1">Original URL (optional)</label>
+              <input id="articleSourceUrlInput" type="url" placeholder="https://..." class="input-field w-full h-9 px-3 rounded-lg text-sm" />
+            </div>
+          </div>
+
+          <div>
+            <label for="articleContentInput" class="block text-xs font-medium text-sub mb-1">Article Text * <span class="text-dim font-normal">(plain text or Markdown)</span></label>
+            <textarea id="articleContentInput" required rows="8" placeholder="Paste the article paragraphs here. Blank lines create paragraphs; ## creates headings; > creates blockquotes." class="input-field w-full p-3 rounded-lg text-sm leading-relaxed resize-y"></textarea>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-1">
+            <button id="cancelPasteBtn" type="button" class="h-9 px-4 rounded-lg text-sm text-sub hover:text-main">Cancel</button>
+            <button id="pasteSubmitBtn" type="submit" class="btn-accent h-9 px-4 rounded-lg text-sm font-medium">Save to Reading List</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= DELETE CONFIRMATION MODAL ================= -->
+  <div id="deleteModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background-color: rgba(0, 0, 0, 0.48);" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="surface border rounded-2xl w-full max-w-sm p-5 shadow-2xl">
+      <h2 id="deleteModalTitle" class="text-base font-semibold text-main mb-1.5">Delete article?</h2>
+      <p id="deleteModalMessage" class="text-sm text-sub mb-5">This will permanently remove the article from your library.</p>
+      <div class="flex items-center justify-end gap-2">
+        <button id="cancelDeleteBtn" type="button" class="h-9 px-4 rounded-lg text-sm text-sub hover:text-main">Cancel</button>
+        <button id="confirmDeleteBtn" type="button" class="h-9 px-4 rounded-lg text-sm font-medium bg-red-600 hover:bg-red-700 text-white transition-colors">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= TOAST NOTIFICATION ================= -->
+  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full text-xs font-medium shadow-lg pointer-events-none" style="background-color: var(--text-primary); color: var(--bg-page);" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_ARTICLES_KEY = 'folio_read_later_articles_v1';
+      const STORAGE_PREFS_KEY = 'folio_read_later_prefs_v1';
+
+      const DEFAULT_PREFS = {
+        theme: 'light',
+        font: 'serif',
+        fontSize: 19,
+        leading: '1.75',
+        width: '68ch',
+        align: 'left'
+      };
+
+      const FONT_STACKS = {
+        serif: 'Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, serif',
+        sans: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        mono: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
+      };
+
+      const SAMPLE_ARTICLES = [
+        {
+          id: 'sample-slow-reading',
+          title: 'The Quiet Architecture of Unhurried Reading',
+          author: 'Clara Vance',
+          source: 'Sample Essay',
+          url: '',
+          savedAt: Date.now() - 1000 * 60 * 60 * 5,
+          archived: false,
+          content: `Most of the web is built to keep your eyes moving rather than settling. Sidebars pulse with trending links, sticky headers claim a fifth of the screen, and newsletter modals arrive before you have finished the opening paragraph. Reading in that environment feels less like sitting in a chair with a book and more like trying to hold a conversation in a crowded train station.
+
+When you strip away the chrome and leave only well-proportioned type on a quiet surface, something subtle changes in how your mind receives a sentence. You stop skimming for takeaways and start noticing cadence, qualification, and argument.
+
+## Why Measure and Rhythm Matter
+
+Typographers have known for centuries that the human eye tires quickly when lines stretch too wide. Somewhere between fifty-five and seventy-five characters per line, the eye can sweep from the end of one line back to the start of the next without losing its place.
+
+> Good typography is invisible until it is absent; when a page feels effortless to read, every margin and line break is quietly doing its job.
+
+Line spacing works as a partner to line length. Slightly more generous leading gives dense essays room to breathe, especially on backlit screens where contrast is higher than ink on paper.
+
+## Building a Personal Reading Queue
+
+A read-it-later queue works best when it is treated as a small bedside table rather than an infinite warehouse.
+
+- Save pieces you genuinely intend to sit with for ten minutes, not every link that crosses a feed.
+- Archive articles as soon as you finish them so the queue stays light and inviting.
+- Adjust the typeface, size, and warmth of the page to match the time of day.
+
+Try opening the **Aa** menu in the top-right corner while reading this piece. Switch between Light, Sepia, and Dark, or compare a classic serif against a clean sans-serif to see what feels easiest on your eyes.`
+        },
+        {
+          id: 'sample-commonplace-books',
+          title: 'Commonplace Books and the Art of Keeping What Resonates',
+          author: 'Julian Mercer',
+          source: 'Sample Essay',
+          url: '',
+          savedAt: Date.now() - 1000 * 60 * 60 * 28,
+          archived: false,
+          content: `Long before browser tabs and cloud notebooks, readers kept commonplace books: bound volumes where they copied out passages, observations, proverbs, and counterarguments from everything they read. John Locke even published a small indexing method for them in 1685, convinced that memory alone was too leaky a vessel for a lifetime of reading.
+
+The discipline was never about hoarding information. Because copying a paragraph by hand took time, you had to decide whether an idea was worth the ink.
+
+## From Passive Consumption to Dialogue
+
+Reading quickly produces the illusion of understanding. You nod along with a well-crafted essay, close the tab, and by Friday you can barely recall the central claim. Slowing down enough to read an article cleanly—and occasionally pausing to reflect on a paragraph—turns reading back into a two-way exchange.
+
+> A book or essay is only half-written on the page; the other half is assembled in the reader's own connections.
+
+### Three Simple Habits for Better Retention
+
+1. Read in dedicated sessions rather than between notifications.
+2. Keep one calm place for long-form essays so they are not competing with your inbox.
+3. Revisit finished pieces occasionally; a paragraph that seemed ordinary a year ago often reads differently today.
+
+Even a lightweight reading app can support this mindset: save what deserves your attention, read it without clutter, and let the rest pass by.`
+        },
+        {
+          id: 'sample-digital-paper',
+          title: 'What Screens Borrowed from Paper (and What They Forgot)',
+          author: 'Elena Sato',
+          source: 'Sample Essay',
+          url: '',
+          savedAt: Date.now() - 1000 * 60 * 60 * 72,
+          archived: true,
+          content: `Early desktop software borrowed metaphors freely from the physical desk: folders, documents, margins, and pages. Yet as the web matured into an application platform, the humble reading page was gradually reshaped into an attention funnel.
+
+Paper had one accidental superpower: it could not interrupt you. Once a book was open in your hands, the page stayed still until you turned it.
+
+## Designing for Calm Focus
+
+Bringing that stillness back to a browser requires restraint more than cleverness. A reading interface needs only a few honest controls:
+
+- A clear list of what is waiting to be read.
+- A distraction-free canvas that respects typography and whitespace.
+- Simple formatting adjustments—theme, font, size, spacing, and width—so every reader can tune the page to their own comfort.
+
+Everything else can wait until you actually miss it. Starting with the basics ensures the core experience feels fast, durable, and pleasant to return to every day.`
+        }
+      ];
+
+      // ---------- Safe Storage Helpers ----------
+      function loadFromStorage(key, fallback) {
+        try {
+          const raw = window.localStorage.getItem(key);
+          if (!raw) return fallback;
+          const parsed = JSON.parse(raw);
+          return parsed !== null && parsed !== undefined ? parsed : fallback;
+        } catch (err) {
+          return fallback;
+        }
+      }
+
+      function saveToStorage(key, value) {
+        try {
+          window.localStorage.setItem(key, JSON.stringify(value));
+        } catch (err) {
+          // Ignore storage quota or sandbox restrictions
+        }
+      }
+
+      // ---------- State ----------
+      const storedArticles = loadFromStorage(STORAGE_ARTICLES_KEY, null);
+      let articles = Array.isArray(storedArticles) ? storedArticles : SAMPLE_ARTICLES.map((a) => ({ ...a }));
+      if (!Array.isArray(storedArticles)) {
+        saveToStorage(STORAGE_ARTICLES_KEY, articles);
+      }
+
+      let prefs = Object.assign({}, DEFAULT_PREFS, loadFromStorage(STORAGE_PREFS_KEY, {}));
+      let activeTab = 'unread'; // 'unread' | 'archived'
+      let searchQuery = '';
+      let currentArticleId = null;
+      let editingArticleId = null;
+      let pendingDeleteId = null;
+      let toastTimer = null;
+
+      // ---------- DOM References ----------
+      const readingProgressBar = document.getElementById('readingProgressBar');
+      const libraryView = document.getElementById('libraryView');
+      const readerView = document.getElementById('readerView');
+      const readerShell = document.getElementById('readerShell');
+
+      const libraryThemeBtn = document.getElementById('libraryThemeBtn');
+      const openSaveModalBtn = document.getElementById('openSaveModalBtn');
+      const tabUnread = document.getElementById('tabUnread');
+      const tabArchived = document.getElementById('tabArchived');
+      const unreadCountEl = document.getElementById('unreadCount');
+      const archivedCountEl = document.getElementById('archivedCount');
+      const searchInput = document.getElementById('searchInput');
+      const articleListEl = document.getElementById('articleList');
+      const emptyStateEl = document.getElementById('emptyState');
+      const emptyStateTitle = document.getElementById('emptyStateTitle');
+      const emptyStateSubtitle = document.getElementById('emptyStateSubtitle');
+      const emptySaveBtn = document.getElementById('emptySaveBtn');
+      const restoreSamplesBtn = document.getElementById('restoreSamplesBtn');
+
+      const backToLibraryBtn = document.getElementById('backToLibraryBtn');
+      const readerStickyTitle = document.getElementById('readerStickyTitle');
+      const toggleFormatBtn = document.getElementById('toggleFormatBtn');
+      const formatPopover = document.getElementById('formatPopover');
+      const resetFormatBtn = document.getElementById('resetFormatBtn');
+      const fontSizeReadout = document.getElementById('fontSizeReadout');
+      const fontSmallerBtn = document.getElementById('fontSmallerBtn');
+      const fontLargerBtn = document.getElementById('fontLargerBtn');
+      const readerArchiveBtn = document.getElementById('readerArchiveBtn');
+      const readerEditBtn = document.getElementById('readerEditBtn');
+      const readerDeleteBtn = document.getElementById('readerDeleteBtn');
+      const readerSourceRow = document.getElementById('readerSourceRow');
+      const readerTitle = document.getElementById('readerTitle');
+      const readerMeta = document.getElementById('readerMeta');
+      const readerBody = document.getElementById('readerBody');
+      const readerFooterStats = document.getElementById('readerFooterStats');
+      const readerOriginalLinkWrap = document.getElementById('readerOriginalLinkWrap');
+      const readerOriginalLink = document.getElementById('readerOriginalLink');
+      const readerFinishBtn = document.getElementById('readerFinishBtn');
+      const readerFinishBtnLabel = document.getElementById('readerFinishBtnLabel');
+
+      const saveModal = document.getElementById('saveModal');
+      const saveModalTitle = document.getElementById('saveModalTitle');
+      const closeSaveModalBtn = document.getElementById('closeSaveModalBtn');
+      const saveModeTabs = document.getElementById('saveModeTabs');
+      const modeUrlBtn = document.getElementById('modeUrlBtn');
+      const modePasteBtn = document.getElementById('modePasteBtn');
+      const urlFetchForm = document.getElementById('urlFetchForm');
+      const fetchUrlInput = document.getElementById('fetchUrlInput');
+      const fetchErrorBox = document.getElementById('fetchErrorBox');
+      const fetchErrorText = document.getElementById('fetchErrorText');
+      const switchToPasteBtn = document.getElementById('switchToPasteBtn');
+      const cancelUrlBtn = document.getElementById('cancelUrlBtn');
+      const fetchSubmitBtn = document.getElementById('fetchSubmitBtn');
+      const fetchSubmitLabel = document.getElementById('fetchSubmitLabel');
+
+      const pasteArticleForm = document.getElementById('pasteArticleForm');
+      const articleTitleInput = document.getElementById('articleTitleInput');
+      const articleAuthorInput = document.getElementById('articleAuthorInput');
+      const articleSourceUrlInput = document.getElementById('articleSourceUrlInput');
+      const articleContentInput = document.getElementById('articleContentInput');
+      const cancelPasteBtn = document.getElementById('cancelPasteBtn');
+      const pasteSubmitBtn = document.getElementById('pasteSubmitBtn');
+
+      const deleteModal = document.getElementById('deleteModal');
+      const deleteModalMessage = document.getElementById('deleteModalMessage');
+      const cancelDeleteBtn = document.getElementById('cancelDeleteBtn');
+      const confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
+
+      const toastEl = document.getElementById('toast');
+
+      // ---------- Utility Functions ----------
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function stripMarkdownForExcerpt(text) {
+        return String(text || '')
+          .replace(/```[\s\S]*?```/g, ' ')
+          .replace(/!\[([^\]]*)\]\([^)]+\)/g, '')
+          .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+          .replace(/^#{1,6}\s+/gm, '')
+          .replace(/^>\s?/gm, '')
+          .replace(/[*_`~]/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      function getWordCount(text) {
+        const clean = stripMarkdownForExcerpt(text);
+        if (!clean) return 0;
+        return clean.split(/\s+/).filter(Boolean).length;
+      }
+
+      function getReadingTimeMinutes(text) {
+        const words = getWordCount(text);
+        return Math.max(1, Math.round(words / 220));
+      }
+
+      function extractDomain(url) {
+        if (!url) return '';
+        try {
+          const u = new URL(url);
+          return u.hostname.replace(/^www\./, '');
+        } catch (err) {
+          return '';
+        }
+      }
+
+      function formatSavedDate(ts) {
+        try {
+          const d = new Date(ts);
+          return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+        } catch (err) {
+          return '';
+        }
+      }
+
+      function showToast(message) {
+        if (toastTimer) clearTimeout(toastTimer);
+        toastEl.textContent = message;
+        toastEl.classList.remove('hidden', 'toast-enter');
+        void toastEl.offsetWidth;
+        toastEl.classList.add('toast-enter');
+        toastTimer = setTimeout(() => {
+          toastEl.classList.add('hidden');
+        }, 2600);
+      }
+
+      // ---------- Safe Markdown / Plain Text to Clean Reader HTML ----------
+      function formatInlineMarkdown(raw) {
+        let s = escapeHtml(raw);
+        // Inline code
+        s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+        // Links [text](https://...)
+        s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+        // Bold & italic
+        s = s.replace(/\*\*\*([^*]+)\*\*\*/g, '<strong><em>$1</em></strong>');
+        s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        s = s.replace(/__([^_]+)__/g, '<strong>$1</strong>');
+        s = s.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?;:]|$)/g, '$1<em>$2</em>');
+        s = s.replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?;:]|$)/g, '$1<em>$2</em>');
+        return s;
+      }
+
+      function renderArticleMarkdown(content) {
+        const lines = String(content || '').replace(/\r\n/g, '\n').split('\n');
+        const html = [];
+        let inCodeBlock = false;
+        let codeBuffer = [];
+        let listType = null; // 'ul' | 'ol'
+        let quoteBuffer = [];
+        let paraBuffer = [];
+
+        function flushPara() {
+          if (paraBuffer.length > 0) {
+            html.push('<p>' + formatInlineMarkdown(paraBuffer.join(' ')) + '</p>');
+            paraBuffer = [];
+          }
+        }
+
+        function flushList() {
+          if (listType) {
+            html.push('</' + listType + '>');
+            listType = null;
+          }
+        }
+
+        function flushQuote() {
+          if (quoteBuffer.length > 0) {
+            const inner = quoteBuffer
+              .map((q) => '<p>' + formatInlineMarkdown(q) + '</p>')
+              .join('');
+            html.push('<blockquote>' + inner + '</blockquote>');
+            quoteBuffer = [];
+          }
+        }
+
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          const trimmed = line.trim();
+
+          // Fenced code blocks
+          if (trimmed.startsWith('```')) {
+            if (!inCodeBlock) {
+              flushPara();
+              flushList();
+              flushQuote();
+              inCodeBlock = true;
+              codeBuffer = [];
+            } else {
+              html.push('<pre><code>' + escapeHtml(codeBuffer.join('\n')) + '</code></pre>');
+              inCodeBlock = false;
+              codeBuffer = [];
+            }
+            continue;
+          }
+
+          if (inCodeBlock) {
+            codeBuffer.push(line);
+            continue;
+          }
+
+          // Blank line
+          if (!trimmed) {
+            flushPara();
+            flushList();
+            flushQuote();
+            continue;
+          }
+
+          // Horizontal rule
+          if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+            flushPara();
+            flushList();
+            flushQuote();
+            html.push('<hr />');
+            continue;
+          }
+
+          // Headings
+          const headingMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+          if (headingMatch) {
+            flushPara();
+            flushList();
+            flushQuote();
+            const level = Math.min(4, Math.max(2, headingMatch[1].length));
+            html.push('<h' + level + '>' + formatInlineMarkdown(headingMatch[2]) + '</h' + level + '>');
+            continue;
+          }
+
+          // Blockquote
+          const quoteMatch = trimmed.match(/^>\s?(.*)$/);
+          if (quoteMatch) {
+            flushPara();
+            flushList();
+            if (quoteMatch[1].trim()) {
+              quoteBuffer.push(quoteMatch[1].trim());
+            }
+            continue;
+          }
+
+          // Unordered list
+          const ulMatch = trimmed.match(/^[-*•]\s+(.+)$/);
+          if (ulMatch) {
+            flushPara();
+            flushQuote();
+            if (listType !== 'ul') {
+              flushList();
+              listType = 'ul';
+              html.push('<ul>');
+            }
+            html.push('<li>' + formatInlineMarkdown(ulMatch[1]) + '</li>');
+            continue;
+          }
+
+          // Ordered list
+          const olMatch = trimmed.match(/^\d+[.)]\s+(.+)$/);
+          if (olMatch) {
+            flushPara();
+            flushQuote();
+            if (listType !== 'ol') {
+              flushList();
+              listType = 'ol';
+              html.push('<ol>');
+            }
+            html.push('<li>' + formatInlineMarkdown(olMatch[1]) + '</li>');
+            continue;
+          }
+
+          // Standalone Markdown image ![alt](https://...)
+          const imgMatch = trimmed.match(/^!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)$/);
+          if (imgMatch) {
+            flushPara();
+            flushList();
+            flushQuote();
+            html.push('<img src="' + escapeHtml(imgMatch[2]) + '" alt="' + escapeHtml(imgMatch[1]) + '" loading="lazy" />');
+            continue;
+          }
+
+          // Regular paragraph line
+          flushList();
+          flushQuote();
+          paraBuffer.push(trimmed);
+        }
+
+        if (inCodeBlock && codeBuffer.length > 0) {
+          html.push('<pre><code>' + escapeHtml(codeBuffer.join('\n')) + '</code></pre>');
+        }
+        flushPara();
+        flushList();
+        flushQuote();
+
+        return html.join('\n');
+      }
+
+      // ---------- Apply Preferences ----------
+      function applyPreferences() {
+        document.documentElement.setAttribute('data-theme', prefs.theme);
+        readerShell.style.setProperty('--reader-font', FONT_STACKS[prefs.font] || FONT_STACKS.serif);
+        readerShell.style.setProperty('--reader-size', prefs.fontSize + 'px');
+        readerShell.style.setProperty('--reader-leading', prefs.leading);
+        readerShell.style.setProperty('--reader-width', prefs.width);
+        readerShell.style.setProperty('--reader-align', prefs.align);
+
+        fontSizeReadout.textContent = prefs.fontSize + 'px';
+
+        document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-theme-choice') === prefs.theme);
+        });
+        document.querySelectorAll('[data-font-choice]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-font-choice') === prefs.font);
+        });
+        document.querySelectorAll('[data-leading-choice]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-leading-choice') === String(prefs.leading));
+        });
+        document.querySelectorAll('[data-width-choice]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-width-choice') === prefs.width);
+        });
+        document.querySelectorAll('[data-align-choice]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-align-choice') === prefs.align);
+        });
+
+        saveToStorage(STORAGE_PREFS_KEY, prefs);
+      }
+
+      // ---------- Render Library ----------
+      function renderLibrary() {
+        const unreadItems = articles.filter((a) => !a.archived);
+        const archivedItems = articles.filter((a) => a.archived);
+
+        unreadCountEl.textContent = String(unreadItems.length);
+        archivedCountEl.textContent = String(archivedItems.length);
+
+        tabUnread.classList.toggle('active', activeTab === 'unread');
+        tabUnread.setAttribute('aria-selected', String(activeTab === 'unread'));
+        tabArchived.classList.toggle('active', activeTab === 'archived');
+        tabArchived.setAttribute('aria-selected', String(activeTab === 'archived'));
+
+        const baseList = activeTab === 'unread' ? unreadItems : archivedItems;
+        const q = searchQuery.trim().toLowerCase();
+        const filtered = q
+          ? baseList.filter((a) => {
+              return (
+                (a.title || '').toLowerCase().includes(q) ||
+                (a.author || '').toLowerCase().includes(q) ||
+                (a.source || '').toLowerCase().includes(q) ||
+                (a.content || '').toLowerCase().includes(q)
+              );
+            })
+          : baseList;
+
+        // Sort newest saved first
+        filtered.sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+
+        if (filtered.length === 0) {
+          articleListEl.innerHTML = '';
+          emptyStateEl.classList.remove('hidden');
+
+          if (q) {
+            emptyStateTitle.textContent = 'No matching articles';
+            emptyStateSubtitle.textContent = 'Try a different keyword or switch between Reading List and Archive.';
+            emptySaveBtn.classList.add('hidden');
+            restoreSamplesBtn.classList.add('hidden');
+          } else if (activeTab === 'archived') {
+            emptyStateTitle.textContent = 'No archived articles yet';
+            emptyStateSubtitle.textContent = 'Finished articles you mark as read will appear here for easy reference.';
+            emptySaveBtn.classList.add('hidden');
+            restoreSamplesBtn.classList.add('hidden');
+          } else {
+            emptyStateTitle.textContent = 'Your reading list is clear';
+            emptyStateSubtitle.textContent = 'Save an article by URL or paste text to read it in a calm, distraction-free layout.';
+            emptySaveBtn.classList.remove('hidden');
+            restoreSamplesBtn.classList.toggle('hidden', articles.length > 0);
+          }
+          return;
+        }
+
+        emptyStateEl.classList.add('hidden');
+
+        articleListEl.innerHTML = filtered
+          .map((article) => {
+            const excerpt = stripMarkdownForExcerpt(article.content).slice(0, 210);
+            const mins = getReadingTimeMinutes(article.content);
+            const sourceLabel = article.source || extractDomain(article.url) || 'Saved Note';
+            const authorPart = article.author ? ' · ' + escapeHtml(article.author) : '';
+            const archiveActionLabel = article.archived ? 'Move to Reading List' : 'Mark as Read';
+            const archiveIcon = article.archived
+              ? '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>'
+              : '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+
+            return `
+              <div class="article-card rounded-xl p-4 sm:p-5 flex items-start justify-between gap-4 cursor-pointer" data-open-id="${escapeHtml(article.id)}" role="button" tabindex="0">
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-dim mb-1.5">
+                    <span class="font-medium text-sub">${escapeHtml(sourceLabel)}</span>
+                    <span>${authorPart}</span>
+                    <span>· ${mins} min read</span>
+                    <span class="hidden sm:inline">· ${escapeHtml(formatSavedDate(article.savedAt))}</span>
+                  </div>
+                  <h3 class="text-base sm:text-lg font-semibold text-main leading-snug mb-1.5">${escapeHtml(article.title)}</h3>
+                  <p class="text-sm text-sub line-clamp-2 leading-relaxed">${escapeHtml(excerpt)}</p>
+                </div>
+                <div class="flex items-center gap-1 shrink-0 pt-0.5">
+                  <button type="button" class="icon-btn w-8 h-8 rounded-lg flex items-center justify-center" data-archive-id="${escapeHtml(article.id)}" title="${archiveActionLabel}" aria-label="${archiveActionLabel}">
+                    ${archiveIcon}
+                  </button>
+                  <button type="button" class="icon-btn w-8 h-8 rounded-lg flex items-center justify-center" data-delete-id="${escapeHtml(article.id)}" title="Delete article" aria-label="Delete article">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      // ---------- Open / Close Reader ----------
+      function openReader(articleId) {
+        const article = articles.find((a) => a.id === articleId);
+        if (!article) return;
+
+        currentArticleId = article.id;
+
+        const domain = extractDomain(article.url);
+        const sourceText = article.source || domain || 'Saved Article';
+        readerSourceRow.innerHTML = `<span>${escapeHtml(sourceText)}</span>` +
+          (article.archived ? '<span class="px-2 py-0.5 rounded-full subtle-bg text-sub normal-case tracking-normal">Archived</span>' : '');
+
+        readerTitle.textContent = article.title;
+        readerStickyTitle.textContent = article.title;
+
+        const words = getWordCount(article.content);
+        const mins = getReadingTimeMinutes(article.content);
+        const metaParts = [];
+        if (article.author) metaParts.push('By ' + article.author);
+        metaParts.push(mins + ' min read');
+        metaParts.push(formatSavedDate(article.savedAt));
+        readerMeta.textContent = metaParts.join(' · ');
+
+        readerBody.innerHTML = renderArticleMarkdown(article.content);
+        readerFooterStats.textContent = words.toLocaleString() + ' words · ' + mins + ' min read';
+
+        if (article.url && /^https?:\/\//i.test(article.url)) {
+          readerOriginalLink.href = article.url;
+          readerOriginalLinkWrap.classList.remove('hidden');
+        } else {
+          readerOriginalLinkWrap.classList.add('hidden');
+        }
+
+        updateReaderArchiveUI(article);
+
+        libraryView.classList.add('hidden');
+        readerView.classList.remove('hidden');
+        readingProgressBar.classList.remove('hidden');
+        closeFormatPopover();
+
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        updateScrollProgress();
+      }
+
+      function updateReaderArchiveUI(article) {
+        if (article.archived) {
+          readerArchiveBtn.title = 'Move back to Reading List';
+          readerArchiveBtn.setAttribute('aria-label', 'Move back to Reading List');
+          readerArchiveBtn.classList.add('active');
+          readerFinishBtnLabel.textContent = 'Move to Reading List';
+        } else {
+          readerArchiveBtn.title = 'Mark as read';
+          readerArchiveBtn.setAttribute('aria-label', 'Mark as read');
+          readerArchiveBtn.classList.remove('active');
+          readerFinishBtnLabel.textContent = 'Mark as Read & Archive';
+        }
+      }
+
+      function closeReader() {
+        currentArticleId = null;
+        closeFormatPopover();
+        readerView.classList.add('hidden');
+        readingProgressBar.classList.add('hidden');
+        libraryView.classList.remove('hidden');
+        renderLibrary();
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+
+      function updateScrollProgress() {
+        if (!currentArticleId) return;
+        const scrollTop = window.scrollY || document.documentElement.scrollTop;
+        const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+        const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
+        readingProgressBar.style.width = pct + '%';
+
+        if (scrollTop > 120) {
+          readerStickyTitle.classList.remove('opacity-0');
+          readerStickyTitle.classList.add('opacity-100');
+        } else {
+          readerStickyTitle.classList.add('opacity-0');
+          readerStickyTitle.classList.remove('opacity-100');
+        }
+      }
+
+      // ---------- Formatting Popover ----------
+      function toggleFormatPopover() {
+        const isOpen = !formatPopover.classList.contains('hidden');
+        if (isOpen) {
+          closeFormatPopover();
+        } else {
+          formatPopover.classList.remove('hidden');
+          toggleFormatBtn.classList.add('active');
+          toggleFormatBtn.setAttribute('aria-expanded', 'true');
+        }
+      }
+
+      function closeFormatPopover() {
+        formatPopover.classList.add('hidden');
+        toggleFormatBtn.classList.remove('active');
+        toggleFormatBtn.setAttribute('aria-expanded', 'false');
+      }
+
+      // ---------- Save / Edit Modal ----------
+      function setSaveModalMode(mode) {
+        fetchErrorBox.classList.add('hidden');
+        if (mode === 'url') {
+          modeUrlBtn.classList.add('active');
+          modePasteBtn.classList.remove('active');
+          urlFetchForm.classList.remove('hidden');
+          pasteArticleForm.classList.add('hidden');
+          setTimeout(() => fetchUrlInput.focus(), 30);
+        } else {
+          modePasteBtn.classList.add('active');
+          modeUrlBtn.classList.remove('active');
+          pasteArticleForm.classList.remove('hidden');
+          urlFetchForm.classList.add('hidden');
+          setTimeout(() => articleTitleInput.focus(), 30);
+        }
+      }
+
+      function openSaveModal(mode = 'url') {
+        editingArticleId = null;
+        saveModalTitle.textContent = 'Save Article';
+        pasteSubmitBtn.textContent = 'Save to Reading List';
+        saveModeTabs.classList.remove('hidden');
+        fetchUrlInput.value = '';
+        articleTitleInput.value = '';
+        articleAuthorInput.value = '';
+        articleSourceUrlInput.value = '';
+        articleContentInput.value = '';
+        setSaveModalMode(mode);
+        saveModal.classList.remove('hidden');
+      }
+
+      function openEditModal(articleId) {
+        const article = articles.find((a) => a.id === articleId);
+        if (!article) return;
+
+        editingArticleId = article.id;
+        saveModalTitle.textContent = 'Edit Article';
+        pasteSubmitBtn.textContent = 'Save Changes';
+        saveModeTabs.classList.add('hidden');
+
+        articleTitleInput.value = article.title || '';
+        articleAuthorInput.value = article.author || '';
+        articleSourceUrlInput.value = article.url || '';
+        articleContentInput.value = article.content || '';
+
+        urlFetchForm.classList.add('hidden');
+        pasteArticleForm.classList.remove('hidden');
+        saveModal.classList.remove('hidden');
+        setTimeout(() => articleTitleInput.focus(), 30);
+      }
+
+      function closeSaveModal() {
+        saveModal.classList.add('hidden');
+        editingArticleId = null;
+        fetchErrorBox.classList.add('hidden');
+      }
+
+      function parseJinaReaderResponse(rawText, url) {
+        let title = '';
+        let body = rawText.trim();
+
+        const titleMatch = body.match(/^Title:\s*(.+)$/m);
+        if (titleMatch) {
+          title = titleMatch[1].trim();
+        }
+
+        const mdIndex = body.indexOf('Markdown Content:');
+        if (mdIndex !== -1) {
+          body = body.slice(mdIndex + 'Markdown Content:'.length).trim();
+        } else {
+          // Strip header metadata lines if present
+          body = body
+            .replace(/^Title:.*\n?/m, '')
+            .replace(/^URL Source:.*\n?/m, '')
+            .replace(/^Published Time:.*\n?/m, '')
+            .trim();
+        }
+
+        if (!title) {
+          const h1Match = body.match(/^#\s+(.+)$/m);
+          if (h1Match) {
+            title = h1Match[1].trim();
+            body = body.replace(/^#\s+.+\n?/, '').trim();
+          } else {
+            title = extractDomain(url) || 'Saved Article';
+          }
+        }
+
+        return { title, content: body };
+      }
+
+      async function handleFetchUrlSubmit(e) {
+        e.preventDefault();
+        const rawUrl = fetchUrlInput.value.trim();
+        if (!rawUrl) return;
+
+        let normalizedUrl = rawUrl;
+        if (!/^https?:\/\//i.test(normalizedUrl)) {
+          normalizedUrl = 'https://' + normalizedUrl;
+        }
+
+        try {
+          new URL(normalizedUrl);
+        } catch (err) {
+          fetchErrorText.textContent = 'Please enter a valid web address starting with https://.';
+          fetchErrorBox.classList.remove('hidden');
+          return;
+        }
+
+        fetchErrorBox.classList.add('hidden');
+        fetchSubmitBtn.disabled = true;
+        fetchSubmitLabel.textContent = 'Fetching...';
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 12000);
+
+        try {
+          const readerEndpoint = 'https://r.jina.ai/' + normalizedUrl;
+          const res = await fetch(readerEndpoint, {
+            method: 'GET',
+            headers: { Accept: 'text/plain' },
+            signal: controller.signal
+          });
+          clearTimeout(timeoutId);
+
+          if (!res.ok) {
+            throw new Error('Could not retrieve the page (status ' + res.status + ').');
+          }
+
+          const text = await res.text();
+          const parsed = parseJinaReaderResponse(text, normalizedUrl);
+
+          if (!parsed.content || parsed.content.length < 40) {
+            throw new Error('The page did not return readable article text (it may require a login or paywall).');
+          }
+
+          const newArticle = {
+            id: 'art-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+            title: parsed.title,
+            author: '',
+            source: extractDomain(normalizedUrl),
+            url: normalizedUrl,
+            savedAt: Date.now(),
+            archived: false,
+            content: parsed.content
+          };
+
+          articles.unshift(newArticle);
+          saveToStorage(STORAGE_ARTICLES_KEY, articles);
+          closeSaveModal();
+          activeTab = 'unread';
+          renderLibrary();
+          showToast('Article saved to Reading List');
+        } catch (err) {
+          clearTimeout(timeoutId);
+          fetchErrorText.textContent =
+            'Could not automatically extract this URL (some sites block automated readers or require sign-in).';
+          fetchErrorBox.classList.remove('hidden');
+        } finally {
+          fetchSubmitBtn.disabled = false;
+          fetchSubmitLabel.textContent = 'Fetch & Save';
+        }
+      }
+
+      function handlePasteArticleSubmit(e) {
+        e.preventDefault();
+        const title = articleTitleInput.value.trim();
+        const author = articleAuthorInput.value.trim();
+        const url = articleSourceUrlInput.value.trim();
+        const content = articleContentInput.value.trim();
+
+        if (!title || !content) return;
+
+        if (editingArticleId) {
+          const idx = articles.findIndex((a) => a.id === editingArticleId);
+          if (idx !== -1) {
+            articles[idx] = Object.assign({}, articles[idx], {
+              title,
+              author,
+              url,
+              source: extractDomain(url) || articles[idx].source || (author ? author : 'Saved Article'),
+              content
+            });
+            saveToStorage(STORAGE_ARTICLES_KEY, articles);
+            const updatedId = articles[idx].id;
+            closeSaveModal();
+            if (currentArticleId === updatedId) {
+              openReader(updatedId);
+            } else {
+              renderLibrary();
+            }
+            showToast('Article updated');
+          }
+          return;
+        }
+
+        const newArticle = {
+          id: 'art-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+          title,
+          author,
+          source: extractDomain(url) || (author ? author : 'Saved Article'),
+          url,
+          savedAt: Date.now(),
+          archived: false,
+          content
+        };
+
+        articles.unshift(newArticle);
+        saveToStorage(STORAGE_ARTICLES_KEY, articles);
+        closeSaveModal();
+        activeTab = 'unread';
+        renderLibrary();
+        showToast('Article saved to Reading List');
+      }
+
+      // ---------- Archive & Delete Actions ----------
+      function toggleArchiveArticle(articleId) {
+        const article = articles.find((a) => a.id === articleId);
+        if (!article) return;
+
+        article.archived = !article.archived;
+        saveToStorage(STORAGE_ARTICLES_KEY, articles);
+
+        if (currentArticleId === articleId) {
+          updateReaderArchiveUI(article);
+          const domain = extractDomain(article.url);
+          const sourceText = article.source || domain || 'Saved Article';
+          readerSourceRow.innerHTML = `<span>${escapeHtml(sourceText)}</span>` +
+            (article.archived ? '<span class="px-2 py-0.5 rounded-full subtle-bg text-sub normal-case tracking-normal">Archived</span>' : '');
+        } else {
+          renderLibrary();
+        }
+
+        showToast(article.archived ? 'Moved to Archive' : 'Restored to Reading List');
+      }
+
+      function requestDeleteArticle(articleId) {
+        const article = articles.find((a) => a.id === articleId);
+        if (!article) return;
+        pendingDeleteId = articleId;
+        deleteModalMessage.textContent = 'Remove "' + article.title + '" permanently from your library?';
+        deleteModal.classList.remove('hidden');
+      }
+
+      function closeDeleteModal() {
+        pendingDeleteId = null;
+        deleteModal.classList.add('hidden');
+      }
+
+      function confirmDeleteArticle() {
+        if (!pendingDeleteId) return;
+        const targetId = pendingDeleteId;
+        articles = articles.filter((a) => a.id !== targetId);
+        saveToStorage(STORAGE_ARTICLES_KEY, articles);
+        closeDeleteModal();
+
+        if (currentArticleId === targetId) {
+          closeReader();
+        } else {
+          renderLibrary();
+        }
+        showToast('Article deleted');
+      }
+
+      // ---------- Event Listeners ----------
+      libraryThemeBtn.addEventListener('click', () => {
+        const order = ['light', 'sepia', 'dark'];
+        const nextIndex = (order.indexOf(prefs.theme) + 1) % order.length;
+        prefs.theme = order[nextIndex];
+        applyPreferences();
+        showToast('Theme: ' + prefs.theme.charAt(0).toUpperCase() + prefs.theme.slice(1));
+      });
+
+      openSaveModalBtn.addEventListener('click', () => openSaveModal('url'));
+      emptySaveBtn.addEventListener('click', () => openSaveModal('url'));
+
+      restoreSamplesBtn.addEventListener('click', () => {
+        articles = SAMPLE_ARTICLES.map((a) => ({ ...a }));
+        saveToStorage(STORAGE_ARTICLES_KEY, articles);
+        renderLibrary();
+        showToast('Sample articles loaded');
+      });
+
+      tabUnread.addEventListener('click', () => {
+        activeTab = 'unread';
+        renderLibrary();
+      });
+
+      tabArchived.addEventListener('click', () => {
+        activeTab = 'archived';
+        renderLibrary();
+      });
+
+      searchInput.addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        renderLibrary();
+      });
+
+      // Delegated clicks on library cards
+      articleListEl.addEventListener('click', (e) => {
+        const archiveBtn = e.target.closest('[data-archive-id]');
+        if (archiveBtn) {
+          e.stopPropagation();
+          toggleArchiveArticle(archiveBtn.getAttribute('data-archive-id'));
+          return;
+        }
+
+        const deleteBtn = e.target.closest('[data-delete-id]');
+        if (deleteBtn) {
+          e.stopPropagation();
+          requestDeleteArticle(deleteBtn.getAttribute('data-delete-id'));
+          return;
+        }
+
+        const card = e.target.closest('[data-open-id]');
+        if (card) {
+          openReader(card.getAttribute('data-open-id'));
+        }
+      });
+
+      articleListEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          const card = e.target.closest('[data-open-id]');
+          if (card && e.target === card) {
+            e.preventDefault();
+            openReader(card.getAttribute('data-open-id'));
+          }
+        }
+      });
+
+      // Reader controls
+      backToLibraryBtn.addEventListener('click', closeReader);
+      toggleFormatBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleFormatPopover();
+      });
+
+      readerArchiveBtn.addEventListener('click', () => {
+        if (currentArticleId) toggleArchiveArticle(currentArticleId);
+      });
+
+      readerFinishBtn.addEventListener('click', () => {
+        if (!currentArticleId) return;
+        const article = articles.find((a) => a.id === currentArticleId);
+        if (!article) return;
+        const willArchive = !article.archived;
+        toggleArchiveArticle(currentArticleId);
+        if (willArchive) {
+          closeReader();
+        }
+      });
+
+      readerEditBtn.addEventListener('click', () => {
+        if (currentArticleId) openEditModal(currentArticleId);
+      });
+
+      readerDeleteBtn.addEventListener('click', () => {
+        if (currentArticleId) requestDeleteArticle(currentArticleId);
+      });
+
+      // Formatting popover controls
+      formatPopover.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const themeBtn = e.target.closest('[data-theme-choice]');
+        if (themeBtn) {
+          prefs.theme = themeBtn.getAttribute('data-theme-choice');
+          applyPreferences();
+          return;
+        }
+        const fontBtn = e.target.closest('[data-font-choice]');
+        if (fontBtn) {
+          prefs.font = fontBtn.getAttribute('data-font-choice');
+          applyPreferences();
+          return;
+        }
+        const leadingBtn = e.target.closest('[data-leading-choice]');
+        if (leadingBtn) {
+          prefs.leading = leadingBtn.getAttribute('data-leading-choice');
+          applyPreferences();
+          return;
+        }
+        const widthBtn = e.target.closest('[data-width-choice]');
+        if (widthBtn) {
+          prefs.width = widthBtn.getAttribute('data-width-choice');
+          applyPreferences();
+          return;
+        }
+        const alignBtn = e.target.closest('[data-align-choice]');
+        if (alignBtn) {
+          prefs.align = alignBtn.getAttribute('data-align-choice');
+          applyPreferences();
+        }
+      });
+
+      fontSmallerBtn.addEventListener('click', () => {
+        prefs.fontSize = Math.max(15, prefs.fontSize - 1);
+        applyPreferences();
+      });
+
+      fontLargerBtn.addEventListener('click', () => {
+        prefs.fontSize = Math.min(26, prefs.fontSize + 1);
+        applyPreferences();
+      });
+
+      resetFormatBtn.addEventListener('click', () => {
+        prefs = Object.assign({}, DEFAULT_PREFS);
+        applyPreferences();
+        showToast('Formatting reset to defaults');
+      });
+
+      // Close popover on outside click
+      document.addEventListener('click', (e) => {
+        if (!formatPopover.classList.contains('hidden') && !formatPopover.contains(e.target) && e.target !== toggleFormatBtn) {
+          closeFormatPopover();
+        }
+      });
+
+      // Save modal controls
+      closeSaveModalBtn.addEventListener('click', closeSaveModal);
+      cancelUrlBtn.addEventListener('click', closeSaveModal);
+      cancelPasteBtn.addEventListener('click', closeSaveModal);
+      modeUrlBtn.addEventListener('click', () => setSaveModalMode('url'));
+      modePasteBtn.addEventListener('click', () => setSaveModalMode('paste'));
+      switchToPasteBtn.addEventListener('click', () => {
+        articleSourceUrlInput.value = fetchUrlInput.value.trim();
+        setSaveModalMode('paste');
+      });
+
+      urlFetchForm.addEventListener('submit', handleFetchUrlSubmit);
+      pasteArticleForm.addEventListener('submit', handlePasteArticleSubmit);
+
+      saveModal.addEventListener('click', (e) => {
+        if (e.target === saveModal) closeSaveModal();
+      });
+
+      // Delete modal controls
+      cancelDeleteBtn.addEventListener('click', closeDeleteModal);
+      confirmDeleteBtn.addEventListener('click', confirmDeleteArticle);
+      deleteModal.addEventListener('click', (e) => {
+        if (e.target === deleteModal) closeDeleteModal();
+      });
+
+      // Scroll & keyboard shortcuts
+      window.addEventListener('scroll', updateScrollProgress, { passive: true });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (!deleteModal.classList.contains('hidden')) {
+            closeDeleteModal();
+            return;
+          }
+          if (!saveModal.classList.contains('hidden')) {
+            closeSaveModal();
+            return;
+          }
+          if (!formatPopover.classList.contains('hidden')) {
+            closeFormatPopover();
+            return;
+          }
+          if (currentArticleId) {
+            closeReader();
+          }
+          return;
+        }
+
+        const tag = (e.target && e.target.tagName) || '';
+        const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable);
+        if (!isTyping && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'n' || e.key === 'N')) {
+          if (!currentArticleId && saveModal.classList.contains('hidden') && deleteModal.classList.contains('hidden')) {
+            e.preventDefault();
+            openSaveModal('url');
+          }
+        }
+      });
+
+      // ---------- Init ----------
+      applyPreferences();
+      renderLibrary();
+    })();
+  </script>
+</body>
+</html>
