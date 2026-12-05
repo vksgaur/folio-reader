@@ -378,6 +378,100 @@
         transform: translate(-50%, 0);
       }
     }
+
+    /* ---------- Highlights ---------- */
+    mark.hl {
+      color: inherit;
+      border-radius: 3px;
+      padding: 0.05em 0;
+      cursor: pointer;
+      -webkit-box-decoration-break: clone;
+      box-decoration-break: clone;
+      transition: background-color 0.15s ease, box-shadow 0.3s ease;
+    }
+    mark.hl-yellow { background-color: rgba(250, 204, 21, 0.38); }
+    mark.hl-green  { background-color: rgba(74, 222, 128, 0.32); }
+    mark.hl-blue   { background-color: rgba(96, 165, 250, 0.32); }
+    mark.hl-pink   { background-color: rgba(244, 114, 182, 0.32); }
+    [data-theme="dark"] mark.hl-yellow { background-color: rgba(250, 204, 21, 0.28); }
+    [data-theme="dark"] mark.hl-green  { background-color: rgba(74, 222, 128, 0.24); }
+    [data-theme="dark"] mark.hl-blue   { background-color: rgba(96, 165, 250, 0.28); }
+    [data-theme="dark"] mark.hl-pink   { background-color: rgba(244, 114, 182, 0.26); }
+    mark.hl.hl-flash { box-shadow: 0 0 0 3px var(--accent); }
+
+    .hl-swatch {
+      width: 26px;
+      height: 26px;
+      border-radius: 999px;
+      border: 2px solid var(--bg-surface);
+      box-shadow: 0 0 0 1px var(--border-color);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .hl-swatch:hover { transform: scale(1.1); }
+    .hl-swatch.active { box-shadow: 0 0 0 2px var(--accent); }
+    .hl-swatch[data-hl-color="yellow"] { background-color: #fcd34d; }
+    .hl-swatch[data-hl-color="green"]  { background-color: #86efac; }
+    .hl-swatch[data-hl-color="blue"]   { background-color: #93c5fd; }
+    .hl-swatch[data-hl-color="pink"]   { background-color: #f9a8d4; }
+
+    .hl-dot { width: 4px; border-radius: 4px; flex-shrink: 0; align-self: stretch; }
+    .hl-dot-yellow { background-color: #facc15; }
+    .hl-dot-green  { background-color: #4ade80; }
+    .hl-dot-blue   { background-color: #60a5fa; }
+    .hl-dot-pink   { background-color: #f472b6; }
+
+    .line-clamp-4 {
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* ---------- Tags ---------- */
+    .tag-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      font-size: 12px;
+      line-height: 1;
+      padding: 0.32rem 0.6rem;
+      border-radius: 999px;
+      background-color: var(--bg-subtle);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-color);
+      white-space: nowrap;
+      transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+    button.tag-chip:hover { color: var(--text-primary); border-color: var(--quote-border); }
+    .tag-chip.active {
+      background-color: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+    .tag-chip-x {
+      font-size: 14px;
+      line-height: 1;
+      opacity: 0.6;
+      margin-right: -0.15rem;
+    }
+    .tag-chip-x:hover { opacity: 1; }
+    .tag-input {
+      font-size: 12px;
+      line-height: 1;
+      background: transparent;
+      border: 1px dashed var(--border-color);
+      border-radius: 999px;
+      padding: 0.32rem 0.7rem;
+      color: var(--text-primary);
+      width: 8.5rem;
+    }
+    .tag-input::placeholder { color: var(--text-muted); }
+    .tag-input:focus {
+      outline: none;
+      border-style: solid;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
   </style>
 </head>
 <body class="min-h-screen">
@@ -450,6 +544,8 @@
         </div>
       </div>
 
+      <div id="tagFilterRow" class="hidden flex flex-wrap items-center gap-1.5 mb-5" aria-label="Filter by tag"></div>
+
       <div id="articleList" class="space-y-3"></div>
 
       <div id="emptyState" class="hidden text-center py-16 px-4">
@@ -488,6 +584,14 @@
         <div id="readerStickyTitle" class="text-xs font-medium text-dim truncate max-w-xs sm:max-w-md opacity-0 transition-opacity duration-200 pointer-events-none"></div>
 
         <div class="flex items-center gap-1 shrink-0 relative">
+          <button id="toggleHighlightsBtn" type="button" class="icon-btn h-9 px-2 rounded-lg text-xs font-medium flex items-center gap-1" title="Highlights" aria-label="Highlights" aria-expanded="false" aria-controls="highlightsPopover">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m9 11-6 6v3h9l3-3"/>
+              <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>
+            </svg>
+            <span id="highlightsCountBadge" class="hidden"></span>
+          </button>
+
           <button id="toggleFormatBtn" type="button" class="icon-btn h-9 px-2.5 rounded-lg text-sm font-serif font-semibold flex items-center gap-1" title="Formatting options" aria-label="Formatting options" aria-expanded="false" aria-controls="formatPopover">
             <span>Aa</span>
           </button>
@@ -509,6 +613,14 @@
               <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
             </svg>
           </button>
+
+          <div id="highlightsPopover" class="hidden popover-panel absolute right-0 top-12 w-80 sm:w-96 max-h-[70vh] overflow-y-auto rounded-xl p-4 z-50 text-left">
+            <div class="flex items-center justify-between mb-3">
+              <span id="highlightsPopoverTitle" class="text-xs font-semibold uppercase tracking-wider text-dim">Highlights</span>
+              <button id="copyAllHighlightsBtn" type="button" class="text-xs text-sub hover:text-main underline underline-offset-2">Copy all</button>
+            </div>
+            <div id="highlightsList" class="space-y-2"></div>
+          </div>
 
           <div id="formatPopover" class="hidden popover-panel absolute right-0 top-12 w-72 sm:w-80 rounded-xl p-4 z-50 text-left">
             <div class="flex items-center justify-between mb-3.5">
@@ -582,6 +694,7 @@
           <div id="readerSourceRow" class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium uppercase tracking-wider text-dim mb-3"></div>
           <h1 id="readerTitle" class="text-2xl sm:text-4xl font-bold tracking-tight text-main leading-tight mb-4" style="font-family: var(--reader-font);"></h1>
           <div id="readerMeta" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-sub"></div>
+          <div id="readerTags" class="flex flex-wrap items-center gap-1.5 mt-4"></div>
         </header>
 
         <div id="readerBody" class="reader-prose"></div>
@@ -632,6 +745,11 @@
             <p id="fetchStatusHint" class="text-xs text-dim mt-1.5">Extracts the clean article using Mozilla Readability with automatic proxy fallback.</p>
           </div>
 
+          <div>
+            <label for="fetchTagsInput" class="block text-xs font-medium text-sub mb-1.5">Tags <span class="text-dim font-normal">(optional, comma separated)</span></label>
+            <input id="fetchTagsInput" type="text" list="tagSuggestions" placeholder="e.g. history, economics" autocomplete="off" class="input-field w-full h-9 px-3 rounded-lg text-sm" />
+          </div>
+
           <div id="fetchErrorBox" class="hidden rounded-lg p-3 text-xs border" style="background-color: var(--accent-soft); border-color: var(--quote-border); color: var(--text-primary);">
             <div id="fetchErrorText" class="mb-2"></div>
             <button id="switchToPasteBtn" type="button" class="font-semibold underline underline-offset-2">Paste the article text manually instead →</button>
@@ -665,6 +783,11 @@
           <div>
             <label for="articleContentInput" class="block text-xs font-medium text-sub mb-1">Article Text * <span class="text-dim font-normal">(plain text or Markdown)</span></label>
             <textarea id="articleContentInput" required rows="8" placeholder="Paste the article paragraphs here. Blank lines create paragraphs; ## creates headings; > creates blockquotes." class="input-field w-full p-3 rounded-lg text-sm leading-relaxed resize-y"></textarea>
+          </div>
+
+          <div>
+            <label for="articleTagsInput" class="block text-xs font-medium text-sub mb-1">Tags <span class="text-dim font-normal">(optional, comma separated)</span></label>
+            <input id="articleTagsInput" type="text" list="tagSuggestions" placeholder="e.g. history, economics" autocomplete="off" class="input-field w-full h-9 px-3 rounded-lg text-sm" />
           </div>
 
           <div class="flex items-center justify-end gap-2 pt-1">
@@ -754,6 +877,28 @@
       </div>
     </div>
   </div>
+
+  <!-- ================= HIGHLIGHT TOOLBAR ================= -->
+  <div id="hlToolbar" class="hidden popover-panel fixed z-50 rounded-full px-2 py-1.5 flex items-center gap-1.5" role="toolbar" aria-label="Highlight options">
+    <button type="button" class="hl-swatch" data-hl-color="yellow" title="Yellow highlight" aria-label="Yellow highlight"></button>
+    <button type="button" class="hl-swatch" data-hl-color="green" title="Green highlight" aria-label="Green highlight"></button>
+    <button type="button" class="hl-swatch" data-hl-color="blue" title="Blue highlight" aria-label="Blue highlight"></button>
+    <button type="button" class="hl-swatch" data-hl-color="pink" title="Pink highlight" aria-label="Pink highlight"></button>
+    <span class="w-px h-5 mx-0.5" style="background-color: var(--border-color);"></span>
+    <button id="hlCopyBtn" type="button" class="icon-btn w-8 h-8 rounded-full flex items-center justify-center" title="Copy text" aria-label="Copy text">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+        <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+      </svg>
+    </button>
+    <button id="hlRemoveBtn" type="button" class="hidden icon-btn w-8 h-8 rounded-full flex items-center justify-center" title="Remove highlight" aria-label="Remove highlight">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+      </svg>
+    </button>
+  </div>
+
+  <datalist id="tagSuggestions"></datalist>
 
   <!-- ================= TOAST NOTIFICATION ================= -->
   <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full text-xs font-medium shadow-lg pointer-events-none" style="background-color: var(--text-primary); color: var(--bg-page);" role="status" aria-live="polite"></div>
@@ -944,6 +1089,12 @@ Everything else can wait until you actually miss it. Starting with the basics en
       let editingArticleId = null;
       let pendingDeleteId = null;
       let toastTimer = null;
+      let activeTagFilter = null;
+      let hlToolbarState = null; // { mode: 'new', sel } or { mode: 'edit', id }
+      let selectionTimer = null;
+      let orphanHighlightIds = new Set();
+      const articleSyncTimers = new Map();
+      const HIGHLIGHT_COLORS = ['yellow', 'green', 'blue', 'pink'];
 
       const readingProgressBar = document.getElementById('readingProgressBar');
       const libraryView = document.getElementById('libraryView');
@@ -1036,6 +1187,22 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
       const toastEl = document.getElementById('toast');
 
+      const tagFilterRow = document.getElementById('tagFilterRow');
+      const readerTags = document.getElementById('readerTags');
+      const tagSuggestions = document.getElementById('tagSuggestions');
+      const fetchTagsInput = document.getElementById('fetchTagsInput');
+      const articleTagsInput = document.getElementById('articleTagsInput');
+
+      const toggleHighlightsBtn = document.getElementById('toggleHighlightsBtn');
+      const highlightsCountBadge = document.getElementById('highlightsCountBadge');
+      const highlightsPopover = document.getElementById('highlightsPopover');
+      const highlightsPopoverTitle = document.getElementById('highlightsPopoverTitle');
+      const highlightsList = document.getElementById('highlightsList');
+      const copyAllHighlightsBtn = document.getElementById('copyAllHighlightsBtn');
+      const hlToolbar = document.getElementById('hlToolbar');
+      const hlCopyBtn = document.getElementById('hlCopyBtn');
+      const hlRemoveBtn = document.getElementById('hlRemoveBtn');
+
       function escapeHtml(str) {
         return String(str || '')
           .replace(/&/g, '&amp;')
@@ -1114,6 +1281,437 @@ Everything else can wait until you actually miss it. Starting with the basics en
         toastTimer = setTimeout(() => {
           toastEl.classList.add('hidden');
         }, 2800);
+      }
+
+      function copyText(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          return navigator.clipboard.writeText(text).then(() => true, () => false);
+        }
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand('copy');
+          ta.remove();
+          return Promise.resolve(ok);
+        } catch (err) {
+          return Promise.resolve(false);
+        }
+      }
+
+      function getCurrentArticle() {
+        return currentArticleId ? articles.find((a) => a.id === currentArticleId) || null : null;
+      }
+
+      function persistArticleChange(article, commitMessage) {
+        article.updatedAt = Date.now();
+        saveToStorage(STORAGE_ARTICLES_KEY, articles);
+        scheduleArticleSync(article, commitMessage);
+      }
+
+      function scheduleArticleSync(article, commitMessage) {
+        if (!isSyncConfigured()) return;
+        const existing = articleSyncTimers.get(article.id);
+        if (existing) clearTimeout(existing);
+        articleSyncTimers.set(article.id, setTimeout(() => {
+          articleSyncTimers.delete(article.id);
+          const latest = articles.find((a) => a.id === article.id);
+          if (latest) syncArticleUpsert(latest, commitMessage);
+        }, 1500));
+      }
+
+      /* ---------------- Tags ---------------- */
+
+      function normalizeTag(raw) {
+        return String(raw || '')
+          .trim()
+          .replace(/^#+/, '')
+          .trim()
+          .toLowerCase()
+          .replace(/\s+/g, ' ')
+          .slice(0, 40);
+      }
+
+      function parseTagList(raw) {
+        const out = [];
+        String(raw || '').split(',').forEach((part) => {
+          const t = normalizeTag(part);
+          if (t && !out.includes(t)) out.push(t);
+        });
+        return out;
+      }
+
+      function getTagCounts(list) {
+        const counts = new Map();
+        (list || articles).forEach((a) => {
+          (Array.isArray(a.tags) ? a.tags : []).forEach((t) => counts.set(t, (counts.get(t) || 0) + 1));
+        });
+        return Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+      }
+
+      function refreshTagSuggestions() {
+        tagSuggestions.innerHTML = getTagCounts()
+          .map(([t]) => '<option value="' + escapeHtml(t) + '"></option>')
+          .join('');
+      }
+
+      function renderReaderTags(article) {
+        const tags = Array.isArray(article.tags) ? article.tags : [];
+        readerTags.innerHTML = tags
+          .map((t) => `<span class="tag-chip">#${escapeHtml(t)}<button type="button" class="tag-chip-x" data-remove-tag="${escapeHtml(t)}" title="Remove tag" aria-label="Remove tag ${escapeHtml(t)}">&times;</button></span>`)
+          .join('') +
+          `<input id="readerTagInput" type="text" list="tagSuggestions" autocomplete="off" class="tag-input" placeholder="${tags.length ? '+ Add tag' : '+ Add tags'}" aria-label="Add a tag" />`;
+        refreshTagSuggestions();
+      }
+
+      function addTagsToCurrentArticle(raw) {
+        const article = getCurrentArticle();
+        if (!article) return;
+        const newTags = parseTagList(raw);
+        if (!Array.isArray(article.tags)) article.tags = [];
+        const added = newTags.filter((t) => !article.tags.includes(t));
+        if (added.length === 0) return;
+        article.tags = article.tags.concat(added);
+        persistArticleChange(article, 'Update tags: ' + article.title);
+        renderReaderTags(article);
+        const input = document.getElementById('readerTagInput');
+        if (input) input.focus();
+      }
+
+      function removeTagFromCurrentArticle(tag) {
+        const article = getCurrentArticle();
+        if (!article || !Array.isArray(article.tags)) return;
+        article.tags = article.tags.filter((t) => t !== tag);
+        persistArticleChange(article, 'Update tags: ' + article.title);
+        renderReaderTags(article);
+      }
+
+      /* ---------------- Highlights ---------------- */
+
+      function getTextNodes(root) {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+        const nodes = [];
+        let n;
+        while ((n = walker.nextNode())) nodes.push(n);
+        return nodes;
+      }
+
+      function getBodyText() {
+        return getTextNodes(readerBody).map((n) => n.nodeValue).join('');
+      }
+
+      function textOffsetWithin(root, container, offset) {
+        const r = document.createRange();
+        r.selectNodeContents(root);
+        r.setEnd(container, offset);
+        return r.toString().length;
+      }
+
+      function locateHighlight(fullText, h) {
+        const text = h.text;
+        if (!text) return null;
+        const candidates = [];
+        let idx = fullText.indexOf(text);
+        while (idx !== -1 && candidates.length < 500) {
+          candidates.push(idx);
+          idx = fullText.indexOf(text, idx + 1);
+        }
+        if (candidates.length === 0) return null;
+
+        let best = candidates[0];
+        let bestScore = -Infinity;
+        for (const c of candidates) {
+          let score = 0;
+          if (h.prefix && fullText.slice(Math.max(0, c - h.prefix.length), c) === h.prefix) score += 2;
+          if (h.suffix && fullText.slice(c + text.length, c + text.length + h.suffix.length) === h.suffix) score += 2;
+          if (typeof h.start === 'number') score -= Math.abs(c - h.start) / 1e6;
+          if (score > bestScore) {
+            bestScore = score;
+            best = c;
+          }
+        }
+        return { start: best, end: best + text.length };
+      }
+
+      function wrapTextRange(start, end, h) {
+        const nodes = getTextNodes(readerBody);
+        const parts = [];
+        let pos = 0;
+        for (const node of nodes) {
+          const len = node.nodeValue.length;
+          const ns = pos;
+          const ne = pos + len;
+          pos = ne;
+          if (ne <= start) continue;
+          if (ns >= end) break;
+          parts.push({ node, from: Math.max(0, start - ns), to: Math.min(len, end - ns) });
+        }
+
+        parts.forEach(({ node, from, to }) => {
+          if (to <= from) return;
+          const slice = node.nodeValue.slice(from, to);
+          const parentTag = node.parentNode ? node.parentNode.nodeName : '';
+          // Skip whitespace between block elements (e.g. newlines between <p> or <li>)
+          if (!slice.trim() && (node.parentNode === readerBody || /^(UL|OL|BLOCKQUOTE)$/.test(parentTag))) return;
+
+          let target = node;
+          if (to < target.nodeValue.length) target.splitText(to);
+          if (from > 0) target = target.splitText(from);
+
+          const mark = document.createElement('mark');
+          mark.className = 'hl hl-' + (HIGHLIGHT_COLORS.includes(h.color) ? h.color : 'yellow');
+          mark.setAttribute('data-hl-id', h.id);
+          target.parentNode.insertBefore(mark, target);
+          mark.appendChild(target);
+        });
+      }
+
+      function applyHighlights(article) {
+        orphanHighlightIds = new Set();
+        const list = Array.isArray(article.highlights) ? article.highlights : [];
+        if (list.length === 0 || !article.content) {
+          list.forEach((h) => orphanHighlightIds.add(h.id));
+          return;
+        }
+        const fullText = getBodyText();
+        list.forEach((h) => {
+          const loc = locateHighlight(fullText, h);
+          if (loc) {
+            wrapTextRange(loc.start, loc.end, h);
+          } else {
+            orphanHighlightIds.add(h.id);
+          }
+        });
+      }
+
+      function getMarksFor(id) {
+        return Array.from(readerBody.querySelectorAll('mark.hl')).filter((m) => m.getAttribute('data-hl-id') === id);
+      }
+
+      function unwrapHighlight(id) {
+        getMarksFor(id).forEach((mark) => {
+          const parent = mark.parentNode;
+          while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
+          parent.removeChild(mark);
+          parent.normalize();
+        });
+      }
+
+      function getValidSelection() {
+        const sel = window.getSelection();
+        if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
+        const range = sel.getRangeAt(0);
+        if (!readerBody.contains(range.commonAncestorContainer)) return null;
+
+        const full = getBodyText();
+        let start = textOffsetWithin(readerBody, range.startContainer, range.startOffset);
+        let end = textOffsetWithin(readerBody, range.endContainer, range.endOffset);
+        while (start < end && /\s/.test(full[start])) start++;
+        while (end > start && /\s/.test(full[end - 1])) end--;
+        if (end <= start) return null;
+        return { start, end, text: full.slice(start, end), full };
+      }
+
+      function updateHighlightsCount(article) {
+        const n = article && Array.isArray(article.highlights) ? article.highlights.length : 0;
+        highlightsCountBadge.textContent = String(n);
+        highlightsCountBadge.classList.toggle('hidden', n === 0);
+        toggleHighlightsBtn.classList.toggle('text-main', n > 0);
+      }
+
+      function addHighlightFromSelection(sel, color) {
+        const article = getCurrentArticle();
+        if (!article || !sel) return;
+        if (!Array.isArray(article.highlights)) article.highlights = [];
+        const h = {
+          id: 'hl-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+          text: sel.text,
+          prefix: sel.full.slice(Math.max(0, sel.start - 32), sel.start),
+          suffix: sel.full.slice(sel.end, sel.end + 32),
+          start: sel.start,
+          color: HIGHLIGHT_COLORS.includes(color) ? color : 'yellow',
+          createdAt: Date.now()
+        };
+        article.highlights.push(h);
+        wrapTextRange(sel.start, sel.end, h);
+        const winSel = window.getSelection();
+        if (winSel) winSel.removeAllRanges();
+        persistArticleChange(article, 'Highlight in: ' + article.title);
+        updateHighlightsCount(article);
+        renderHighlightsList();
+      }
+
+      function setHighlightColor(id, color) {
+        const article = getCurrentArticle();
+        if (!article) return;
+        const h = (article.highlights || []).find((x) => x.id === id);
+        if (!h || !HIGHLIGHT_COLORS.includes(color)) return;
+        h.color = color;
+        getMarksFor(id).forEach((m) => {
+          m.className = 'hl hl-' + color;
+        });
+        persistArticleChange(article, 'Highlight in: ' + article.title);
+        renderHighlightsList();
+      }
+
+      function removeHighlight(id) {
+        const article = getCurrentArticle();
+        if (!article) return;
+        article.highlights = (article.highlights || []).filter((x) => x.id !== id);
+        orphanHighlightIds.delete(id);
+        unwrapHighlight(id);
+        persistArticleChange(article, 'Remove highlight in: ' + article.title);
+        updateHighlightsCount(article);
+        renderHighlightsList();
+        showToast('Highlight removed');
+      }
+
+      function hideHlToolbar() {
+        hlToolbar.classList.add('hidden');
+        hlToolbarState = null;
+      }
+
+      function getToolbarAnchorRect() {
+        if (!hlToolbarState) return null;
+        if (hlToolbarState.mode === 'edit') {
+          const marks = getMarksFor(hlToolbarState.id);
+          return marks.length ? marks[0].getBoundingClientRect() : null;
+        }
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0 && !sel.isCollapsed) return sel.getRangeAt(0).getBoundingClientRect();
+        return hlToolbarState.rect || null;
+      }
+
+      function positionHlToolbar() {
+        const rect = getToolbarAnchorRect();
+        if (!rect) {
+          hideHlToolbar();
+          return;
+        }
+        const tbW = hlToolbar.offsetWidth;
+        const tbH = hlToolbar.offsetHeight;
+        const isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+        let top = rect.top - tbH - 10;
+        // Native selection menus sit above the text on touch screens, so go below there
+        if (isTouch || top < 64) top = rect.bottom + 10;
+        const left = Math.min(Math.max(8, rect.left + rect.width / 2 - tbW / 2), window.innerWidth - tbW - 8);
+        hlToolbar.style.top = Math.round(top) + 'px';
+        hlToolbar.style.left = Math.round(left) + 'px';
+      }
+
+      function showHlToolbar(state) {
+        hlToolbarState = state;
+        let activeColor = null;
+        if (state.mode === 'edit') {
+          const article = getCurrentArticle();
+          const h = article && (article.highlights || []).find((x) => x.id === state.id);
+          activeColor = h ? h.color : null;
+        }
+        hlToolbar.querySelectorAll('[data-hl-color]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-hl-color') === activeColor);
+        });
+        hlRemoveBtn.classList.toggle('hidden', state.mode !== 'edit');
+        hlToolbar.classList.remove('hidden');
+        positionHlToolbar();
+      }
+
+      function handleSelectionChange() {
+        if (selectionTimer) clearTimeout(selectionTimer);
+        selectionTimer = setTimeout(() => {
+          if (!currentArticleId || readerView.classList.contains('hidden')) return;
+          const sel = getValidSelection();
+          if (sel) {
+            const range = window.getSelection().getRangeAt(0);
+            showHlToolbar({ mode: 'new', sel, rect: range.getBoundingClientRect() });
+          } else if (hlToolbarState && hlToolbarState.mode === 'new') {
+            const winSel = window.getSelection();
+            if (!winSel || winSel.isCollapsed) hideHlToolbar();
+          }
+        }, 180);
+      }
+
+      function closeHighlightsPopover() {
+        highlightsPopover.classList.add('hidden');
+        toggleHighlightsBtn.classList.remove('active');
+        toggleHighlightsBtn.setAttribute('aria-expanded', 'false');
+      }
+
+      function toggleHighlightsPopover() {
+        if (!highlightsPopover.classList.contains('hidden')) {
+          closeHighlightsPopover();
+          return;
+        }
+        closeFormatPopover();
+        hideHlToolbar();
+        renderHighlightsList();
+        highlightsPopover.classList.remove('hidden');
+        toggleHighlightsBtn.classList.add('active');
+        toggleHighlightsBtn.setAttribute('aria-expanded', 'true');
+      }
+
+      function getOrderedHighlights(article) {
+        const list = Array.isArray(article.highlights) ? article.highlights.slice() : [];
+        const order = new Map();
+        readerBody.querySelectorAll('mark.hl').forEach((m, i) => {
+          const id = m.getAttribute('data-hl-id');
+          if (!order.has(id)) order.set(id, i);
+        });
+        return list.sort((a, b) => {
+          const ia = order.has(a.id) ? order.get(a.id) : Infinity;
+          const ib = order.has(b.id) ? order.get(b.id) : Infinity;
+          return ia - ib || (a.createdAt || 0) - (b.createdAt || 0);
+        });
+      }
+
+      function renderHighlightsList() {
+        const article = getCurrentArticle();
+        if (!article) return;
+        const list = getOrderedHighlights(article);
+        highlightsPopoverTitle.textContent = list.length ? 'Highlights (' + list.length + ')' : 'Highlights';
+        copyAllHighlightsBtn.classList.toggle('hidden', list.length === 0);
+
+        if (list.length === 0) {
+          highlightsList.innerHTML = '<p class="text-sm text-sub leading-relaxed">Select any text in the article and pick a color to highlight it.</p>';
+          return;
+        }
+
+        highlightsList.innerHTML = list
+          .map((h) => {
+            const missing = orphanHighlightIds.has(h.id);
+            return `
+              <div class="flex gap-2.5 rounded-lg p-2 subtle-bg">
+                <span class="hl-dot hl-dot-${escapeHtml(h.color || 'yellow')}"></span>
+                <button type="button" class="flex-1 min-w-0 text-left" data-jump-hl="${escapeHtml(h.id)}" ${missing ? 'disabled' : ''}>
+                  <span class="block text-sm text-main leading-snug line-clamp-4" style="font-family: var(--reader-font);">${escapeHtml(h.text)}</span>
+                  ${missing ? '<span class="block text-[11px] text-dim mt-1">This text is no longer in the article</span>' : ''}
+                </button>
+                <button type="button" class="icon-btn w-7 h-7 rounded-md flex items-center justify-center shrink-0" data-delete-hl="${escapeHtml(h.id)}" title="Remove highlight" aria-label="Remove highlight">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+              </div>`;
+          })
+          .join('');
+      }
+
+      function jumpToHighlight(id) {
+        const marks = getMarksFor(id);
+        if (!marks.length) return;
+        closeHighlightsPopover();
+        marks[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+        marks.forEach((m) => m.classList.add('hl-flash'));
+        setTimeout(() => marks.forEach((m) => m.classList.remove('hl-flash')), 1400);
+      }
+
+      function buildHighlightsMarkdown(article) {
+        const list = getOrderedHighlights(article);
+        let out = '# ' + (article.title || 'Untitled') + '\n';
+        const byline = [article.author, article.url].filter(Boolean).join(' · ');
+        if (byline) out += byline + '\n';
+        out += '\n' + list.map((h) => '> ' + h.text.replace(/\n+/g, '\n> ')).join('\n\n') + '\n';
+        return out;
       }
 
       function htmlToCleanMarkdown(html, baseUrl) {
@@ -1407,7 +2005,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
             excerpt: a.content ? stripMarkdownForExcerpt(a.content).slice(0, 220) : (a.excerpt || ''),
             wordCount: a.content ? getWordCount(a.content) : (a.wordCount || 0),
             readingTime: a.content ? getReadingTimeMinutes(a.content) : (a.readingTime || 1),
-            tags: Array.isArray(a.tags) ? a.tags : []
+            tags: Array.isArray(a.tags) ? a.tags : [],
+            highlightCount: Array.isArray(a.highlights) && a.highlights.length ? a.highlights.length : (a.content ? 0 : (a.highlightCount || 0))
           }))
         };
       }
@@ -1641,6 +2240,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
               readingTime: rItem.readingTime || 1,
               tags: Array.isArray(rItem.tags) ? rItem.tags : [],
               highlights: local && Array.isArray(local.highlights) ? local.highlights : [],
+              highlightCount: rItem.highlightCount || 0,
               content: useLocalContent ? local.content : ''
             });
           }
@@ -1943,18 +2543,26 @@ Everything else can wait until you actually miss it. Starting with the basics en
         tabArchived.setAttribute('aria-selected', String(activeTab === 'archived'));
 
         const baseList = activeTab === 'unread' ? unreadItems : archivedItems;
+        renderTagFilterRow(baseList);
+
+        const tagFiltered = activeTagFilter
+          ? baseList.filter((a) => Array.isArray(a.tags) && a.tags.includes(activeTagFilter))
+          : baseList;
         const q = searchQuery.trim().toLowerCase();
+        const qTag = normalizeTag(q);
         const filtered = q
-          ? baseList.filter((a) => {
+          ? tagFiltered.filter((a) => {
               return (
                 (a.title || '').toLowerCase().includes(q) ||
                 (a.author || '').toLowerCase().includes(q) ||
                 (a.source || '').toLowerCase().includes(q) ||
                 (a.excerpt || '').toLowerCase().includes(q) ||
-                (a.content || '').toLowerCase().includes(q)
+                (a.content || '').toLowerCase().includes(q) ||
+                (Array.isArray(a.tags) && qTag && a.tags.some((t) => t.includes(qTag))) ||
+                (Array.isArray(a.highlights) && a.highlights.some((h) => (h.text || '').toLowerCase().includes(q)))
               );
             })
-          : baseList;
+          : tagFiltered;
 
         filtered.sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
 
@@ -1962,7 +2570,12 @@ Everything else can wait until you actually miss it. Starting with the basics en
           articleListEl.innerHTML = '';
           emptyStateEl.classList.remove('hidden');
 
-          if (q) {
+          if (activeTagFilter && !q) {
+            emptyStateTitle.textContent = 'No articles tagged #' + activeTagFilter + (activeTab === 'archived' ? ' in the Archive' : ' in your Reading List');
+            emptyStateSubtitle.textContent = 'Clear the tag filter or switch between Reading List and Archive.';
+            emptySaveBtn.classList.add('hidden');
+            restoreSamplesBtn.classList.add('hidden');
+          } else if (q) {
             emptyStateTitle.textContent = 'No matching articles';
             emptyStateSubtitle.textContent = 'Try a different keyword or switch between Reading List and Archive.';
             emptySaveBtn.classList.add('hidden');
@@ -1991,6 +2604,16 @@ Everything else can wait until you actually miss it. Starting with the basics en
             const mins = article.content ? getReadingTimeMinutes(article.content) : (article.readingTime || 1);
             const sourceLabel = article.source || extractDomain(article.url) || 'Saved Note';
             const authorPart = article.author ? ' · ' + escapeHtml(article.author) : '';
+            const hlCount = Array.isArray(article.highlights) && article.highlights.length
+              ? article.highlights.length
+              : (article.content ? 0 : (article.highlightCount || 0));
+            const hlPart = hlCount ? `<span>· ${hlCount} highlight${hlCount === 1 ? '' : 's'}</span>` : '';
+            const cardTags = Array.isArray(article.tags) ? article.tags : [];
+            const tagsHtml = cardTags.length
+              ? `<div class="flex flex-wrap gap-1.5 mt-2.5">${cardTags
+                  .map((t) => `<button type="button" class="tag-chip${t === activeTagFilter ? ' active' : ''}" data-tag-filter="${escapeHtml(t)}" title="Show articles tagged #${escapeHtml(t)}">#${escapeHtml(t)}</button>`)
+                  .join('')}</div>`
+              : '';
             const archiveActionLabel = article.archived ? 'Move to Reading List' : 'Mark as Read';
             const archiveIcon = article.archived
               ? '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>'
@@ -2004,9 +2627,11 @@ Everything else can wait until you actually miss it. Starting with the basics en
                     <span>${authorPart}</span>
                     <span>· ${mins} min read</span>
                     <span class="hidden sm:inline">· ${escapeHtml(formatSavedDate(article.savedAt))}</span>
+                    ${hlPart}
                   </div>
                   <h3 class="text-base sm:text-lg font-semibold text-main leading-snug mb-1.5">${escapeHtml(article.title)}</h3>
                   <p class="text-sm text-sub line-clamp-2 leading-relaxed">${escapeHtml(excerpt)}</p>
+                  ${tagsHtml}
                 </div>
                 <div class="flex items-center gap-1 shrink-0 pt-0.5">
                   <button type="button" class="icon-btn w-8 h-8 rounded-lg flex items-center justify-center" data-archive-id="${escapeHtml(article.id)}" title="${archiveActionLabel}" aria-label="${archiveActionLabel}">
@@ -2022,6 +2647,29 @@ Everything else can wait until you actually miss it. Starting with the basics en
             `;
           })
           .join('');
+      }
+
+      function renderTagFilterRow(baseList) {
+        const counts = getTagCounts(baseList);
+        if (activeTagFilter && !counts.some(([t]) => t === activeTagFilter)) {
+          counts.unshift([activeTagFilter, 0]);
+        }
+        if (counts.length === 0) {
+          tagFilterRow.classList.add('hidden');
+          tagFilterRow.innerHTML = '';
+          return;
+        }
+        tagFilterRow.classList.remove('hidden');
+        tagFilterRow.innerHTML =
+          `<button type="button" class="tag-chip${activeTagFilter ? '' : ' active'}" data-tag-filter="">All</button>` +
+          counts
+            .map(([t, n]) => `<button type="button" class="tag-chip${t === activeTagFilter ? ' active' : ''}" data-tag-filter="${escapeHtml(t)}">#${escapeHtml(t)} <span class="opacity-60">${n}</span></button>`)
+            .join('');
+      }
+
+      function setTagFilter(tag) {
+        activeTagFilter = tag && tag !== activeTagFilter ? tag : null;
+        renderLibrary();
       }
 
       function renderReaderContent(article) {
@@ -2041,7 +2689,12 @@ Everything else can wait until you actually miss it. Starting with the basics en
         metaParts.push(formatSavedDate(article.savedAt));
         readerMeta.textContent = metaParts.join(' · ');
 
+        hideHlToolbar();
+        closeHighlightsPopover();
         readerBody.innerHTML = renderArticleMarkdown(article.content);
+        applyHighlights(article);
+        updateHighlightsCount(article);
+        renderReaderTags(article);
         readerFooterStats.textContent = words.toLocaleString() + ' words · ' + mins + ' min read';
 
         if (article.url && /^https?:\/\//i.test(article.url)) {
@@ -2114,6 +2767,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
       function closeReader() {
         currentArticleId = null;
         closeFormatPopover();
+        closeHighlightsPopover();
+        hideHlToolbar();
         readerView.classList.add('hidden');
         readingProgressBar.classList.add('hidden');
         libraryView.classList.remove('hidden');
@@ -2142,6 +2797,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
         if (isOpen) {
           closeFormatPopover();
         } else {
+          closeHighlightsPopover();
+          hideHlToolbar();
           formatPopover.classList.remove('hidden');
           toggleFormatBtn.classList.add('active');
           toggleFormatBtn.setAttribute('aria-expanded', 'true');
@@ -2182,6 +2839,9 @@ Everything else can wait until you actually miss it. Starting with the basics en
         articleAuthorInput.value = '';
         articleSourceUrlInput.value = '';
         articleContentInput.value = '';
+        fetchTagsInput.value = '';
+        articleTagsInput.value = '';
+        refreshTagSuggestions();
         setSaveModalMode(mode);
         saveModal.classList.remove('hidden');
       }
@@ -2199,6 +2859,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
         articleAuthorInput.value = article.author || '';
         articleSourceUrlInput.value = article.url || '';
         articleContentInput.value = article.content || '';
+        articleTagsInput.value = (Array.isArray(article.tags) ? article.tags : []).join(', ');
+        refreshTagSuggestions();
 
         urlFetchForm.classList.add('hidden');
         pasteArticleForm.classList.remove('hidden');
@@ -2342,7 +3004,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
             savedAt: now,
             updatedAt: now,
             archived: false,
-            tags: [],
+            tags: parseTagList(fetchTagsInput.value),
             highlights: [],
             content: parsed.content
           };
@@ -2371,6 +3033,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const author = articleAuthorInput.value.trim();
         const url = articleSourceUrlInput.value.trim();
         const content = articleContentInput.value.trim();
+        const tags = parseTagList(articleTagsInput.value);
 
         if (!title || !content) return;
 
@@ -2385,6 +3048,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
               url,
               source: extractDomain(url) || articles[idx].source || (author ? author : 'Saved Article'),
               content,
+              tags,
               updatedAt: now
             });
             saveToStorage(STORAGE_ARTICLES_KEY, articles);
@@ -2410,7 +3074,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           savedAt: now,
           updatedAt: now,
           archived: false,
-          tags: [],
+          tags,
           highlights: [],
           content
         };
@@ -2542,6 +3206,14 @@ Everything else can wait until you actually miss it. Starting with the basics en
           return;
         }
 
+        const tagBtn = e.target.closest('[data-tag-filter]');
+        if (tagBtn) {
+          e.stopPropagation();
+          setTagFilter(tagBtn.getAttribute('data-tag-filter'));
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
+
         const card = e.target.closest('[data-open-id]');
         if (card) {
           openReader(card.getAttribute('data-open-id'));
@@ -2640,6 +3312,136 @@ Everything else can wait until you actually miss it. Starting with the basics en
         if (!formatPopover.classList.contains('hidden') && !formatPopover.contains(e.target) && e.target !== toggleFormatBtn) {
           closeFormatPopover();
         }
+        if (!highlightsPopover.classList.contains('hidden') && !highlightsPopover.contains(e.target) && !toggleHighlightsBtn.contains(e.target)) {
+          closeHighlightsPopover();
+        }
+      });
+
+      /* ----- Tags ----- */
+      tagFilterRow.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-tag-filter]');
+        if (!btn) return;
+        const tag = btn.getAttribute('data-tag-filter');
+        if (!tag) {
+          activeTagFilter = null;
+          renderLibrary();
+        } else {
+          setTagFilter(tag);
+        }
+      });
+
+      readerTags.addEventListener('click', (e) => {
+        const removeBtn = e.target.closest('[data-remove-tag]');
+        if (removeBtn) removeTagFromCurrentArticle(removeBtn.getAttribute('data-remove-tag'));
+      });
+
+      readerTags.addEventListener('keydown', (e) => {
+        if (e.target.id !== 'readerTagInput') return;
+        const input = e.target;
+        if (e.key === 'Enter' || e.key === ',') {
+          e.preventDefault();
+          if (input.value.trim()) addTagsToCurrentArticle(input.value);
+        } else if (e.key === 'Backspace' && !input.value) {
+          const article = getCurrentArticle();
+          if (article && Array.isArray(article.tags) && article.tags.length) {
+            e.preventDefault();
+            removeTagFromCurrentArticle(article.tags[article.tags.length - 1]);
+            const again = document.getElementById('readerTagInput');
+            if (again) again.focus();
+          }
+        }
+      });
+
+      readerTags.addEventListener('change', (e) => {
+        // Picking a suggestion from the datalist
+        if (e.target.id === 'readerTagInput' && e.target.value.trim()) addTagsToCurrentArticle(e.target.value);
+      });
+
+      readerTags.addEventListener('focusout', (e) => {
+        if (e.target.id === 'readerTagInput' && e.target.value.trim()) addTagsToCurrentArticle(e.target.value);
+      });
+
+      /* ----- Highlights ----- */
+      document.addEventListener('selectionchange', handleSelectionChange);
+
+      // Keep the text selection alive while pressing toolbar buttons
+      hlToolbar.addEventListener('mousedown', (e) => e.preventDefault());
+      hlToolbar.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!hlToolbarState) return;
+        const colorBtn = e.target.closest('[data-hl-color]');
+        if (colorBtn) {
+          const color = colorBtn.getAttribute('data-hl-color');
+          if (hlToolbarState.mode === 'new') {
+            addHighlightFromSelection(hlToolbarState.sel, color);
+          } else {
+            setHighlightColor(hlToolbarState.id, color);
+          }
+          hideHlToolbar();
+          return;
+        }
+        if (e.target.closest('#hlCopyBtn')) {
+          let text = '';
+          if (hlToolbarState.mode === 'new') {
+            text = hlToolbarState.sel.text;
+          } else {
+            const article = getCurrentArticle();
+            const h = article && (article.highlights || []).find((x) => x.id === hlToolbarState.id);
+            text = h ? h.text : '';
+          }
+          copyText(text).then((ok) => showToast(ok ? 'Copied to clipboard' : 'Could not copy'));
+          hideHlToolbar();
+          return;
+        }
+        if (e.target.closest('#hlRemoveBtn') && hlToolbarState.mode === 'edit') {
+          const id = hlToolbarState.id;
+          hideHlToolbar();
+          removeHighlight(id);
+        }
+      });
+
+      readerBody.addEventListener('click', (e) => {
+        const mark = e.target.closest('mark.hl');
+        if (!mark || e.target.closest('a')) return;
+        const sel = window.getSelection();
+        if (sel && !sel.isCollapsed) return;
+        e.stopPropagation();
+        showHlToolbar({ mode: 'edit', id: mark.getAttribute('data-hl-id') });
+      });
+
+      document.addEventListener('pointerdown', (e) => {
+        if (hlToolbar.classList.contains('hidden')) return;
+        if (hlToolbar.contains(e.target)) return;
+        if (hlToolbarState && hlToolbarState.mode === 'edit') hideHlToolbar();
+      });
+
+      window.addEventListener('scroll', () => {
+        if (!hlToolbar.classList.contains('hidden')) positionHlToolbar();
+      }, { passive: true });
+      window.addEventListener('resize', () => {
+        if (!hlToolbar.classList.contains('hidden')) positionHlToolbar();
+      });
+
+      toggleHighlightsBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleHighlightsPopover();
+      });
+
+      highlightsPopover.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const del = e.target.closest('[data-delete-hl]');
+        if (del) {
+          removeHighlight(del.getAttribute('data-delete-hl'));
+          return;
+        }
+        const jump = e.target.closest('[data-jump-hl]');
+        if (jump && !jump.disabled) jumpToHighlight(jump.getAttribute('data-jump-hl'));
+      });
+
+      copyAllHighlightsBtn.addEventListener('click', () => {
+        const article = getCurrentArticle();
+        if (!article || !(article.highlights || []).length) return;
+        copyText(buildHighlightsMarkdown(article)).then((ok) => showToast(ok ? 'All highlights copied as Markdown' : 'Could not copy'));
       });
 
       closeSaveModalBtn.addEventListener('click', closeSaveModal);
@@ -2669,6 +3471,19 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
+          if (!hlToolbar.classList.contains('hidden')) {
+            hideHlToolbar();
+            return;
+          }
+          if (e.target && e.target.id === 'readerTagInput') {
+            e.target.value = '';
+            e.target.blur();
+            return;
+          }
+          if (!highlightsPopover.classList.contains('hidden')) {
+            closeHighlightsPopover();
+            return;
+          }
           if (!deleteModal.classList.contains('hidden')) {
             closeDeleteModal();
             return;
@@ -2693,6 +3508,15 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
         const tag = (e.target && e.target.tagName) || '';
         const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable);
+        if (!isTyping && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'h' || e.key === 'H') && currentArticleId) {
+          const sel = getValidSelection();
+          if (sel) {
+            e.preventDefault();
+            addHighlightFromSelection(sel, 'yellow');
+            hideHlToolbar();
+            return;
+          }
+        }
         if (!isTyping && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'n' || e.key === 'N')) {
           if (!currentArticleId && saveModal.classList.contains('hidden') && syncModal.classList.contains('hidden') && deleteModal.classList.contains('hidden')) {
             e.preventDefault();
