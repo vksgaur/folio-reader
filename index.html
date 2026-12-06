@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Folio" />
+  <link rel="manifest" href="manifest.webmanifest" />
   <title>Folio — Read It Later</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
@@ -843,7 +846,7 @@
           <div>
             <label for="ghTokenInput" class="block text-xs font-medium text-sub mb-1">Personal Access Token (Fine-grained PAT) *</label>
             <div class="relative">
-              <input id="ghTokenInput" type="password" required placeholder="github_pat_..." autocomplete="off" spellcheck="false" class="input-field w-full h-9 pl-3 pr-14 rounded-lg text-sm font-mono" />
+              <input id="ghTokenInput" type="password" required placeholder="Paste your GitHub token" autocomplete="off" spellcheck="false" class="input-field w-full h-9 pl-3 pr-14 rounded-lg text-sm font-mono" />
               <button id="toggleTokenVisBtn" type="button" class="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-sub hover:text-main px-1.5 py-0.5 rounded">Show</button>
             </div>
             <p class="text-[11px] text-dim mt-1.5 leading-relaxed">
@@ -916,6 +919,7 @@
       const STORAGE_PREFS_KEY = 'folio_read_later_prefs_v1';
       const STORAGE_SYNC_KEY = 'folio_github_sync_config_v1';
       const STORAGE_PROXY_KEY = 'folio_custom_proxy_url_v1';
+      const STORAGE_PENDING_SYNC_KEY = 'folio_pending_offline_sync_v1';
       const CODE_FENCE = String.fromCharCode(96, 96, 96);
       const CODE_FENCE_RE = new RegExp(CODE_FENCE + '[\\s\\S]*?' + CODE_FENCE, 'g');
 
@@ -1084,9 +1088,25 @@ Everything else can wait until you actually miss it. Starting with the basics en
       let prefs = Object.assign({}, DEFAULT_PREFS, loadFromStorage(STORAGE_PREFS_KEY, {}));
       let syncConfig = loadFromStorage(STORAGE_SYNC_KEY, null);
       let customProxyUrl = loadFromStorage(STORAGE_PROXY_KEY, '') || '';
+      // Changes made while offline (or when a GitHub write failed), replayed on the next sync.
+      // Older versions stored a plain true/false here, which is treated as "library list needs uploading".
+      let pendingSync = (function () {
+        const raw = loadFromStorage(STORAGE_PENDING_SYNC_KEY, null);
+        const base = { index: false, upserts: [], deletes: [] };
+        if (raw === true) return Object.assign(base, { index: true });
+        if (raw && typeof raw === 'object') {
+          return {
+            index: Boolean(raw.index),
+            upserts: Array.isArray(raw.upserts) ? raw.upserts : [],
+            deletes: Array.isArray(raw.deletes) ? raw.deletes : []
+          };
+        }
+        return base;
+      })();
       let syncState = syncConfig ? 'connected' : 'disconnected';
       let lastSyncError = '';
       let prefsSyncTimer = null;
+      let isPreCachingOffline = false;
 
       let activeTab = 'unread';
       let searchQuery = '';
@@ -1719,6 +1739,36 @@ Everything else can wait until you actually miss it. Starting with the basics en
         return out;
       }
 
+      function savePendingSync() {
+        saveToStorage(STORAGE_PENDING_SYNC_KEY, pendingSync);
+      }
+
+      function hasPendingSync() {
+        return pendingSync.index || pendingSync.upserts.length > 0 || pendingSync.deletes.length > 0;
+      }
+
+      // Remember what still has to reach GitHub: the library list, an article file, or a deletion
+      function queuePendingSync(change) {
+        pendingSync.index = true;
+        if (change && change.upsertId) {
+          if (!pendingSync.upserts.includes(change.upsertId)) pendingSync.upserts.push(change.upsertId);
+          pendingSync.deletes = pendingSync.deletes.filter((id) => id !== change.upsertId);
+        }
+        if (change && change.deleteId) {
+          pendingSync.upserts = pendingSync.upserts.filter((id) => id !== change.deleteId);
+          if (!pendingSync.deletes.includes(change.deleteId)) pendingSync.deletes.push(change.deleteId);
+        }
+        savePendingSync();
+      }
+
+      // After a successful write: the library list is now current, and this one article is done
+      function clearPendingSync(change) {
+        if (change && change.upsertId) pendingSync.upserts = pendingSync.upserts.filter((id) => id !== change.upsertId);
+        if (change && change.deleteId) pendingSync.deletes = pendingSync.deletes.filter((id) => id !== change.deleteId);
+        pendingSync.index = false;
+        savePendingSync();
+      }
+
       function htmlToCleanMarkdown(html, baseUrl) {
         const parser = new DOMParser();
         const doc = parser.parseFromString(html || '', 'text/html');
@@ -2138,6 +2188,17 @@ Everything else can wait until you actually miss it. Starting with the basics en
       }
 
       function updateSyncUI() {
+        const unread = articles.filter((a) => !a.archived);
+        const cachedUnreadCount = unread.filter((a) => Boolean(a.content)).length;
+
+        if (!navigator.onLine) {
+          syncStatusDot.style.backgroundColor = '#8a847c';
+          syncBtnLabel.textContent = 'Offline';
+          quickSyncIcon.classList.remove('spin-slow');
+          footerSyncStatus.textContent = `Offline · ${cachedUnreadCount}/${unread.length} unread ready to read`;
+          return;
+        }
+
         if (!isSyncConfigured()) {
           syncState = 'disconnected';
           syncStatusDot.style.backgroundColor = 'var(--text-muted)';
@@ -2168,7 +2229,12 @@ Everything else can wait until you actually miss it. Starting with the basics en
           syncBtnLabel.textContent = 'Synced';
           quickSyncIcon.classList.remove('spin-slow');
           const t = formatSyncTime(syncConfig.lastSyncedAt);
-          footerSyncStatus.textContent = 'Synced with ' + repoFull + (t ? ' · ' + t : '');
+          const offlinePart = isPreCachingOffline
+            ? ' · Caching offline...'
+            : unread.length > 0 && cachedUnreadCount === unread.length
+              ? ' · Ready offline'
+              : '';
+          footerSyncStatus.textContent = 'Synced with ' + repoFull + (t ? ' · ' + t : '') + offlinePart;
         }
       }
 
@@ -2187,8 +2253,51 @@ Everything else can wait until you actually miss it. Starting with the basics en
         updateSyncUI();
       }
 
+      // Quietly pre-download unread articles in the background so they work offline
+      async function cacheUnreadArticlesOffline() {
+        if (!isSyncConfigured() || !navigator.onLine || isPreCachingOffline) return;
+        const missingUnread = articles.filter((a) => !a.archived && !a.content).slice(0, 20);
+        if (missingUnread.length === 0) {
+          updateSyncUI();
+          return;
+        }
+
+        isPreCachingOffline = true;
+        updateSyncUI();
+
+        try {
+          for (const item of missingUnread) {
+            if (!navigator.onLine || !isSyncConfigured()) break;
+            try {
+              const remoteArticle = await ghGetJsonFile(syncConfig, 'articles/' + item.id + '.json');
+              if (remoteArticle && remoteArticle.data && remoteArticle.data.content) {
+                const target = articles.find((a) => a.id === item.id);
+                if (target) {
+                  target.content = remoteArticle.data.content;
+                  if (Array.isArray(remoteArticle.data.highlights)) {
+                    target.highlights = remoteArticle.data.highlights;
+                  }
+                  saveToStorage(STORAGE_ARTICLES_KEY, articles);
+                }
+              }
+            } catch (err) {
+              // Skip individual failures cleanly
+            }
+          }
+        } finally {
+          isPreCachingOffline = false;
+          updateSyncUI();
+        }
+      }
+
       async function pullFromGitHub(options = { silent: false, pushLocalIfMissing: false }) {
         if (!isSyncConfigured()) return;
+        if (!navigator.onLine) {
+          updateSyncUI();
+          if (!options.silent) showToast('Offline — showing locally cached articles');
+          return;
+        }
+
         syncState = 'syncing';
         updateSyncUI();
 
@@ -2226,10 +2335,23 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
           const localById = new Map(articles.map((a) => [a.id, a]));
           const remoteIds = new Set(remoteItems.map((r) => r.id));
+          const pendingDeletes = new Set(pendingSync.deletes);
+          const pendingUpserts = new Set(pendingSync.upserts);
           const merged = [];
+          let localWins = 0;
 
           for (const rItem of remoteItems) {
+            // Deleted here while offline: keep it deleted
+            if (pendingDeletes.has(rItem.id)) continue;
+
             const local = localById.get(rItem.id);
+            // Changed here more recently (e.g. archived, tagged or highlighted offline): keep this device's version
+            if (local && (local.updatedAt || 0) > (rItem.updatedAt || 0)) {
+              merged.push(local);
+              localWins++;
+              continue;
+            }
+
             const useLocalContent = local && local.content && (local.updatedAt || 0) >= (rItem.updatedAt || 0);
             merged.push({
               id: rItem.id,
@@ -2250,34 +2372,39 @@ Everything else can wait until you actually miss it. Starting with the basics en
             });
           }
 
-          const localOnly = options.pushLocalIfMissing
-            ? articles.filter((a) => !remoteIds.has(a.id) && !SAMPLE_IDS.has(a.id))
-            : [];
-
-          if (localOnly.length > 0) {
-            for (const a of localOnly) {
-              merged.unshift(a);
-              if (a.content) {
-                await ghPutJsonFile(
-                  syncConfig,
-                  'articles/' + a.id + '.json',
-                  buildArticleFilePayload(a),
-                  'Sync local article: ' + (a.title || a.id)
-                );
-              }
-            }
-          }
+          // Articles only on this device: on first connect, all of them; otherwise the ones saved while offline
+          const localOnly = articles.filter((a) =>
+            !remoteIds.has(a.id) &&
+            !SAMPLE_IDS.has(a.id) &&
+            (options.pushLocalIfMissing || pendingUpserts.has(a.id))
+          );
+          for (const a of localOnly.slice().reverse()) merged.unshift(a);
 
           articles = merged;
           saveToStorage(STORAGE_ARTICLES_KEY, articles);
 
-          if (localOnly.length > 0) {
-            await ghPutJsonFile(syncConfig, 'library.json', buildLibraryIndexPayload(), 'Merge local articles into library');
+          // Upload this device's changes now that they are merged with everything else on GitHub
+          const toUpload = new Set(pendingSync.upserts.concat(localOnly.map((a) => a.id)));
+          for (const id of toUpload) {
+            const a = articles.find((x) => x.id === id);
+            if (a && a.content) {
+              await ghPutJsonFile(syncConfig, 'articles/' + a.id + '.json', buildArticleFilePayload(a), 'Sync offline changes: ' + (a.title || a.id));
+            }
           }
+          for (const id of pendingSync.deletes) {
+            await ghDeleteFile(syncConfig, 'articles/' + id + '.json', 'Delete article (offline): ' + id);
+          }
+
+          if (localOnly.length > 0 || localWins > 0 || hasPendingSync()) {
+            await ghPutJsonFile(syncConfig, 'library.json', buildLibraryIndexPayload(), 'Merge changes from this device');
+          }
+          pendingSync = { index: false, upserts: [], deletes: [] };
+          savePendingSync();
 
           markSyncSuccess();
           renderLibrary();
           if (!options.silent) showToast('Synced with GitHub');
+          cacheUnreadArticlesOffline();
         } catch (err) {
           markSyncError(err);
           if (!options.silent) showToast('Sync failed: ' + lastSyncError);
@@ -2286,6 +2413,12 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
       async function syncArticleUpsert(article, commitMessage) {
         if (!isSyncConfigured()) return;
+        const change = { upsertId: article && article.id };
+        if (!navigator.onLine) {
+          queuePendingSync(change);
+          updateSyncUI();
+          return;
+        }
         syncState = 'syncing';
         updateSyncUI();
         try {
@@ -2303,15 +2436,22 @@ Everything else can wait until you actually miss it. Starting with the basics en
             buildLibraryIndexPayload(),
             commitMessage || 'Update Folio library'
           );
+          clearPendingSync(change);
           markSyncSuccess();
         } catch (err) {
+          queuePendingSync(change);
           markSyncError(err);
-          showToast('Saved locally (GitHub sync failed)');
+          showToast('Saved locally (will sync when online)');
         }
       }
 
       async function syncLibraryIndexOnly(commitMessage) {
         if (!isSyncConfigured()) return;
+        if (!navigator.onLine) {
+          queuePendingSync(null);
+          updateSyncUI();
+          return;
+        }
         syncState = 'syncing';
         updateSyncUI();
         try {
@@ -2321,23 +2461,33 @@ Everything else can wait until you actually miss it. Starting with the basics en
             buildLibraryIndexPayload(),
             commitMessage || 'Update Folio library'
           );
+          clearPendingSync(null);
           markSyncSuccess();
         } catch (err) {
+          queuePendingSync(null);
           markSyncError(err);
         }
       }
 
       async function syncArticleDelete(articleId, title) {
         if (!isSyncConfigured()) return;
+        const change = { deleteId: articleId };
+        if (!navigator.onLine) {
+          queuePendingSync(change);
+          updateSyncUI();
+          return;
+        }
         syncState = 'syncing';
         updateSyncUI();
         try {
           await ghDeleteFile(syncConfig, 'articles/' + articleId + '.json', 'Delete article: ' + (title || articleId));
           await ghPutJsonFile(syncConfig, 'library.json', buildLibraryIndexPayload(), 'Remove article from library');
+          clearPendingSync(change);
           markSyncSuccess();
         } catch (err) {
+          queuePendingSync(change);
           markSyncError(err);
-          showToast('Deleted locally (GitHub sync failed)');
+          showToast('Deleted locally (will sync when online)');
         }
       }
 
@@ -2725,6 +2875,11 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
         if (!article.content && isSyncConfigured()) {
           renderReaderContent(Object.assign({}, article, { content: '' }));
+          if (!navigator.onLine) {
+            readerBody.innerHTML = '<p class="text-sm text-sub">This article has not been cached for offline reading yet. Open Folio while connected to the internet to download it.</p>';
+            window.scrollTo({ top: 0, behavior: 'instant' });
+            return;
+          }
           readerBody.innerHTML = '<p class="text-sm text-dim italic">Loading article from GitHub...</p>';
           window.scrollTo({ top: 0, behavior: 'instant' });
           try {
@@ -3473,6 +3628,13 @@ Everything else can wait until you actually miss it. Starting with the basics en
       });
 
       window.addEventListener('scroll', updateScrollProgress, { passive: true });
+      window.addEventListener('online', () => {
+        updateSyncUI();
+        if (isSyncConfigured()) {
+          pullFromGitHub({ silent: true, pushLocalIfMissing: false });
+        }
+      });
+      window.addEventListener('offline', updateSyncUI);
 
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
@@ -3534,8 +3696,14 @@ Everything else can wait until you actually miss it. Starting with the basics en
       updateSyncUI();
       renderLibrary();
 
-      if (isSyncConfigured()) {
+      if (isSyncConfigured() && navigator.onLine) {
         pullFromGitHub({ silent: true, pushLocalIfMissing: false });
+      }
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
       }
     })();
   </script>
