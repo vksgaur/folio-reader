@@ -63,6 +63,23 @@
       --shadow-popover: 0 16px 36px -4px rgba(0, 0, 0, 0.48), 0 4px 12px -2px rgba(0, 0, 0, 0.32);
     }
 
+    /* Dim: soft charcoal with mid-grey text, gentler than Dark for long night reading */
+    [data-theme="dim"] {
+      --bg-page: #272727;
+      --bg-surface: #2d2d2d;
+      --bg-subtle: #333333;
+      --border-color: #3b3b3b;
+      --text-primary: #919191;
+      --text-secondary: #7d7d7d;
+      --text-muted: #666666;
+      --accent: #b0875e;
+      --accent-soft: #383029;
+      --accent-hover: #c39b72;
+      --quote-border: #4a4a4a;
+      --code-bg: #2f2f2f;
+      --shadow-popover: 0 16px 36px -4px rgba(0, 0, 0, 0.42), 0 4px 12px -2px rgba(0, 0, 0, 0.28);
+    }
+
     * {
       box-sizing: border-box;
     }
@@ -118,6 +135,10 @@
 
     [data-theme="dark"] .btn-accent {
       color: #161615;
+    }
+
+    [data-theme="dim"] .btn-accent {
+      color: #1f1f1f;
     }
 
     .nav-tab {
@@ -416,6 +437,10 @@
     [data-theme="dark"] mark.hl-green  { background-color: rgba(74, 222, 128, 0.24); }
     [data-theme="dark"] mark.hl-blue   { background-color: rgba(96, 165, 250, 0.28); }
     [data-theme="dark"] mark.hl-pink   { background-color: rgba(244, 114, 182, 0.26); }
+    [data-theme="dim"] mark.hl-yellow { background-color: rgba(250, 204, 21, 0.18); }
+    [data-theme="dim"] mark.hl-green  { background-color: rgba(74, 222, 128, 0.15); }
+    [data-theme="dim"] mark.hl-blue   { background-color: rgba(96, 165, 250, 0.18); }
+    [data-theme="dim"] mark.hl-pink   { background-color: rgba(244, 114, 182, 0.17); }
     mark.hl.hl-flash { box-shadow: 0 0 0 3px var(--accent); }
     mark.hl.hl-noted {
       text-decoration: underline dotted var(--accent);
@@ -740,9 +765,10 @@
 
             <div class="mb-4">
               <div class="text-xs text-sub mb-2">Theme</div>
-              <div class="grid grid-cols-3 gap-2">
+              <div class="grid grid-cols-4 gap-2">
                 <button type="button" data-theme-choice="light" class="theme-swatch h-9 rounded-lg text-xs font-medium flex items-center justify-center" style="background-color: #faf9f6; color: #1c1917;">Light</button>
                 <button type="button" data-theme-choice="sepia" class="theme-swatch h-9 rounded-lg text-xs font-medium flex items-center justify-center" style="background-color: #f4ecd8; color: #3b2f21;">Sepia</button>
+                <button type="button" data-theme-choice="dim" class="theme-swatch h-9 rounded-lg text-xs font-medium flex items-center justify-center" style="background-color: #272727; color: #919191;">Dim</button>
                 <button type="button" data-theme-choice="dark" class="theme-swatch h-9 rounded-lg text-xs font-medium flex items-center justify-center" style="background-color: #161615; color: #e7e5e0;">Dark</button>
               </div>
             </div>
@@ -3122,6 +3148,11 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
       function applyPreferences(triggerRemoteSync = false) {
         document.documentElement.setAttribute('data-theme', prefs.theme);
+        // Match the phone's browser bar to the chosen reading theme
+        const pageBg = getComputedStyle(document.documentElement).getPropertyValue('--bg-page').trim();
+        if (pageBg) {
+          document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', pageBg));
+        }
         readerShell.style.setProperty('--reader-font', FONT_STACKS[prefs.font] || FONT_STACKS.serif);
         readerShell.style.setProperty('--reader-size', prefs.fontSize + 'px');
         readerShell.style.setProperty('--reader-leading', prefs.leading);
@@ -3810,7 +3841,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
       });
 
       libraryThemeBtn.addEventListener('click', () => {
-        const order = ['light', 'sepia', 'dark'];
+        const order = ['light', 'sepia', 'dim', 'dark'];
         const nextIndex = (order.indexOf(prefs.theme) + 1) % order.length;
         prefs.theme = order[nextIndex];
         applyPreferences(true);
