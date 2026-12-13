@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="Folio" />
+  <meta name="apple-mobile-web-app-title" content="Steep" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <title>Folio — Read It Later</title>
+  <title>Steep — Read It Later</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
@@ -144,6 +144,17 @@
     .article-card:hover {
       border-color: var(--quote-border);
       box-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.06);
+    }
+
+    .margin-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .margin-card:hover {
+      border-color: var(--quote-border);
+      box-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.05);
     }
 
     .line-clamp-2 {
@@ -495,7 +506,7 @@
               <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
             </svg>
           </div>
-          <span class="font-semibold text-lg tracking-tight text-main truncate">Folio</span>
+          <span class="font-semibold text-lg tracking-tight text-main truncate">Steep</span>
         </div>
 
         <div class="flex items-center gap-1.5 sm:gap-2">
@@ -531,6 +542,33 @@
     </header>
 
     <main class="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+      <!-- From Your Margins: Highlight Resurfacing Card -->
+      <section id="marginHighlightCard" class="hidden margin-card rounded-xl p-4 sm:p-5 mb-6" aria-label="From Your Margins">
+        <div class="flex items-center justify-between gap-3 mb-2.5">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-dim">From Your Margins</span>
+          <button id="marginShuffleBtn" type="button" class="icon-btn h-7 px-2 -mr-1 rounded-md text-xs font-medium inline-flex items-center gap-1.5" title="Show another highlight" aria-label="Show another highlight">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/>
+              <path d="m18 2 4 4-4 4"/>
+              <path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/>
+              <path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/>
+              <path d="m18 14 4 4-4 4"/>
+            </svg>
+            <span>Another</span>
+          </button>
+        </div>
+        <button id="marginOpenBtn" type="button" class="w-full text-left flex gap-3 group focus:outline-none">
+          <span id="marginHighlightColorBar" class="hl-dot hl-dot-yellow"></span>
+          <span class="min-w-0 flex-1">
+            <span id="marginHighlightText" class="block text-[15px] sm:text-base text-main leading-relaxed line-clamp-4 mb-2" style="font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Palatino, serif;"></span>
+            <span class="flex items-center justify-between gap-2 text-xs text-dim">
+              <span id="marginHighlightMeta" class="truncate"></span>
+              <span class="shrink-0 font-medium text-sub group-hover:text-main transition-colors">Jump to passage →</span>
+            </span>
+          </span>
+        </button>
+      </section>
+
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-theme pb-3 mb-6">
         <div class="flex items-center gap-6" role="tablist" aria-label="Reading lists">
           <button id="tabUnread" type="button" role="tab" aria-selected="true" class="nav-tab active pb-3 -mb-3 text-sm font-medium flex items-center gap-2">
@@ -543,12 +581,24 @@
           </button>
         </div>
 
-        <div class="relative w-full sm:w-64">
-          <svg class="w-4 h-4 text-dim absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="8"/>
-            <path d="m21 21-4.3-4.3"/>
-          </svg>
-          <input id="searchInput" type="search" placeholder="Search saved articles..." aria-label="Search saved articles" class="input-field w-full h-9 pl-9 pr-3 rounded-lg text-sm" />
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <div class="relative flex-1 sm:w-60">
+            <svg class="w-4 h-4 text-dim absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/>
+              <path d="m21 21-4.3-4.3"/>
+            </svg>
+            <input id="searchInput" type="search" placeholder="Search saved articles..." aria-label="Search saved articles" class="input-field w-full h-9 pl-9 pr-3 rounded-lg text-sm" />
+          </div>
+          <button id="randomArticleBtn" type="button" class="icon-btn h-9 px-3 rounded-lg text-xs font-medium flex items-center gap-1.5 border border-theme shrink-0" title="Open a random article (R)" aria-label="Open a random article">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/>
+              <path d="m18 2 4 4-4 4"/>
+              <path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/>
+              <path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/>
+              <path d="m18 14 4 4-4 4"/>
+            </svg>
+            <span>Random</span>
+          </button>
         </div>
       </div>
 
@@ -574,7 +624,7 @@
 
     <footer class="max-w-3xl w-full mx-auto px-4 sm:px-6 py-5 border-t border-theme flex flex-wrap items-center justify-between gap-2 text-xs text-dim">
       <span id="footerSyncStatus">Saved locally in your browser</span>
-      <span>Press <kbd class="px-1.5 py-0.5 rounded subtle-bg text-sub font-mono text-[11px]">N</kbd> to save an article</span>
+      <span>Press <kbd class="px-1.5 py-0.5 rounded subtle-bg text-sub font-mono text-[11px]">N</kbd> to save · <kbd class="px-1.5 py-0.5 rounded subtle-bg text-sub font-mono text-[11px]">R</kbd> for random</span>
     </footer>
   </div>
 
@@ -826,7 +876,7 @@
 
       <div class="p-5 overflow-y-auto flex-1 space-y-4">
         <p class="text-xs text-sub leading-relaxed">
-          Sync your reading list, articles, and formatting preferences across devices using a <strong>private GitHub repository</strong>. Folio stores an index in <code class="px-1 py-0.5 rounded subtle-bg">library.json</code> and each article in <code class="px-1 py-0.5 rounded subtle-bg">articles/&lt;id&gt;.json</code>.
+          Sync your reading list, articles, and formatting preferences across devices using a <strong>private GitHub repository</strong>. Steep stores an index in <code class="px-1 py-0.5 rounded subtle-bg">library.json</code> and each article in <code class="px-1 py-0.5 rounded subtle-bg">articles/&lt;id&gt;.json</code>.
         </p>
 
         <div id="syncModalStatusBox" class="hidden rounded-lg p-3 text-xs border border-theme subtle-bg text-main"></div>
@@ -858,7 +908,7 @@
             <label for="customProxyInput" class="block text-xs font-medium text-sub mb-1">Custom Extractor Proxy URL <span class="text-dim font-normal">(optional)</span></label>
             <input id="customProxyInput" type="url" placeholder="https://your-worker.workers.dev/?url=" autocomplete="off" spellcheck="false" class="input-field w-full h-9 px-3 rounded-lg text-sm font-mono" />
             <p class="text-[11px] text-dim mt-1 leading-relaxed">
-              Leave blank to use built-in public extractors. If you set up a personal Cloudflare Worker, Folio will try it first.
+              Leave blank to use built-in public extractors. If you set up a personal Cloudflare Worker, Steep will try it first.
             </p>
           </div>
 
@@ -1088,8 +1138,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
       let prefs = Object.assign({}, DEFAULT_PREFS, loadFromStorage(STORAGE_PREFS_KEY, {}));
       let syncConfig = loadFromStorage(STORAGE_SYNC_KEY, null);
       let customProxyUrl = loadFromStorage(STORAGE_PROXY_KEY, '') || '';
-      // Changes made while offline (or when a GitHub write failed), replayed on the next sync.
-      // Older versions stored a plain true/false here, which is treated as "library list needs uploading".
       let pendingSync = (function () {
         const raw = loadFromStorage(STORAGE_PENDING_SYNC_KEY, null);
         const base = { index: false, upserts: [], deletes: [] };
@@ -1115,9 +1163,11 @@ Everything else can wait until you actually miss it. Starting with the basics en
       let pendingDeleteId = null;
       let toastTimer = null;
       let activeTagFilter = null;
-      let hlToolbarState = null; // { mode: 'new', sel } or { mode: 'edit', id }
+      let hlToolbarState = null;
       let selectionTimer = null;
       let orphanHighlightIds = new Set();
+      let currentMarginPick = null;
+      let lastRandomArticleId = null;
       const articleSyncTimers = new Map();
       const HIGHLIGHT_COLORS = ['yellow', 'green', 'blue', 'pink'];
 
@@ -1140,12 +1190,20 @@ Everything else can wait until you actually miss it. Starting with the basics en
       const unreadCountEl = document.getElementById('unreadCount');
       const archivedCountEl = document.getElementById('archivedCount');
       const searchInput = document.getElementById('searchInput');
+      const randomArticleBtn = document.getElementById('randomArticleBtn');
       const articleListEl = document.getElementById('articleList');
       const emptyStateEl = document.getElementById('emptyState');
       const emptyStateTitle = document.getElementById('emptyStateTitle');
       const emptyStateSubtitle = document.getElementById('emptyStateSubtitle');
       const emptySaveBtn = document.getElementById('emptySaveBtn');
       const restoreSamplesBtn = document.getElementById('restoreSamplesBtn');
+
+      const marginHighlightCard = document.getElementById('marginHighlightCard');
+      const marginHighlightColorBar = document.getElementById('marginHighlightColorBar');
+      const marginHighlightText = document.getElementById('marginHighlightText');
+      const marginHighlightMeta = document.getElementById('marginHighlightMeta');
+      const marginShuffleBtn = document.getElementById('marginShuffleBtn');
+      const marginOpenBtn = document.getElementById('marginOpenBtn');
 
       const backToLibraryBtn = document.getElementById('backToLibraryBtn');
       const readerStickyTitle = document.getElementById('readerStickyTitle');
@@ -1348,6 +1406,100 @@ Everything else can wait until you actually miss it. Starting with the basics en
         }, 1500));
       }
 
+      /* ---------------- From Your Margins & Random Article ---------------- */
+
+      function getAllCachedHighlights() {
+        const pool = [];
+        articles.forEach((article) => {
+          if (!Array.isArray(article.highlights) || article.highlights.length === 0) return;
+          article.highlights.forEach((h) => {
+            if (h && h.text && h.text.trim()) {
+              pool.push({ article, highlight: h, key: article.id + '::' + h.id });
+            }
+          });
+        });
+        return pool;
+      }
+
+      function pickRandomHighlight(excludeKey) {
+        const pool = getAllCachedHighlights();
+        if (pool.length === 0) return null;
+        const candidates = pool.length > 1 && excludeKey
+          ? pool.filter((item) => item.key !== excludeKey)
+          : pool;
+        const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+        return chosen ? { articleId: chosen.article.id, highlightId: chosen.highlight.id } : null;
+      }
+
+      function renderMarginHighlightCard(forceNew = false) {
+        if (searchQuery.trim()) {
+          marginHighlightCard.classList.add('hidden');
+          return;
+        }
+
+        const pool = getAllCachedHighlights();
+        if (pool.length === 0) {
+          currentMarginPick = null;
+          marginHighlightCard.classList.add('hidden');
+          return;
+        }
+
+        const currentKey = currentMarginPick
+          ? currentMarginPick.articleId + '::' + currentMarginPick.highlightId
+          : null;
+        let match = !forceNew && currentKey ? pool.find((item) => item.key === currentKey) : null;
+
+        if (!match) {
+          currentMarginPick = pickRandomHighlight(forceNew ? currentKey : null);
+          const newKey = currentMarginPick
+            ? currentMarginPick.articleId + '::' + currentMarginPick.highlightId
+            : null;
+          match = pool.find((item) => item.key === newKey) || pool[0];
+          currentMarginPick = { articleId: match.article.id, highlightId: match.highlight.id };
+        }
+
+        const color = HIGHLIGHT_COLORS.includes(match.highlight.color) ? match.highlight.color : 'yellow';
+        marginHighlightColorBar.className = 'hl-dot hl-dot-' + color;
+        marginHighlightText.textContent = '“' + match.highlight.text.trim() + '”';
+
+        const sourceLabel = match.article.author || match.article.source || extractDomain(match.article.url) || '';
+        marginHighlightMeta.textContent = sourceLabel
+          ? match.article.title + ' · ' + sourceLabel
+          : match.article.title;
+
+        marginShuffleBtn.classList.toggle('hidden', pool.length < 2);
+        marginHighlightCard.classList.remove('hidden');
+      }
+
+      function openRandomArticle() {
+        const baseList = activeTab === 'unread'
+          ? articles.filter((a) => !a.archived)
+          : articles.filter((a) => a.archived);
+        const tagFiltered = activeTagFilter
+          ? baseList.filter((a) => Array.isArray(a.tags) && a.tags.includes(activeTagFilter))
+          : baseList;
+
+        let pool = tagFiltered.length > 0 ? tagFiltered : articles.filter((a) => !a.archived);
+        if (pool.length === 0) pool = articles;
+        if (pool.length === 0) {
+          showToast('No saved articles to pick from yet');
+          return;
+        }
+
+        const candidates = pool.length > 1 && lastRandomArticleId
+          ? pool.filter((a) => a.id !== lastRandomArticleId)
+          : pool;
+        const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+        if (!chosen) return;
+
+        lastRandomArticleId = chosen.id;
+        openReader(chosen.id);
+        const contextLabel = activeTagFilter
+          ? '#' + activeTagFilter
+          : (activeTab === 'archived' ? 'Archive' : 'Reading List');
+        showToast('Picked at random from ' + contextLabel);
+      }
+
       /* ---------------- Tags ---------------- */
 
       function normalizeTag(raw) {
@@ -1479,7 +1631,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
           if (to <= from) return;
           const slice = node.nodeValue.slice(from, to);
           const parentTag = node.parentNode ? node.parentNode.nodeName : '';
-          // Skip whitespace between block elements (e.g. newlines between <p> or <li>)
           if (!slice.trim() && (node.parentNode === readerBody || /^(UL|OL|BLOCKQUOTE)$/.test(parentTag))) return;
 
           let target = node;
@@ -1620,7 +1771,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const tbH = hlToolbar.offsetHeight;
         const isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
         let top = rect.top - tbH - 10;
-        // Native selection menus sit above the text on touch screens, so go below there
         if (isTouch || top < 64) top = rect.bottom + 10;
         const left = Math.min(Math.max(8, rect.left + rect.width / 2 - tbW / 2), window.innerWidth - tbW - 8);
         hlToolbar.style.top = Math.round(top) + 'px';
@@ -1747,7 +1897,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
         return pendingSync.index || pendingSync.upserts.length > 0 || pendingSync.deletes.length > 0;
       }
 
-      // Remember what still has to reach GitHub: the library list, an article file, or a deletion
       function queuePendingSync(change) {
         pendingSync.index = true;
         if (change && change.upsertId) {
@@ -1761,7 +1910,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
         savePendingSync();
       }
 
-      // After a successful write: the library list is now current, and this one article is done
       function clearPendingSync(change) {
         if (change && change.upsertId) pendingSync.upserts = pendingSync.upserts.filter((id) => id !== change.upsertId);
         if (change && change.deleteId) pendingSync.deletes = pendingSync.deletes.filter((id) => id !== change.deleteId);
@@ -2253,18 +2401,51 @@ Everything else can wait until you actually miss it. Starting with the basics en
         updateSyncUI();
       }
 
-      // Quietly pre-download unread articles in the background so they work offline
+      async function cacheHighlightedArticlesOffline() {
+        if (!isSyncConfigured() || !navigator.onLine) return;
+        const missingHighlighted = articles
+          .filter((a) => (a.highlightCount || 0) > 0 && (!Array.isArray(a.highlights) || a.highlights.length === 0))
+          .slice(0, 15);
+        if (missingHighlighted.length === 0) return;
+
+        let loadedAny = false;
+        for (const item of missingHighlighted) {
+          if (!navigator.onLine || !isSyncConfigured()) break;
+          try {
+            const remoteArticle = await ghGetJsonFile(syncConfig, 'articles/' + item.id + '.json');
+            if (remoteArticle && remoteArticle.data) {
+              const target = articles.find((a) => a.id === item.id);
+              if (target) {
+                if (remoteArticle.data.content) target.content = remoteArticle.data.content;
+                if (Array.isArray(remoteArticle.data.highlights)) {
+                  target.highlights = remoteArticle.data.highlights;
+                  if (target.highlights.length > 0) loadedAny = true;
+                }
+                saveToStorage(STORAGE_ARTICLES_KEY, articles);
+              }
+            }
+          } catch (err) {
+            // Skip individual failures cleanly
+          }
+        }
+        if (loadedAny && !currentArticleId) {
+          renderMarginHighlightCard();
+        }
+      }
+
       async function cacheUnreadArticlesOffline() {
         if (!isSyncConfigured() || !navigator.onLine || isPreCachingOffline) return;
         const missingUnread = articles.filter((a) => !a.archived && !a.content).slice(0, 20);
         if (missingUnread.length === 0) {
           updateSyncUI();
+          cacheHighlightedArticlesOffline();
           return;
         }
 
         isPreCachingOffline = true;
         updateSyncUI();
 
+        let loadedHighlights = false;
         try {
           for (const item of missingUnread) {
             if (!navigator.onLine || !isSyncConfigured()) break;
@@ -2276,6 +2457,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
                   target.content = remoteArticle.data.content;
                   if (Array.isArray(remoteArticle.data.highlights)) {
                     target.highlights = remoteArticle.data.highlights;
+                    if (target.highlights.length > 0) loadedHighlights = true;
                   }
                   saveToStorage(STORAGE_ARTICLES_KEY, articles);
                 }
@@ -2287,6 +2469,10 @@ Everything else can wait until you actually miss it. Starting with the basics en
         } finally {
           isPreCachingOffline = false;
           updateSyncUI();
+          if (loadedHighlights && !currentArticleId) {
+            renderMarginHighlightCard();
+          }
+          cacheHighlightedArticlesOffline();
         }
       }
 
@@ -2316,7 +2502,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
                   );
                 }
               }
-              await ghPutJsonFile(syncConfig, 'library.json', buildLibraryIndexPayload(), 'Initialize Folio library');
+              await ghPutJsonFile(syncConfig, 'library.json', buildLibraryIndexPayload(), 'Initialize Steep library');
               markSyncSuccess();
               if (!options.silent) showToast('Connected & uploaded library to GitHub');
               return;
@@ -2341,11 +2527,9 @@ Everything else can wait until you actually miss it. Starting with the basics en
           let localWins = 0;
 
           for (const rItem of remoteItems) {
-            // Deleted here while offline: keep it deleted
             if (pendingDeletes.has(rItem.id)) continue;
 
             const local = localById.get(rItem.id);
-            // Changed here more recently (e.g. archived, tagged or highlighted offline): keep this device's version
             if (local && (local.updatedAt || 0) > (rItem.updatedAt || 0)) {
               merged.push(local);
               localWins++;
@@ -2372,7 +2556,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
             });
           }
 
-          // Articles only on this device: on first connect, all of them; otherwise the ones saved while offline
           const localOnly = articles.filter((a) =>
             !remoteIds.has(a.id) &&
             !SAMPLE_IDS.has(a.id) &&
@@ -2383,7 +2566,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
           articles = merged;
           saveToStorage(STORAGE_ARTICLES_KEY, articles);
 
-          // Upload this device's changes now that they are merged with everything else on GitHub
           const toUpload = new Set(pendingSync.upserts.concat(localOnly.map((a) => a.id)));
           for (const id of toUpload) {
             const a = articles.find((x) => x.id === id);
@@ -2434,7 +2616,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
             syncConfig,
             'library.json',
             buildLibraryIndexPayload(),
-            commitMessage || 'Update Folio library'
+            commitMessage || 'Update Steep library'
           );
           clearPendingSync(change);
           markSyncSuccess();
@@ -2459,7 +2641,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
             syncConfig,
             'library.json',
             buildLibraryIndexPayload(),
-            commitMessage || 'Update Folio library'
+            commitMessage || 'Update Steep library'
           );
           clearPendingSync(null);
           markSyncSuccess();
@@ -2697,6 +2879,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
         tabArchived.classList.toggle('active', activeTab === 'archived');
         tabArchived.setAttribute('aria-selected', String(activeTab === 'archived'));
 
+        renderMarginHighlightCard(false);
+
         const baseList = activeTab === 'unread' ? unreadItems : archivedItems;
         renderTagFilterRow(baseList);
 
@@ -2862,7 +3046,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         updateReaderArchiveUI(article);
       }
 
-      async function openReader(articleId) {
+      async function openReader(articleId, targetHighlightId = null) {
         const article = articles.find((a) => a.id === articleId);
         if (!article) return;
 
@@ -2876,7 +3060,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         if (!article.content && isSyncConfigured()) {
           renderReaderContent(Object.assign({}, article, { content: '' }));
           if (!navigator.onLine) {
-            readerBody.innerHTML = '<p class="text-sm text-sub">This article has not been cached for offline reading yet. Open Folio while connected to the internet to download it.</p>';
+            readerBody.innerHTML = '<p class="text-sm text-sub">This article has not been cached for offline reading yet. Open Steep while connected to the internet to download it.</p>';
             window.scrollTo({ top: 0, behavior: 'instant' });
             return;
           }
@@ -2893,6 +3077,9 @@ Everything else can wait until you actually miss it. Starting with the basics en
               if (currentArticleId === article.id) {
                 renderReaderContent(article);
                 updateScrollProgress();
+                if (targetHighlightId) {
+                  setTimeout(() => jumpToHighlight(targetHighlightId), 80);
+                }
               }
             } else if (currentArticleId === article.id) {
               readerBody.innerHTML = '<p class="text-sm text-sub">Article content could not be found in your GitHub repository.</p>';
@@ -2908,6 +3095,9 @@ Everything else can wait until you actually miss it. Starting with the basics en
         renderReaderContent(article);
         window.scrollTo({ top: 0, behavior: 'instant' });
         updateScrollProgress();
+        if (targetHighlightId) {
+          setTimeout(() => jumpToHighlight(targetHighlightId), 80);
+        }
       }
 
       function updateReaderArchiveUI(article) {
@@ -3300,6 +3490,17 @@ Everything else can wait until you actually miss it. Starting with the basics en
         syncArticleDelete(targetId, target ? target.title : targetId);
       }
 
+      marginShuffleBtn.addEventListener('click', () => {
+        renderMarginHighlightCard(true);
+      });
+
+      marginOpenBtn.addEventListener('click', () => {
+        if (!currentMarginPick) return;
+        openReader(currentMarginPick.articleId, currentMarginPick.highlightId);
+      });
+
+      randomArticleBtn.addEventListener('click', openRandomArticle);
+
       quickSyncBtn.addEventListener('click', () => {
         pullFromGitHub({ silent: false, pushLocalIfMissing: false });
       });
@@ -3513,7 +3714,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
       });
 
       readerTags.addEventListener('change', (e) => {
-        // Picking a suggestion from the datalist
         if (e.target.id === 'readerTagInput' && e.target.value.trim()) addTagsToCurrentArticle(e.target.value);
       });
 
@@ -3524,7 +3724,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
       /* ----- Highlights ----- */
       document.addEventListener('selectionchange', handleSelectionChange);
 
-      // Keep the text selection alive while pressing toolbar buttons
       hlToolbar.addEventListener('mousedown', (e) => e.preventDefault());
       hlToolbar.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -3684,10 +3883,14 @@ Everything else can wait until you actually miss it. Starting with the basics en
             return;
           }
         }
-        if (!isTyping && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'n' || e.key === 'N')) {
-          if (!currentArticleId && saveModal.classList.contains('hidden') && syncModal.classList.contains('hidden') && deleteModal.classList.contains('hidden')) {
+        const noModalOpen = !currentArticleId && saveModal.classList.contains('hidden') && syncModal.classList.contains('hidden') && deleteModal.classList.contains('hidden');
+        if (!isTyping && !e.metaKey && !e.ctrlKey && !e.altKey && noModalOpen) {
+          if (e.key === 'n' || e.key === 'N') {
             e.preventDefault();
             openSaveModal('url');
+          } else if (e.key === 'r' || e.key === 'R') {
+            e.preventDefault();
+            openRandomArticle();
           }
         }
       });
