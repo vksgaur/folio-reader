@@ -995,6 +995,14 @@
             </p>
           </div>
 
+          <div>
+            <label for="cornerUrlInput" class="block text-xs font-medium text-sub mb-1">Corner site address</label>
+            <input id="cornerUrlInput" type="url" placeholder="https://vksgaur.github.io/vikas-gaur-corner/" autocomplete="off" spellcheck="false" class="input-field w-full h-9 px-3 rounded-lg text-sm font-mono" />
+            <p class="text-[11px] text-dim mt-1 leading-relaxed">
+              Where "Send to Corner" opens a new note with your highlighted passage. Leave blank for the default.
+            </p>
+          </div>
+
           <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-theme">
             <button id="disconnectSyncBtn" type="button" class="hidden h-9 px-3 rounded-lg text-xs font-medium text-red-600 hover:bg-red-500/10 transition-colors">Disconnect</button>
             <div class="flex items-center gap-2 ml-auto">
@@ -1039,6 +1047,13 @@
       </svg>
       <span id="hlNoteBtnLabel">Note</span>
     </button>
+    <button id="hlCornerBtn" type="button" class="hidden icon-btn h-8 px-2.5 rounded-full flex items-center justify-center gap-1.5 text-xs font-medium" title="Send this passage to your Corner site" aria-label="Send to Corner">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M7 17 17 7"/>
+        <path d="M8 7h9v9"/>
+      </svg>
+      <span>Corner</span>
+    </button>
     <button id="hlRemoveBtn" type="button" class="hidden icon-btn w-8 h-8 rounded-full flex items-center justify-center" title="Remove highlight" aria-label="Remove highlight">
       <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
@@ -1079,6 +1094,8 @@
       const STORAGE_PREFS_KEY = 'folio_read_later_prefs_v1';
       const STORAGE_SYNC_KEY = 'folio_github_sync_config_v1';
       const STORAGE_PROXY_KEY = 'folio_custom_proxy_url_v1';
+      const STORAGE_CORNER_URL_KEY = 'steep_corner_url_v1';
+      const DEFAULT_CORNER_URL = 'https://vksgaur.github.io/vikas-gaur-corner/';
       const STORAGE_PENDING_SYNC_KEY = 'folio_pending_offline_sync_v1';
       const STORAGE_POSITIONS_KEY = 'steep_read_positions_v1';
       const CODE_FENCE = String.fromCharCode(96, 96, 96);
@@ -1336,6 +1353,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
       let prefs = Object.assign({}, DEFAULT_PREFS, loadFromStorage(STORAGE_PREFS_KEY, {}));
       let syncConfig = loadFromStorage(STORAGE_SYNC_KEY, null);
       let customProxyUrl = loadFromStorage(STORAGE_PROXY_KEY, '') || '';
+      let cornerUrl = loadFromStorage(STORAGE_CORNER_URL_KEY, '') || '';
       let pendingSync = (function () {
         const raw = loadFromStorage(STORAGE_PENDING_SYNC_KEY, null);
         const base = { index: false, upserts: [], deletes: [] };
@@ -1456,6 +1474,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
       const ghBranchInput = document.getElementById('ghBranchInput');
       const ghTokenInput = document.getElementById('ghTokenInput');
       const customProxyInput = document.getElementById('customProxyInput');
+      const cornerUrlInput = document.getElementById('cornerUrlInput');
       const toggleTokenVisBtn = document.getElementById('toggleTokenVisBtn');
       const disconnectSyncBtn = document.getElementById('disconnectSyncBtn');
       const cancelSyncBtn = document.getElementById('cancelSyncBtn');
@@ -1485,6 +1504,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
       const hlRemoveBtn = document.getElementById('hlRemoveBtn');
       const hlNoteBtn = document.getElementById('hlNoteBtn');
       const hlNoteBtnLabel = document.getElementById('hlNoteBtnLabel');
+      const hlCornerBtn = document.getElementById('hlCornerBtn');
       const marginLayer = document.getElementById('marginLayer');
       const noteEditor = document.getElementById('noteEditor');
       const noteEditorQuote = document.getElementById('noteEditorQuote');
@@ -2185,6 +2205,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           btn.classList.toggle('active', btn.getAttribute('data-hl-color') === activeColor);
         });
         hlRemoveBtn.classList.toggle('hidden', state.mode !== 'edit');
+        hlCornerBtn.classList.toggle('hidden', state.mode !== 'edit');
         const existing = state.mode === 'edit' ? findHighlight(state.id) : null;
         hlNoteBtnLabel.textContent = existing && existing.note ? 'Edit note' : 'Note';
         hlToolbar.classList.remove('hidden');
@@ -2262,6 +2283,9 @@ Everything else can wait until you actually miss it. Starting with the basics en
                   ${h.note ? `<span class="block text-[13px] text-sub italic leading-snug mt-1.5 pl-2 whitespace-pre-line line-clamp-4" style="border-left: 2px solid var(--quote-border); font-family: var(--reader-font);">${escapeHtml(h.note)}</span>` : ''}
                   ${missing ? '<span class="block text-[11px] text-dim mt-1">This text is no longer in the article</span>' : ''}
                 </button>
+                <button type="button" class="icon-btn w-7 h-7 rounded-md flex items-center justify-center shrink-0" data-corner-hl="${escapeHtml(h.id)}" title="Send to Corner" aria-label="Send this passage to Corner">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+                </button>
                 <button type="button" class="icon-btn w-7 h-7 rounded-md flex items-center justify-center shrink-0" data-delete-hl="${escapeHtml(h.id)}" title="Remove highlight" aria-label="Remove highlight">
                   <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
                 </button>
@@ -2277,6 +2301,37 @@ Everything else can wait until you actually miss it. Starting with the basics en
         marks[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
         marks.forEach((m) => m.classList.add('hl-flash'));
         setTimeout(() => marks.forEach((m) => m.classList.remove('hl-flash')), 1400);
+      }
+
+      /* ---------------- Send to Corner ---------------- */
+
+      function toBase64Url(str) {
+        return utf8ToBase64(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      // Opens the Corner site's editor pre-filled with this passage, your note and the source
+      function sendHighlightToCorner(id) {
+        const article = getCurrentArticle();
+        const h = findHighlight(id);
+        if (!article || !h) return;
+        const quote = h.text.trim().split(/\n+/).map((line) => '> ' + line.trim()).join('\n');
+        const note = (h.note || '').trim();
+        const payload = {
+          title: '',
+          category: 'reading',
+          body: note ? quote + '\n\n' + note : quote,
+          tags: Array.isArray(article.tags) ? article.tags : [],
+          sourceTitle: article.author ? article.title + ' · ' + article.author : (article.title || ''),
+          sourceUrl: /^https?:\/\//i.test(article.url || '') ? article.url : ''
+        };
+        const base = (cornerUrl || DEFAULT_CORNER_URL).replace(/#.*$/, '');
+        const target = base + '#compose=' + toBase64Url(JSON.stringify(payload));
+        const win = window.open(target, '_blank');
+        if (win) {
+          try { win.opener = null; } catch (err) { /* cross-origin: nothing to clear */ }
+        } else {
+          window.location.href = target; // pop-up blocked: open it here instead
+        }
       }
 
       function buildHighlightsMarkdown(article) {
@@ -3655,6 +3710,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         ghTokenInput.type = 'password';
         toggleTokenVisBtn.textContent = 'Show';
         customProxyInput.value = customProxyUrl || '';
+        cornerUrlInput.value = cornerUrl || '';
 
         if (isSyncConfigured()) {
           ghRepoInput.value = syncConfig.owner + '/' + syncConfig.repo;
@@ -3691,6 +3747,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const branch = ghBranchInput.value.trim() || 'main';
         const token = ghTokenInput.value.trim();
         customProxyUrl = customProxyInput.value.trim();
+        cornerUrl = cornerUrlInput.value.trim();
+        saveToStorage(STORAGE_CORNER_URL_KEY, cornerUrl);
         saveToStorage(STORAGE_PROXY_KEY, customProxyUrl);
 
         if (parts.length !== 2) {
@@ -4183,6 +4241,12 @@ Everything else can wait until you actually miss it. Starting with the basics en
           }
           return;
         }
+        if (e.target.closest('#hlCornerBtn') && hlToolbarState.mode === 'edit') {
+          const id = hlToolbarState.id;
+          hideHlToolbar();
+          sendHighlightToCorner(id);
+          return;
+        }
         if (e.target.closest('#hlRemoveBtn') && hlToolbarState.mode === 'edit') {
           const id = hlToolbarState.id;
           hideHlToolbar();
@@ -4255,6 +4319,11 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
       highlightsPopover.addEventListener('click', (e) => {
         e.stopPropagation();
+        const toCorner = e.target.closest('[data-corner-hl]');
+        if (toCorner) {
+          sendHighlightToCorner(toCorner.getAttribute('data-corner-hl'));
+          return;
+        }
         const del = e.target.closest('[data-delete-hl]');
         if (del) {
           removeHighlight(del.getAttribute('data-delete-hl'));
