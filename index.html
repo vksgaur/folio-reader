@@ -1078,6 +1078,7 @@
       const STORAGE_SYNC_KEY = 'folio_github_sync_config_v1';
       const STORAGE_PROXY_KEY = 'folio_custom_proxy_url_v1';
       const STORAGE_PENDING_SYNC_KEY = 'folio_pending_offline_sync_v1';
+      const STORAGE_POSITIONS_KEY = 'steep_read_positions_v1';
       const CODE_FENCE = String.fromCharCode(96, 96, 96);
       const CODE_FENCE_RE = new RegExp(CODE_FENCE + '[\\s\\S]*?' + CODE_FENCE, 'g');
 
@@ -1199,12 +1200,99 @@ Everything else can wait until you actually miss it. Starting with the basics en
         }
       }
 
+      let lastStorageWarningAt = 0;
+
+      function isQuotaError(err) {
+        return err && (err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED' || err.code === 22 || err.code === 1014);
+      }
+
+      // Browsers allow only ~5 MB here. When the library outgrows it, drop this device's copy of
+      // archived articles that are already safe on GitHub (they re-download when opened).
+      function freeUpArticleCache() {
+        try {
+          if (typeof isSyncConfigured !== 'function' || !isSyncConfigured()) return false;
+          const waiting = new Set((typeof pendingSync === 'object' && pendingSync.upserts) || []);
+          const candidates = articles
+            .filter((a) => a.archived && a.content && a.id !== currentArticleId && !waiting.has(a.id))
+            .sort((a, b) => (a.updatedAt || 0) - (b.updatedAt || 0));
+          if (candidates.length === 0) return false;
+          for (let i = 0; i < candidates.length; i += 5) {
+            candidates.slice(i, i + 5).forEach((a) => {
+              a.excerpt = stripMarkdownForExcerpt(a.content).slice(0, 220);
+              a.wordCount = getWordCount(a.content);
+              a.readingTime = getReadingTimeMinutes(a.content);
+              a.content = '';
+            });
+            try {
+              window.localStorage.setItem(STORAGE_ARTICLES_KEY, JSON.stringify(articles));
+              return true;
+            } catch (err) {
+              if (!isQuotaError(err)) return false;
+            }
+          }
+        } catch (err) {
+          // Fall through to the warning
+        }
+        return false;
+      }
+
       function saveToStorage(key, value) {
         try {
           window.localStorage.setItem(key, JSON.stringify(value));
         } catch (err) {
-          // Ignore storage quota or sandbox restrictions
+          if (!isQuotaError(err)) return; // e.g. private mode with storage switched off
+          if (key === STORAGE_ARTICLES_KEY && value === articles && freeUpArticleCache()) return;
+          if (Date.now() - lastStorageWarningAt > 60000 && typeof showToast === 'function') {
+            lastStorageWarningAt = Date.now();
+            setTimeout(() => showToast(
+              (typeof isSyncConfigured === 'function' && isSyncConfigured())
+                ? 'This device is out of space for Steep. Archive or delete a few articles; your GitHub copy is safe.'
+                : 'This device is out of space for Steep. Connect GitHub Sync or delete a few articles to keep saving.'
+            ), 0);
+          }
         }
+      }
+
+      /* ---------------- Reading position ---------------- */
+      // Where you stopped in each article, kept on this device only (scrolling would be too chatty to sync)
+      let readPositions = loadFromStorage(STORAGE_POSITIONS_KEY, {}) || {};
+      let positionReady = false;
+      let positionSaveTimer = null;
+
+      function getReadProgress(id) {
+        const entry = readPositions[id];
+        return entry && typeof entry.p === 'number' ? entry.p : 0;
+      }
+
+      function rememberReadPosition(id, progress) {
+        readPositions[id] = { p: Math.round(progress * 1000) / 1000, t: Date.now() };
+        if (positionSaveTimer) clearTimeout(positionSaveTimer);
+        positionSaveTimer = setTimeout(() => saveToStorage(STORAGE_POSITIONS_KEY, readPositions), 400);
+      }
+
+      function forgetReadPosition(id) {
+        delete readPositions[id];
+        saveToStorage(STORAGE_POSITIONS_KEY, readPositions);
+      }
+
+      function restoreReadPosition(articleId, targetHighlightId) {
+        positionReady = false;
+        const p = getReadProgress(articleId);
+        if (targetHighlightId || p < 0.02 || p > 0.98) {
+          positionReady = true;
+          return;
+        }
+        requestAnimationFrame(() => {
+          if (currentArticleId !== articleId) return;
+          const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+          if (docHeight > 0) {
+            window.scrollTo({ top: Math.round(p * docHeight), behavior: 'instant' });
+            showToast('Picked up where you left off');
+          }
+          requestAnimationFrame(() => {
+            positionReady = true;
+          });
+        });
       }
 
       function removeFromStorage(key) {
@@ -3264,6 +3352,10 @@ Everything else can wait until you actually miss it. Starting with the basics en
               ? article.highlights.length
               : (article.content ? 0 : (article.highlightCount || 0));
             const hlPart = hlCount ? `<span>· ${hlCount} highlight${hlCount === 1 ? '' : 's'}</span>` : '';
+            const readSoFar = getReadProgress(article.id);
+            const progressPart = !article.archived && readSoFar >= 0.03 && readSoFar <= 0.98
+              ? `<span class="font-medium" style="color: var(--accent);">· ${Math.round(readSoFar * 100)}% read</span>`
+              : '';
             const cardTags = Array.isArray(article.tags) ? article.tags : [];
             const tagsHtml = cardTags.length
               ? `<div class="flex flex-wrap gap-1.5 mt-2.5">${cardTags
@@ -3282,6 +3374,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
                     <span class="font-medium text-sub">${escapeHtml(sourceLabel)}</span>
                     <span>${authorPart}</span>
                     <span>· ${mins} min read</span>
+                    ${progressPart}
                     <span class="hidden sm:inline">· ${escapeHtml(formatSavedDate(article.savedAt))}</span>
                     ${hlPart}
                   </div>
@@ -3370,6 +3463,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         if (!article) return;
 
         currentArticleId = article.id;
+        positionReady = false;
 
         libraryView.classList.add('hidden');
         readerView.classList.remove('hidden');
@@ -3396,6 +3490,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
               if (currentArticleId === article.id) {
                 renderReaderContent(article);
                 updateScrollProgress();
+                restoreReadPosition(article.id, targetHighlightId);
                 if (targetHighlightId) {
                   setTimeout(() => jumpToHighlight(targetHighlightId), 80);
                 }
@@ -3414,6 +3509,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         renderReaderContent(article);
         window.scrollTo({ top: 0, behavior: 'instant' });
         updateScrollProgress();
+        restoreReadPosition(article.id, targetHighlightId);
         if (targetHighlightId) {
           setTimeout(() => jumpToHighlight(targetHighlightId), 80);
         }
@@ -3453,6 +3549,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const docHeight = document.documentElement.scrollHeight - window.innerHeight;
         const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
         readingProgressBar.style.width = pct + '%';
+        if (positionReady && docHeight > 0) rememberReadPosition(currentArticleId, pct / 100);
 
         if (scrollTop > 120) {
           readerStickyTitle.classList.remove('opacity-0');
@@ -3800,6 +3897,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const target = articles.find((a) => a.id === targetId);
         articles = articles.filter((a) => a.id !== targetId);
         saveToStorage(STORAGE_ARTICLES_KEY, articles);
+        forgetReadPosition(targetId);
         closeDeleteModal();
 
         if (currentArticleId === targetId) {
