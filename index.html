@@ -756,6 +756,10 @@
               <span id="highlightsPopoverTitle" class="text-xs font-semibold uppercase tracking-wider text-dim">Highlights</span>
               <button id="copyAllHighlightsBtn" type="button" class="text-xs text-sub hover:text-main underline underline-offset-2">Copy all</button>
             </div>
+            <button id="sendAllToCornerBtn" type="button" class="hidden w-full h-9 mb-3 px-3 rounded-lg text-xs font-medium border border-theme text-sub hover:text-main flex items-center justify-center gap-1.5 transition-colors" title="Send every highlight from this article to your Corner site as one note">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+              <span id="sendAllToCornerLabel">Send all to Corner as one note</span>
+            </button>
             <div id="highlightsList" class="space-y-2"></div>
           </div>
 
@@ -1499,6 +1503,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
       const highlightsPopoverTitle = document.getElementById('highlightsPopoverTitle');
       const highlightsList = document.getElementById('highlightsList');
       const copyAllHighlightsBtn = document.getElementById('copyAllHighlightsBtn');
+      const sendAllToCornerBtn = document.getElementById('sendAllToCornerBtn');
+      const sendAllToCornerLabel = document.getElementById('sendAllToCornerLabel');
       const hlToolbar = document.getElementById('hlToolbar');
       const hlCopyBtn = document.getElementById('hlCopyBtn');
       const hlRemoveBtn = document.getElementById('hlRemoveBtn');
@@ -2266,6 +2272,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const list = getOrderedHighlights(article);
         highlightsPopoverTitle.textContent = list.length ? 'Highlights (' + list.length + ')' : 'Highlights';
         copyAllHighlightsBtn.classList.toggle('hidden', list.length === 0);
+        sendAllToCornerBtn.classList.toggle('hidden', list.length < 2);
+        sendAllToCornerLabel.textContent = 'Send all ' + list.length + ' to Corner as one note';
 
         if (list.length === 0) {
           highlightsList.innerHTML = '<p class="text-sm text-sub leading-relaxed">Select any text in the article and pick a color to highlight it.</p>';
@@ -2309,17 +2317,19 @@ Everything else can wait until you actually miss it. Starting with the basics en
         return utf8ToBase64(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
       }
 
-      // Opens the Corner site's editor pre-filled with this passage, your note and the source
-      function sendHighlightToCorner(id) {
-        const article = getCurrentArticle();
-        const h = findHighlight(id);
-        if (!article || !h) return;
+      // One passage as Corner markdown: the quote, then your margin note under it
+      function highlightToCornerMarkdown(h) {
         const quote = h.text.trim().split(/\n+/).map((line) => '> ' + line.trim()).join('\n');
         const note = (h.note || '').trim();
+        return note ? quote + '\n\n' + note : quote;
+      }
+
+      // Opens the Corner site's editor pre-filled with the given body and this article as the source
+      function openCornerCompose(article, body) {
         const payload = {
           title: '',
           category: 'reading',
-          body: note ? quote + '\n\n' + note : quote,
+          body,
           tags: Array.isArray(article.tags) ? article.tags : [],
           sourceTitle: article.author ? article.title + ' · ' + article.author : (article.title || ''),
           sourceUrl: /^https?:\/\//i.test(article.url || '') ? article.url : ''
@@ -2332,6 +2342,22 @@ Everything else can wait until you actually miss it. Starting with the basics en
         } else {
           window.location.href = target; // pop-up blocked: open it here instead
         }
+      }
+
+      function sendHighlightToCorner(id) {
+        const article = getCurrentArticle();
+        const h = findHighlight(id);
+        if (!article || !h) return;
+        openCornerCompose(article, highlightToCornerMarkdown(h));
+      }
+
+      // All of this article's highlights as one note, in reading order, divided by a line
+      function sendAllHighlightsToCorner() {
+        const article = getCurrentArticle();
+        if (!article) return;
+        const list = getOrderedHighlights(article);
+        if (list.length === 0) return;
+        openCornerCompose(article, list.map(highlightToCornerMarkdown).join('\n\n---\n\n'));
       }
 
       function buildHighlightsMarkdown(article) {
@@ -4331,6 +4357,11 @@ Everything else can wait until you actually miss it. Starting with the basics en
         }
         const jump = e.target.closest('[data-jump-hl]');
         if (jump && !jump.disabled) jumpToHighlight(jump.getAttribute('data-jump-hl'));
+      });
+
+      sendAllToCornerBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        sendAllHighlightsToCorner();
       });
 
       copyAllHighlightsBtn.addEventListener('click', () => {
