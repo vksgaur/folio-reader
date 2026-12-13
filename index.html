@@ -14,6 +14,42 @@
   <meta name="theme-color" content="#161615" media="(prefers-color-scheme: dark)" />
   <script src="https://cdn.jsdelivr.net/npm/@mozilla/readability@0.6.0/Readability.min.js"></script>
   <style>
+    /* ---------- Hindi (Devanagari) fonts ----------
+       Noto Serif / Sans Devanagari (SIL Open Font License, fonts/OFL.txt). The unicode-range means
+       browsers download them only when Devanagari text is on screen; English keeps its own fonts. */
+    @font-face {
+      font-family: "Steep Devanagari Serif";
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url("fonts/noto-serif-devanagari-devanagari-400-normal.woff2") format("woff2");
+      unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B09;
+    }
+    @font-face {
+      font-family: "Steep Devanagari Serif";
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url("fonts/noto-serif-devanagari-devanagari-700-normal.woff2") format("woff2");
+      unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B09;
+    }
+    @font-face {
+      font-family: "Steep Devanagari Sans";
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url("fonts/noto-sans-devanagari-devanagari-400-normal.woff2") format("woff2");
+      unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B09;
+    }
+    @font-face {
+      font-family: "Steep Devanagari Sans";
+      font-style: normal;
+      font-weight: 600;
+      font-display: swap;
+      src: url("fonts/noto-sans-devanagari-devanagari-600-normal.woff2") format("woff2");
+      unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B09;
+    }
+
     :root {
       --bg-page: #faf9f6;
       --bg-surface: #ffffff;
@@ -88,7 +124,7 @@
       padding: 0;
       background-color: var(--bg-page);
       color: var(--text-primary);
-      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: "Steep Devanagari Sans", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       -webkit-font-smoothing: antialiased;
       transition: background-color 0.2s ease, color 0.2s ease;
     }
@@ -185,7 +221,7 @@
     }
 
     .reader-shell {
-      --reader-font: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, serif;
+      --reader-font: "Steep Devanagari Serif", Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, serif;
       --reader-size: 19px;
       --reader-leading: 1.75;
       --reader-width: 68ch;
@@ -638,8 +674,8 @@
         <button id="marginOpenBtn" type="button" class="w-full text-left flex gap-3 group focus:outline-none">
           <span id="marginHighlightColorBar" class="hl-dot hl-dot-yellow"></span>
           <span class="min-w-0 flex-1">
-            <span id="marginHighlightText" class="block text-[15px] sm:text-base text-main leading-relaxed line-clamp-4 mb-2" style="font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Palatino, serif;"></span>
-            <span id="marginHighlightNote" class="hidden block text-sm text-sub italic leading-relaxed mb-2 pl-3 whitespace-pre-line" style="border-left: 2px solid var(--quote-border); font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Palatino, serif;"></span>
+            <span id="marginHighlightText" class="block text-[15px] sm:text-base text-main leading-relaxed line-clamp-4 mb-2" style="font-family: 'Steep Devanagari Serif', Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Palatino, serif;"></span>
+            <span id="marginHighlightNote" class="hidden block text-sm text-sub italic leading-relaxed mb-2 pl-3 whitespace-pre-line" style="border-left: 2px solid var(--quote-border); font-family: 'Steep Devanagari Serif', Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Palatino, serif;"></span>
             <span class="flex items-center justify-between gap-2 text-xs text-dim">
               <span id="marginHighlightMeta" class="truncate"></span>
               <span class="shrink-0 font-medium text-sub group-hover:text-main transition-colors">Jump to passage →</span>
@@ -1074,7 +1110,7 @@
       </button>
     </div>
     <div id="noteEditorQuote" class="text-xs text-sub italic leading-snug line-clamp-2 pl-2.5 mb-2.5" style="border-left: 2px solid var(--quote-border); font-family: var(--reader-font);"></div>
-    <textarea id="noteEditorInput" rows="4" class="input-field w-full p-2.5 rounded-lg text-sm leading-relaxed resize-y" style="font-family: var(--reader-font, Georgia, serif);" placeholder="What does this passage make you think?"></textarea>
+    <textarea id="noteEditorInput" rows="4" class="input-field w-full p-2.5 rounded-lg text-sm leading-relaxed resize-y" style="font-family: var(--reader-font, 'Steep Devanagari Serif', Georgia, serif);" placeholder="What does this passage make you think?"></textarea>
     <div class="flex items-center gap-2 mt-2">
       <button id="noteDeleteBtn" type="button" class="hidden h-8 px-2 rounded-lg text-xs font-medium text-red-600 hover:bg-red-500/10 transition-colors">Delete note</button>
       <span id="noteEditorHint" class="hidden sm:inline text-[10px] text-dim">Ctrl/⌘ + Enter to save</span>
@@ -1115,8 +1151,8 @@
       };
 
       const FONT_STACKS = {
-        serif: 'Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, serif',
-        sans: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        serif: '"Steep Devanagari Serif", Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, serif',
+        sans: '"Steep Devanagari Sans", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
         mono: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
       };
 
@@ -2329,6 +2365,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const payload = {
           title: '',
           category: 'reading',
+          steepId: article.id, // lets the Corner site find the note this article went to before
           body,
           tags: Array.isArray(article.tags) ? article.tags : [],
           sourceTitle: article.author ? article.title + ' · ' + article.author : (article.title || ''),
@@ -3038,10 +3075,12 @@ Everything else can wait until you actually miss it. Starting with the basics en
             });
           }
 
+          // Also keep articles saved after GitHub's list was last written (e.g. saved while this sync was running)
+          const remoteWrittenAt = remoteData.updatedAt || 0;
           const localOnly = articles.filter((a) =>
             !remoteIds.has(a.id) &&
             !SAMPLE_IDS.has(a.id) &&
-            (options.pushLocalIfMissing || pendingUpserts.has(a.id))
+            (options.pushLocalIfMissing || pendingUpserts.has(a.id) || (remoteWrittenAt && (a.savedAt || 0) > remoteWrittenAt))
           );
           for (const a of localOnly.slice().reverse()) merged.unshift(a);
 
@@ -3821,6 +3860,71 @@ Everything else can wait until you actually miss it. Starting with the basics en
         showToast('GitHub Sync disconnected');
       }
 
+      /* ---------------- Saving from a shared link ---------------- */
+
+      // Same page if only the #fragment, a trailing slash, "www." or tracking parameters differ
+      function urlKey(raw) {
+        try {
+          const u = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw);
+          ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'ref', 'fbclid', 'gclid'].forEach((k) => u.searchParams.delete(k));
+          const query = u.searchParams.toString();
+          return u.hostname.replace(/^www\./, '').toLowerCase() + u.pathname.replace(/\/+$/, '') + (query ? '?' + query : '');
+        } catch (err) {
+          return String(raw || '').trim().toLowerCase();
+        }
+      }
+
+      function findArticleByUrl(raw) {
+        const key = urlKey(raw);
+        return articles.find((a) => a.url && urlKey(a.url) === key) || null;
+      }
+
+      function firstUrlIn(text) {
+        const m = String(text || '').match(/https?:\/\/[^\s<>"']+/i);
+        return m ? m[0].replace(/[).,;:!?\]]+$/, '') : '';
+      }
+
+      // Opened as ?save=<link> (iPhone Shortcut, bookmarklet) or ?url=/?text= (Android share menu)
+      function handleIncomingShare() {
+        let params;
+        try {
+          params = new URLSearchParams(window.location.search);
+        } catch (err) {
+          return;
+        }
+        if (!['save', 'url', 'text', 'title'].some((k) => params.has(k))) return;
+
+        const sharedText = params.get('text') || '';
+        const sharedTitle = params.get('title') || '';
+        const link = (params.get('save') || '').trim() || (params.get('url') || '').trim() || firstUrlIn(sharedText) || firstUrlIn(sharedTitle);
+        const tags = params.get('tags') || '';
+
+        // Tidy the address so a reload or bookmark does not save it again
+        try {
+          window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+        } catch (err) {
+          // Older browsers: harmless to leave
+        }
+
+        if (!link) {
+          if (sharedText.trim()) {
+            openSaveModal('paste');
+            articleTitleInput.value = sharedTitle;
+            articleContentInput.value = sharedText;
+          }
+          return;
+        }
+
+        openSaveModal('url');
+        fetchUrlInput.value = link;
+        fetchTagsInput.value = tags;
+        if (typeof urlFetchForm.requestSubmit === 'function') {
+          urlFetchForm.requestSubmit();
+        } else {
+          urlFetchForm.dispatchEvent(new Event('submit', { cancelable: true }));
+        }
+      }
+
       async function handleFetchUrlSubmit(e) {
         e.preventDefault();
         const rawUrl = fetchUrlInput.value.trim();
@@ -3836,6 +3940,15 @@ Everything else can wait until you actually miss it. Starting with the basics en
         } catch (err) {
           fetchErrorText.textContent = 'Please enter a valid web address starting with https://.';
           fetchErrorBox.classList.remove('hidden');
+          return;
+        }
+
+        // Already saved? Open it instead of making a duplicate
+        const existing = findArticleByUrl(normalizedUrl);
+        if (existing) {
+          closeSaveModal();
+          openReader(existing.id);
+          showToast(existing.archived ? 'Already in your Archive. Opened it.' : 'Already in your Reading List. Opened it.');
           return;
         }
 
@@ -4469,6 +4582,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
       applyPreferences(false);
       updateSyncUI();
       renderLibrary();
+      handleIncomingShare();
 
       if (isSyncConfigured() && navigator.onLine) {
         pullFromGitHub({ silent: true, pushLocalIfMissing: false });

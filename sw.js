@@ -1,4 +1,4 @@
-const CACHE_NAME = 'steep-app-v4';
+const CACHE_NAME = 'steep-app-v5';
 const APP_SHELL = [
   './',
   './index.html',
@@ -73,18 +73,37 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first with offline cache fallback for Folio's own files
-  if (url.origin === self.location.origin) {
+  // Hindi fonts never change: serve from cache, download once on first use
+  if (url.origin === self.location.origin && url.pathname.includes('/fonts/')) {
     event.respondWith(
-      fetch(event.request)
-        .then((res) => {
+      caches.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).then((res) => {
           if (res.ok) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((c) => c.put(event.request, copy));
           }
           return res;
+        });
+      })
+    );
+    return;
+  }
+
+  // Network-first with offline cache fallback for Steep's own files
+  if (url.origin === self.location.origin) {
+    // Links like ?save=... are the same app page: keep one cached copy, not one per link
+    const cacheKey = event.request.mode === 'navigate' && url.search ? './index.html' : event.request;
+    event.respondWith(
+      fetch(event.request)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(cacheKey, copy));
+          }
+          return res;
         })
-        .catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
+        .catch(() => caches.match(cacheKey).then((cached) => cached || caches.match('./index.html')))
     );
   }
 });
