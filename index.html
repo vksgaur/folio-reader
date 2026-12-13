@@ -12,7 +12,6 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <meta name="theme-color" content="#faf9f6" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#161615" media="(prefers-color-scheme: dark)" />
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mozilla/readability@0.6.0/Readability.min.js"></script>
   <style>
     :root {
@@ -568,6 +567,9 @@
       box-shadow: 0 0 0 3px var(--accent-soft);
     }
   </style>
+  <!-- tailwind.css is generated from the classes in this file. GitHub rebuilds it automatically
+       whenever index.html changes (.github/workflows/build-css.yml), so there is nothing to do by hand. -->
+  <link rel="stylesheet" href="tailwind.css" />
 </head>
 <body class="min-h-screen">
   <div id="readingProgressBar" class="progress-bar hidden" aria-hidden="true"></div>

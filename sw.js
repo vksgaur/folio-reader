@@ -1,7 +1,8 @@
-const CACHE_NAME = 'steep-app-v3';
+const CACHE_NAME = 'steep-app-v4';
 const APP_SHELL = [
   './',
   './index.html',
+  './tailwind.css',
   './manifest.webmanifest',
   './favicon.svg',
   './favicon-32.png',
@@ -11,7 +12,6 @@ const APP_SHELL = [
   './icon-maskable-512.png'
 ];
 const CDN_ASSETS = [
-  'https://cdn.tailwindcss.com/3.4.17',
   'https://cdn.jsdelivr.net/npm/@mozilla/readability@0.6.0/Readability.min.js'
 ];
 

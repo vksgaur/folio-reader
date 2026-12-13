@@ -1,0 +1,45 @@
+name: Build Tailwind CSS
+
+# Rebuilds tailwind.css whenever index.html (or the Tailwind setup) changes,
+# so new classes added in index.html are styled without any manual step.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'tailwind.config.js'
+      - 'tailwind.input.css'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-css
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build tailwind.css
+        run: npx --yes tailwindcss@3.4.17 -c tailwind.config.js -i tailwind.input.css -o tailwind.css --minify
+
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- tailwind.css; then
+            echo "tailwind.css is already up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tailwind.css
+          git commit -m "Rebuild tailwind.css"
+          git pull --rebase origin main
+          git push
