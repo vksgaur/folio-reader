@@ -1,4 +1,4 @@
-const CACHE_NAME = 'folio-app-v2';
+const CACHE_NAME = 'steep-app-v3';
 const APP_SHELL = [
   './',
   './index.html',

@@ -1,4 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#B45309"/>
-  <path d="M23 49 V16 H44 M23 32 H39" fill="none" stroke="#FAF9F6" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <defs>
+    <linearGradient id="steepBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#c25e0c" />
+      <stop offset="100%" stop-color="#9a3412" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#steepBg)" />
+  <path d="M24 24 C22 21 26 18 24 14" fill="none" stroke="#fde68a" stroke-width="3.2" stroke-linecap="round" />
+  <path d="M34 24 C32 21 36 18 34 14" fill="none" stroke="#fde68a" stroke-width="3.2" stroke-linecap="round" />
+  <path d="M15 29 H43 V38 C43 44.5 37.5 49 29 49 C20.5 49 15 44.5 15 38 Z" fill="#faf9f6" />
+  <path d="M43 32.5 H46.5 C49.5 32.5 51.5 34.5 51.5 37.25 C51.5 40 49.5 42 46.5 42 H43" fill="none" stroke="#faf9f6" stroke-width="3.6" stroke-linecap="round" />
+  <path d="M18 52.5 H40" fill="none" stroke="#fde68a" stroke-width="2.6" stroke-linecap="round" opacity="0.85" />
 </svg>
