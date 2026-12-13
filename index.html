@@ -417,6 +417,57 @@
     [data-theme="dark"] mark.hl-blue   { background-color: rgba(96, 165, 250, 0.28); }
     [data-theme="dark"] mark.hl-pink   { background-color: rgba(244, 114, 182, 0.26); }
     mark.hl.hl-flash { box-shadow: 0 0 0 3px var(--accent); }
+    mark.hl.hl-noted {
+      text-decoration: underline dotted var(--accent);
+      text-decoration-thickness: 1.5px;
+      text-underline-offset: 4px;
+    }
+    mark.hl.hl-linked { box-shadow: 0 0 0 2px var(--accent-soft); }
+
+    /* ---------- Margin notes ---------- */
+    .margin-note {
+      position: absolute;
+      width: 220px;
+      pointer-events: auto;
+      cursor: pointer;
+      padding: 2px 0 2px 12px;
+      border-left: 2px solid var(--quote-border);
+      font-family: var(--reader-font);
+      font-style: italic;
+      font-size: 14.5px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+      white-space: pre-line;
+      overflow-wrap: break-word;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+    .margin-note:hover, .margin-note.is-linked { color: var(--text-primary); border-left-color: var(--accent); }
+    .margin-note .margin-note-text {
+      display: -webkit-box;
+      -webkit-line-clamp: 9;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .margin-note.hl-border-yellow { border-left-color: #facc15; }
+    .margin-note.hl-border-green  { border-left-color: #4ade80; }
+    .margin-note.hl-border-blue   { border-left-color: #60a5fa; }
+    .margin-note.hl-border-pink   { border-left-color: #f472b6; }
+
+    .note-pin {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--border-color);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+    .note-pin:hover { color: var(--accent-hover); border-color: var(--accent); }
 
     .hl-swatch {
       width: 26px;
@@ -561,6 +612,7 @@
           <span id="marginHighlightColorBar" class="hl-dot hl-dot-yellow"></span>
           <span class="min-w-0 flex-1">
             <span id="marginHighlightText" class="block text-[15px] sm:text-base text-main leading-relaxed line-clamp-4 mb-2" style="font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Palatino, serif;"></span>
+            <span id="marginHighlightNote" class="hidden block text-sm text-sub italic leading-relaxed mb-2 pl-3 whitespace-pre-line" style="border-left: 2px solid var(--quote-border); font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Palatino, serif;"></span>
             <span class="flex items-center justify-between gap-2 text-xs text-dim">
               <span id="marginHighlightMeta" class="truncate"></span>
               <span class="shrink-0 font-medium text-sub group-hover:text-main transition-colors">Jump to passage →</span>
@@ -755,7 +807,10 @@
           <div id="readerTags" class="flex flex-wrap items-center gap-1.5 mt-4"></div>
         </header>
 
-        <div id="readerBody" class="reader-prose"></div>
+        <div class="relative">
+          <div id="readerBody" class="reader-prose"></div>
+          <div id="marginLayer" class="absolute inset-0 pointer-events-none" aria-label="Margin notes"></div>
+        </div>
 
         <footer class="mt-14 pt-8 border-t border-theme flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div class="text-xs text-dim space-y-1">
@@ -949,11 +1004,38 @@
         <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
       </svg>
     </button>
+    <button id="hlNoteBtn" type="button" class="icon-btn h-8 px-2.5 rounded-full flex items-center justify-center gap-1.5 text-xs font-medium" title="Write a margin note" aria-label="Write a margin note">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        <path d="M8 9h8M8 13h5"/>
+      </svg>
+      <span id="hlNoteBtnLabel">Note</span>
+    </button>
     <button id="hlRemoveBtn" type="button" class="hidden icon-btn w-8 h-8 rounded-full flex items-center justify-center" title="Remove highlight" aria-label="Remove highlight">
       <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
       </svg>
     </button>
+  </div>
+
+  <!-- ================= MARGIN NOTE EDITOR ================= -->
+  <div id="noteEditor" class="hidden popover-panel fixed z-50 rounded-xl p-3" style="width: min(24rem, calc(100vw - 16px));" role="dialog" aria-label="Margin note">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-[11px] font-semibold uppercase tracking-wider text-dim">Margin note</span>
+      <button id="noteCloseBtn" type="button" class="icon-btn w-7 h-7 -mr-1 rounded-md flex items-center justify-center" aria-label="Close">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div id="noteEditorQuote" class="text-xs text-sub italic leading-snug line-clamp-2 pl-2.5 mb-2.5" style="border-left: 2px solid var(--quote-border); font-family: var(--reader-font);"></div>
+    <textarea id="noteEditorInput" rows="4" class="input-field w-full p-2.5 rounded-lg text-sm leading-relaxed resize-y" style="font-family: var(--reader-font, Georgia, serif);" placeholder="What does this passage make you think?"></textarea>
+    <div class="flex items-center gap-2 mt-2">
+      <button id="noteDeleteBtn" type="button" class="hidden h-8 px-2 rounded-lg text-xs font-medium text-red-600 hover:bg-red-500/10 transition-colors">Delete note</button>
+      <span id="noteEditorHint" class="hidden sm:inline text-[10px] text-dim">Ctrl/⌘ + Enter to save</span>
+      <div class="flex items-center gap-1.5 ml-auto">
+        <button id="noteCancelBtn" type="button" class="h-8 px-3 rounded-lg text-xs text-sub hover:text-main">Cancel</button>
+        <button id="noteSaveBtn" type="button" class="btn-accent h-8 px-3.5 rounded-lg text-xs font-medium">Save note</button>
+      </div>
+    </div>
   </div>
 
   <datalist id="tagSuggestions"></datalist>
@@ -1285,6 +1367,19 @@ Everything else can wait until you actually miss it. Starting with the basics en
       const hlToolbar = document.getElementById('hlToolbar');
       const hlCopyBtn = document.getElementById('hlCopyBtn');
       const hlRemoveBtn = document.getElementById('hlRemoveBtn');
+      const hlNoteBtn = document.getElementById('hlNoteBtn');
+      const hlNoteBtnLabel = document.getElementById('hlNoteBtnLabel');
+      const marginLayer = document.getElementById('marginLayer');
+      const noteEditor = document.getElementById('noteEditor');
+      const noteEditorQuote = document.getElementById('noteEditorQuote');
+      const noteEditorInput = document.getElementById('noteEditorInput');
+      const noteDeleteBtn = document.getElementById('noteDeleteBtn');
+      const noteCancelBtn = document.getElementById('noteCancelBtn');
+      const noteCloseBtn = document.getElementById('noteCloseBtn');
+      const noteSaveBtn = document.getElementById('noteSaveBtn');
+      const marginHighlightNote = document.getElementById('marginHighlightNote');
+      let noteEditorState = null; // { id, createdForNote }
+      let marginLayoutFrame = null;
 
       function escapeHtml(str) {
         return String(str || '')
@@ -1461,6 +1556,9 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const color = HIGHLIGHT_COLORS.includes(match.highlight.color) ? match.highlight.color : 'yellow';
         marginHighlightColorBar.className = 'hl-dot hl-dot-' + color;
         marginHighlightText.textContent = '“' + match.highlight.text.trim() + '”';
+        const pickedNote = (match.highlight.note || '').trim();
+        marginHighlightNote.textContent = pickedNote;
+        marginHighlightNote.classList.toggle('hidden', !pickedNote);
 
         const sourceLabel = match.article.author || match.article.source || extractDomain(match.article.url) || '';
         marginHighlightMeta.textContent = sourceLabel
@@ -1638,7 +1736,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           if (from > 0) target = target.splitText(from);
 
           const mark = document.createElement('mark');
-          mark.className = 'hl hl-' + (HIGHLIGHT_COLORS.includes(h.color) ? h.color : 'yellow');
+          mark.className = 'hl hl-' + (HIGHLIGHT_COLORS.includes(h.color) ? h.color : 'yellow') + (h.note ? ' hl-noted' : '');
           mark.setAttribute('data-hl-id', h.id);
           target.parentNode.insertBefore(mark, target);
           mark.appendChild(target);
@@ -1718,6 +1816,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         persistArticleChange(article, 'Highlight in: ' + article.title);
         updateHighlightsCount(article);
         renderHighlightsList();
+        return h;
       }
 
       function setHighlightColor(id, color) {
@@ -1727,22 +1826,203 @@ Everything else can wait until you actually miss it. Starting with the basics en
         if (!h || !HIGHLIGHT_COLORS.includes(color)) return;
         h.color = color;
         getMarksFor(id).forEach((m) => {
-          m.className = 'hl hl-' + color;
+          m.className = 'hl hl-' + color + (h.note ? ' hl-noted' : '');
         });
         persistArticleChange(article, 'Highlight in: ' + article.title);
         renderHighlightsList();
+        scheduleMarginLayout();
       }
 
-      function removeHighlight(id) {
+      function removeHighlight(id, options = {}) {
         const article = getCurrentArticle();
         if (!article) return;
+        const removed = (article.highlights || []).find((x) => x.id === id);
         article.highlights = (article.highlights || []).filter((x) => x.id !== id);
         orphanHighlightIds.delete(id);
         unwrapHighlight(id);
         persistArticleChange(article, 'Remove highlight in: ' + article.title);
         updateHighlightsCount(article);
         renderHighlightsList();
-        showToast('Highlight removed');
+        scheduleMarginLayout();
+        if (!options.silent) showToast(removed && removed.note ? 'Highlight and its note removed' : 'Highlight removed');
+      }
+
+      /* ---------------- Margin notes ---------------- */
+
+      function findHighlight(id) {
+        const article = getCurrentArticle();
+        return article ? (article.highlights || []).find((x) => x.id === id) || null : null;
+      }
+
+      function scheduleMarginLayout() {
+        if (marginLayoutFrame) cancelAnimationFrame(marginLayoutFrame);
+        marginLayoutFrame = requestAnimationFrame(() => {
+          marginLayoutFrame = null;
+          renderMarginNotes();
+        });
+      }
+
+      // Draw notes beside their passages: cards in the right margin on wide screens, small markers on narrow ones
+      function renderMarginNotes() {
+        marginLayer.innerHTML = '';
+        const article = getCurrentArticle();
+        if (!article || readerView.classList.contains('hidden')) return;
+        const layerRect = marginLayer.getBoundingClientRect();
+        if (!layerRect.width) return;
+
+        const items = (article.highlights || [])
+          .filter((h) => h.note && !orphanHighlightIds.has(h.id))
+          .map((h) => {
+            const marks = getMarksFor(h.id);
+            if (!marks.length) return null;
+            const firstRect = marks[0].getClientRects()[0] || marks[0].getBoundingClientRect();
+            return { h, marks, top: firstRect.top - layerRect.top, lineHeight: firstRect.height };
+          })
+          .filter(Boolean)
+          .sort((a, b) => a.top - b.top);
+        if (items.length === 0) return;
+
+        const roomOnRight = window.innerWidth - layerRect.right;
+        const wide = roomOnRight >= 220 + 48 + 16;
+        let lastBottom = -Infinity;
+
+        items.forEach(({ h, marks, top, lineHeight }) => {
+          const color = HIGHLIGHT_COLORS.includes(h.color) ? h.color : 'yellow';
+          const el = document.createElement(wide ? 'div' : 'button');
+          el.setAttribute('data-note-id', h.id);
+          if (wide) {
+            el.className = 'margin-note hl-border-' + color;
+            el.setAttribute('role', 'button');
+            el.setAttribute('tabindex', '0');
+            el.title = 'Edit note';
+            el.innerHTML = '<div class="margin-note-text"></div>';
+            el.firstChild.textContent = h.note;
+            el.style.left = 'calc(100% + 48px)';
+            marginLayer.appendChild(el);
+            const y = Math.max(top, lastBottom + 14);
+            el.style.top = Math.round(y) + 'px';
+            lastBottom = y + el.offsetHeight;
+          } else {
+            el.type = 'button';
+            el.className = 'note-pin';
+            el.title = 'Read note';
+            el.setAttribute('aria-label', 'Read margin note');
+            el.innerHTML = '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+            el.style.left = 'calc(100% - 2px)';
+            const y = Math.max(top + (lineHeight - 22) / 2, lastBottom + 4);
+            el.style.top = Math.round(y) + 'px';
+            marginLayer.appendChild(el);
+            lastBottom = y + 22;
+          }
+          el.addEventListener('mouseenter', () => marks.forEach((m) => m.classList.add('hl-linked')));
+          el.addEventListener('mouseleave', () => marks.forEach((m) => m.classList.remove('hl-linked')));
+        });
+      }
+
+      function positionNoteEditor() {
+        if (!noteEditorState) return;
+        const narrow = window.innerWidth < 640;
+        const w = noteEditor.offsetWidth;
+        const h = noteEditor.offsetHeight;
+        if (narrow) {
+          // Dock under the header so the phone keyboard does not cover it
+          noteEditor.style.left = Math.round((window.innerWidth - w) / 2) + 'px';
+          noteEditor.style.top = '64px';
+          return;
+        }
+        const marks = getMarksFor(noteEditorState.id);
+        const rects = marks.length ? Array.from(marks[marks.length - 1].getClientRects()) : [];
+        const last = rects[rects.length - 1] || (marks[0] && marks[0].getBoundingClientRect());
+        if (!last) return;
+        const first = marks[0].getClientRects()[0] || last;
+        let top = last.bottom + 10;
+        if (top + h > window.innerHeight - 8) top = Math.max(64, first.top - h - 10);
+        const left = Math.min(Math.max(8, first.left), window.innerWidth - w - 8);
+        noteEditor.style.top = Math.round(top) + 'px';
+        noteEditor.style.left = Math.round(left) + 'px';
+      }
+
+      function openNoteEditor(id, options = {}) {
+        const h = findHighlight(id);
+        if (!h) return;
+        hideHlToolbar();
+        closeHighlightsPopover();
+        noteEditorState = { id, createdForNote: Boolean(options.createdForNote) };
+        noteEditorQuote.textContent = '“' + h.text.trim() + '”';
+        noteEditorInput.value = h.note || '';
+        noteDeleteBtn.classList.toggle('hidden', !h.note);
+        noteSaveBtn.textContent = h.note ? 'Save changes' : 'Save note';
+        noteEditor.classList.remove('hidden');
+        positionNoteEditor();
+        const marks = getMarksFor(id);
+        marks.forEach((m) => m.classList.add('hl-linked'));
+        setTimeout(() => {
+          noteEditorInput.focus({ preventScroll: true });
+          noteEditorInput.setSelectionRange(noteEditorInput.value.length, noteEditorInput.value.length);
+        }, 20);
+      }
+
+      function closeNoteEditor() {
+        if (!noteEditorState) return;
+        getMarksFor(noteEditorState.id).forEach((m) => m.classList.remove('hl-linked'));
+        noteEditor.classList.add('hidden');
+        noteEditorState = null;
+      }
+
+      // Cancelling a brand-new highlight that was only made to hold a note takes the highlight away again
+      function cancelNoteEditor() {
+        if (!noteEditorState) return;
+        const { id, createdForNote } = noteEditorState;
+        const h = findHighlight(id);
+        closeNoteEditor();
+        if (createdForNote && h && !h.note) removeHighlight(id, { silent: true });
+      }
+
+      function applyNoteToHighlight(id, text) {
+        const article = getCurrentArticle();
+        const h = findHighlight(id);
+        if (!article || !h) return;
+        if (text) {
+          h.note = text;
+          h.noteUpdatedAt = Date.now();
+        } else {
+          delete h.note;
+          delete h.noteUpdatedAt;
+        }
+        getMarksFor(id).forEach((m) => m.classList.toggle('hl-noted', Boolean(text)));
+        persistArticleChange(article, (text ? 'Margin note in: ' : 'Remove note in: ') + article.title);
+        renderHighlightsList();
+        scheduleMarginLayout();
+      }
+
+      function saveNoteEditor() {
+        if (!noteEditorState) return;
+        const { id, createdForNote } = noteEditorState;
+        const h = findHighlight(id);
+        const text = noteEditorInput.value.replace(/\s+$/, '').replace(/^\s+/, '');
+        const hadNote = Boolean(h && h.note);
+        closeNoteEditor();
+        if (!h) return;
+        if (!text) {
+          if (hadNote) {
+            applyNoteToHighlight(id, '');
+            showToast('Note removed');
+          } else if (createdForNote) {
+            removeHighlight(id, { silent: true });
+          }
+          return;
+        }
+        if (text === h.note) return;
+        applyNoteToHighlight(id, text);
+        showToast(hadNote ? 'Note updated' : 'Note saved in the margin');
+      }
+
+      function deleteNoteFromEditor() {
+        if (!noteEditorState) return;
+        const id = noteEditorState.id;
+        closeNoteEditor();
+        applyNoteToHighlight(id, '');
+        showToast('Note removed');
       }
 
       function hideHlToolbar() {
@@ -1789,6 +2069,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
           btn.classList.toggle('active', btn.getAttribute('data-hl-color') === activeColor);
         });
         hlRemoveBtn.classList.toggle('hidden', state.mode !== 'edit');
+        const existing = state.mode === 'edit' ? findHighlight(state.id) : null;
+        hlNoteBtnLabel.textContent = existing && existing.note ? 'Edit note' : 'Note';
         hlToolbar.classList.remove('hidden');
         positionHlToolbar();
       }
@@ -1861,6 +2143,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
                 <span class="hl-dot hl-dot-${escapeHtml(h.color || 'yellow')}"></span>
                 <button type="button" class="flex-1 min-w-0 text-left" data-jump-hl="${escapeHtml(h.id)}" ${missing ? 'disabled' : ''}>
                   <span class="block text-sm text-main leading-snug line-clamp-4" style="font-family: var(--reader-font);">${escapeHtml(h.text)}</span>
+                  ${h.note ? `<span class="block text-[13px] text-sub italic leading-snug mt-1.5 pl-2 whitespace-pre-line line-clamp-4" style="border-left: 2px solid var(--quote-border); font-family: var(--reader-font);">${escapeHtml(h.note)}</span>` : ''}
                   ${missing ? '<span class="block text-[11px] text-dim mt-1">This text is no longer in the article</span>' : ''}
                 </button>
                 <button type="button" class="icon-btn w-7 h-7 rounded-md flex items-center justify-center shrink-0" data-delete-hl="${escapeHtml(h.id)}" title="Remove highlight" aria-label="Remove highlight">
@@ -1885,7 +2168,9 @@ Everything else can wait until you actually miss it. Starting with the basics en
         let out = '# ' + (article.title || 'Untitled') + '\n';
         const byline = [article.author, article.url].filter(Boolean).join(' · ');
         if (byline) out += byline + '\n';
-        out += '\n' + list.map((h) => '> ' + h.text.replace(/\n+/g, '\n> ')).join('\n\n') + '\n';
+        out += '\n' + list
+          .map((h) => '> ' + h.text.replace(/\n+/g, '\n> ') + (h.note ? '\n\n**My note:** ' + h.note.trim() : ''))
+          .join('\n\n') + '\n';
         return out;
       }
 
@@ -2898,7 +3183,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
                 (a.excerpt || '').toLowerCase().includes(q) ||
                 (a.content || '').toLowerCase().includes(q) ||
                 (Array.isArray(a.tags) && qTag && a.tags.some((t) => t.includes(qTag))) ||
-                (Array.isArray(a.highlights) && a.highlights.some((h) => (h.text || '').toLowerCase().includes(q)))
+                (Array.isArray(a.highlights) && a.highlights.some((h) =>
+                  (h.text || '').toLowerCase().includes(q) || (h.note || '').toLowerCase().includes(q)))
               );
             })
           : tagFiltered;
@@ -3030,8 +3316,10 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
         hideHlToolbar();
         closeHighlightsPopover();
+        closeNoteEditor();
         readerBody.innerHTML = renderArticleMarkdown(article.content);
         applyHighlights(article);
+        scheduleMarginLayout();
         updateHighlightsCount(article);
         renderReaderTags(article);
         readerFooterStats.textContent = words.toLocaleString() + ' words · ' + mins + ' min read';
@@ -3115,10 +3403,12 @@ Everything else can wait until you actually miss it. Starting with the basics en
       }
 
       function closeReader() {
+        closeNoteEditor();
         currentArticleId = null;
         closeFormatPopover();
         closeHighlightsPopover();
         hideHlToolbar();
+        marginLayer.innerHTML = '';
         readerView.classList.add('hidden');
         readingProgressBar.classList.add('hidden');
         libraryView.classList.remove('hidden');
@@ -3752,12 +4042,58 @@ Everything else can wait until you actually miss it. Starting with the basics en
           hideHlToolbar();
           return;
         }
+        if (e.target.closest('#hlNoteBtn')) {
+          if (hlToolbarState.mode === 'new') {
+            const h = addHighlightFromSelection(hlToolbarState.sel, 'yellow');
+            hideHlToolbar();
+            if (h) openNoteEditor(h.id, { createdForNote: true });
+          } else {
+            openNoteEditor(hlToolbarState.id);
+          }
+          return;
+        }
         if (e.target.closest('#hlRemoveBtn') && hlToolbarState.mode === 'edit') {
           const id = hlToolbarState.id;
           hideHlToolbar();
           removeHighlight(id);
         }
       });
+
+      /* ----- Margin notes ----- */
+      marginLayer.addEventListener('click', (e) => {
+        const item = e.target.closest('[data-note-id]');
+        if (!item) return;
+        e.stopPropagation();
+        openNoteEditor(item.getAttribute('data-note-id'));
+      });
+      marginLayer.addEventListener('keydown', (e) => {
+        const item = e.target.closest('[data-note-id]');
+        if (item && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          openNoteEditor(item.getAttribute('data-note-id'));
+        }
+      });
+      noteSaveBtn.addEventListener('click', saveNoteEditor);
+      noteCancelBtn.addEventListener('click', cancelNoteEditor);
+      noteCloseBtn.addEventListener('click', cancelNoteEditor);
+      noteDeleteBtn.addEventListener('click', deleteNoteFromEditor);
+      noteEditor.addEventListener('click', (e) => e.stopPropagation());
+      noteEditorInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+          e.preventDefault();
+          saveNoteEditor();
+        }
+      });
+      if (window.ResizeObserver) {
+        new ResizeObserver(() => scheduleMarginLayout()).observe(readerBody);
+      }
+      window.addEventListener('resize', () => {
+        scheduleMarginLayout();
+        if (noteEditorState) positionNoteEditor();
+      });
+      window.addEventListener('scroll', () => {
+        if (noteEditorState && window.innerWidth >= 640) positionNoteEditor();
+      }, { passive: true });
 
       readerBody.addEventListener('click', (e) => {
         const mark = e.target.closest('mark.hl');
@@ -3837,6 +4173,10 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
+          if (noteEditorState) {
+            cancelNoteEditor();
+            return;
+          }
           if (!hlToolbar.classList.contains('hidden')) {
             hideHlToolbar();
             return;
