@@ -1,7 +1,7 @@
 {
-  "name": "Folio — Read It Later",
-  "short_name": "Folio",
-  "description": "Distraction-free read-it-later web app.",
+  "name": "Steep — Read It Later",
+  "short_name": "Steep",
+  "description": "A calm, distraction-free read-it-later app with highlights and offline reading.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -9,28 +9,14 @@
   "theme_color": "#faf9f6",
   "icons": [
     {
-      "src": "icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icon-maskable-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
       "src": "favicon.svg",
       "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
     }
   ]
 }
