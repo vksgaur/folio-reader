@@ -610,6 +610,58 @@
     .reader-prose blockquote em, .reader-prose blockquote i { font-style: normal; }
     .reader-prose > h1:first-child, .reader-prose > h2:first-child, .reader-prose > h3:first-child, .reader-prose > div:first-child > h2:first-child, .reader-prose > div:first-child > h3:first-child, .reader-prose > div:first-child > h4:first-child { margin-top: 0; }
 
+    /* Two pages side by side. Sizes are set by layoutBookPages(); the text flows into columns and slides sideways. */
+    #readerView.spread { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+    .spread .reader-shell { flex: 1 1 auto; min-height: 0; padding: 0; }
+    .spread .reader-container { max-width: none; width: var(--spread-width); padding-top: 28px; transition: none; }
+    .spread .reader-container > header, .spread #bookNav { display: none; }
+    .spread #readerStickyTitle { opacity: 1; }
+    .spread #bookClip { overflow: hidden; overflow: clip; width: var(--spread-width); height: var(--page-height); }
+    .spread .reader-prose {
+      height: var(--page-height);
+      column-count: 2;
+      column-gap: var(--page-gap);
+      column-fill: auto;
+      orphans: 2;
+      widows: 2;
+      transition: transform 0.24s ease;
+    }
+    .spread .reader-prose.no-slide { transition: none; }
+    .spread .reader-prose h1, .spread .reader-prose h2, .spread .reader-prose h3, .spread .reader-prose h4 { break-after: avoid; break-inside: avoid; }
+    .spread .reader-prose img { max-height: calc(var(--page-height) - 8px); width: auto; margin-top: 0; break-inside: avoid; }
+    .spread .reader-prose pre { white-space: pre-wrap; }
+    .spread .reader-prose table { table-layout: fixed; width: 100%; }
+    .spread .reader-prose[data-hyphenate] p { -webkit-hyphens: auto; hyphens: auto; }
+    @media (prefers-reduced-motion: reduce) { .spread .reader-prose { transition: none; } }
+    #bookPageBar, .page-turn { display: none; }
+    .spread #bookPageBar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 16px;
+      height: 52px;
+      width: var(--spread-width);
+      margin: 0 auto;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .spread .page-turn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: fixed;
+      top: 57px;
+      bottom: 52px;
+      width: max(44px, calc((100vw - var(--spread-width)) / 2 - 34px));
+      color: var(--text-muted);
+      opacity: 0.55;
+      transition: opacity 0.15s ease;
+      z-index: 20;
+    }
+    .spread .page-turn:hover, .spread .page-turn:focus-visible { opacity: 1; color: var(--text-primary); }
+    .spread .page-turn[disabled] { visibility: hidden; }
+
     .reader-prose .passage { margin-bottom: 2em; }
     .reader-prose .passage p { margin-bottom: 0.5em; }
     .reader-prose .passage-note { font-style: italic; color: var(--text-secondary); padding-left: 0.9em; border-left: 2px solid var(--quote-border); white-space: pre-line; }
@@ -899,6 +951,14 @@
               </div>
             </div>
 
+            <div id="pagesChoiceRow" class="hidden mb-4">
+              <div class="text-xs text-sub mb-2">Pages</div>
+              <div class="grid grid-cols-2 gap-1 p-1 rounded-lg subtle-bg">
+                <button type="button" data-pages-choice="two" class="seg-btn h-8 rounded-md text-xs">Two pages</button>
+                <button type="button" data-pages-choice="scroll" class="seg-btn h-8 rounded-md text-xs">Scroll</button>
+              </div>
+            </div>
+
             <div class="mb-4">
               <div class="text-xs text-sub mb-2">Typeface</div>
               <div class="grid grid-cols-3 gap-1 p-1 rounded-lg subtle-bg">
@@ -960,7 +1020,7 @@
         </header>
 
         <div class="relative">
-          <div id="readerBody" class="reader-prose"></div>
+          <div id="bookClip"><div id="readerBody" class="reader-prose"></div></div>
           <div id="marginLayer" class="absolute inset-0 pointer-events-none" aria-label="Margin notes"></div>
         </div>
 
@@ -983,6 +1043,13 @@
         </footer>
       </article>
     </main>
+    <div id="bookPageBar">
+      <span id="pageBarChapter" class="truncate"></span>
+      <span id="pageBarPages"></span>
+      <span class="text-right"><span id="pageBarPercent"></span><button id="pageBarFinish" type="button" class="hidden btn-accent h-8 px-3 rounded-lg text-xs font-medium"></button></span>
+    </div>
+    <button id="pagePrevBtn" type="button" class="page-turn left-0" aria-label="Previous page"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+    <button id="pageNextBtn" type="button" class="page-turn right-0" aria-label="Next page"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
   </div>
 
   <button id="bookBackPill" type="button" class="hidden popover-panel fixed bottom-6 left-1/2 -translate-x-1/2 z-40 h-10 px-4 rounded-full text-sm font-medium text-main">← Back to where you were</button>
@@ -1292,7 +1359,8 @@
         fontSize: 19,
         leading: '1.75',
         width: '68ch',
-        align: 'left'
+        align: 'left',
+        pages: 'two' // books on wide screens: two pages side by side, or 'scroll'
       };
 
       const FONT_STACKS = {
@@ -2207,6 +2275,10 @@ Everything else can wait until you actually miss it. Starting with the basics en
         if (!article || readerView.classList.contains('hidden') || (currentBook && bookChapter < 0)) return;
         const layerRect = marginLayer.getBoundingClientRect();
         if (!layerRect.width) return;
+        if (bookPages) {
+          renderPageNotes(article);
+          return;
+        }
 
         const items = (article.highlights || [])
           .filter((h) => h.note && !orphanHighlightIds.has(h.id))
@@ -2523,7 +2595,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
         }
         if (!marks.length) return;
         closeHighlightsPopover();
-        marks[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (bookPages) turnToSpread(spreadOf(marks[0]));
+        else marks[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
         marks.forEach((m) => m.classList.add('hl-flash'));
         setTimeout(() => marks.forEach((m) => m.classList.remove('hl-flash')), 1400);
       }
@@ -3571,6 +3644,11 @@ Everything else can wait until you actually miss it. Starting with the basics en
           btn.classList.toggle('active', btn.getAttribute('data-align-choice') === prefs.align);
         });
 
+        document.querySelectorAll('[data-pages-choice]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-pages-choice') === prefs.pages);
+        });
+        refreshBookLayout();
+
         saveToStorage(STORAGE_PREFS_KEY, prefs);
         if (triggerRemoteSync) {
           schedulePrefsSync();
@@ -3875,7 +3953,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
       }
 
       function updateScrollProgress() {
-        if (!currentArticleId) return;
+        if (!currentArticleId || bookPages) return; // two-page books report their place in turnToSpread()
         const scrollTop = window.scrollY || document.documentElement.scrollTop;
         const docHeight = document.documentElement.scrollHeight - window.innerHeight;
         const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
@@ -3900,6 +3978,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           closeHighlightsPopover();
           closeBookContents();
           hideHlToolbar();
+          document.getElementById('pagesChoiceRow').classList.toggle('hidden', !canShowTwoPages());
           formatPopover.classList.remove('hidden');
           toggleFormatBtn.classList.add('active');
           toggleFormatBtn.setAttribute('aria-expanded', 'true');
@@ -4490,6 +4569,12 @@ Everything else can wait until you actually miss it. Starting with the basics en
           applyPreferences(true);
           return;
         }
+        const pagesBtn = e.target.closest('[data-pages-choice]');
+        if (pagesBtn) {
+          prefs.pages = pagesBtn.getAttribute('data-pages-choice');
+          applyPreferences(true);
+          return;
+        }
         const widthBtn = e.target.closest('[data-width-choice]');
         if (widthBtn) {
           prefs.width = widthBtn.getAttribute('data-width-choice');
@@ -4849,6 +4934,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
       let bookImageUrls = [];
       let bookPosTimer = null;
       let bookReturn = null;
+      let bookPages = null;      // two-page view: { col, gap, step, spreads, at }, or null when scrolling
+      let bookLayoutTimer = null;
       let bookSyncing = false;
       let bookSyncAgain = false;
       let bookSyncTimer = null;
@@ -5372,6 +5459,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           bookReturn = null;
           bookImageUrls.forEach((u) => URL.revokeObjectURL(u));
           bookImageUrls = [];
+          layoutBookPages();
         } else {
           updateBookFinishedUI();
         }
@@ -5388,6 +5476,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         currentBook.archived = !currentBook.archived;
         saveBook(currentBook);
         updateBookFinishedUI();
+        if (bookPages) updatePageBar();
         showToast(currentBook.archived ? 'Marked as finished' : 'Back among the books you are reading');
       }
 
@@ -5436,11 +5525,37 @@ Everything else can wait until you actually miss it. Starting with the basics en
         updateHighlightsCount(book);
         renderBookNav();
 
+        layoutBookPages();
+        if (bookPages) slideToSpread(0, false);
         window.scrollTo({ top: 0, behavior: 'instant' });
         if (images.length) {
           await Promise.race([Promise.all(images.map((i) => i.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 900))]);
         }
         if (currentBook !== book || bookChapter !== index) return;
+        if (images.length) layoutBookPages(); // pictures have their real size now
+        goToPlace(at);
+        scheduleMarginLayout();
+        positionReady = true;
+        if (bookPages) turnToSpread(bookPages.at, false);
+        else updateScrollProgress();
+      }
+
+      // Show a remembered place: a block of text and how far into it, a named anchor, or the chapter's end
+      function goToPlace(at) {
+        if (bookPages) {
+          let spread = 0;
+          if (at && at.end) {
+            spread = bookPages.spreads - 1;
+          } else if (at && typeof at.block === 'number') {
+            const el = bookBlocks()[at.block];
+            if (el) spread = spreadOf(el, at.within || 0);
+          } else if (at && at.aid) {
+            const el = Array.from(readerBody.querySelectorAll('[data-aid]')).find((x) => x.getAttribute('data-aid') === at.aid);
+            if (el) spread = spreadOf(el);
+          }
+          slideToSpread(spread, false);
+          return;
+        }
         if (at && typeof at.block === 'number') {
           const el = bookBlocks()[at.block];
           if (el) {
@@ -5451,9 +5566,138 @@ Everything else can wait until you actually miss it. Starting with the basics en
           const el = Array.from(readerBody.querySelectorAll('[data-aid]')).find((x) => x.getAttribute('data-aid') === at.aid);
           if (el) window.scrollTo({ top: Math.max(0, window.scrollY + el.getBoundingClientRect().top - 90), behavior: 'instant' });
         }
+      }
+
+      /* ----- Two pages side by side ----- */
+      function canShowTwoPages() {
+        return Boolean(currentBook && bookText && bookChapter >= 0 && window.innerWidth >= 900 && window.innerHeight >= 440);
+      }
+
+      // Flow the chapter into page-sized columns, or go back to plain scrolling
+      function layoutBookPages() {
+        const two = prefs.pages === 'two' && canShowTwoPages();
+        readerView.classList.toggle('spread', two);
+        readerBody.classList.add('no-slide');
+        if (!two) {
+          bookPages = null;
+          readerBody.style.transform = '';
+          return;
+        }
+        const gap = window.innerWidth >= 1200 ? 80 : 56;
+        const widest = prefs.fontSize * ({ '58ch': 27, '68ch': 32, '78ch': 38 }[prefs.width] || 32);
+        const col = Math.floor(Math.min(widest, (window.innerWidth - 120 - gap) / 2));
+        const line = prefs.fontSize * Number(prefs.leading);
+        const room = window.innerHeight - 57 - 28 - 52;
+        const height = Math.max(Math.floor(line * 4), Math.floor(Math.floor(room / line) * line));
+        readerView.style.setProperty('--spread-width', col * 2 + gap + 'px');
+        readerView.style.setProperty('--page-gap', gap + 'px');
+        readerView.style.setProperty('--page-height', height + 'px');
+        readerBody.toggleAttribute('data-hyphenate', prefs.align === 'justify');
+        const step = col + gap;
+        const columns = Math.max(1, Math.round((readerBody.scrollWidth + gap) / step));
+        bookPages = { col, gap, step, columns, spreads: Math.ceil(columns / 2), at: 0 };
+      }
+
+      // Text that crosses pages has one box on each page; "within" picks the one that far into it
+      function pieceColumns(el) {
+        const left = readerBody.getBoundingClientRect().left;
+        return Array.from(el.getClientRects()).filter((b) => b.height > 0)
+          .map((b) => ({ column: Math.max(0, Math.floor((b.left - left + 1) / bookPages.step)), height: b.height, top: b.top }));
+      }
+
+      function spreadOf(el, within = 0) {
+        const pieces = pieceColumns(el);
+        if (!pieces.length) {
+          const x = el.getBoundingClientRect().left - readerBody.getBoundingClientRect().left;
+          return Math.max(0, Math.floor((x + 1) / bookPages.step / 2));
+        }
+        let left = within * pieces.reduce((n, b) => n + b.height, 0) + 2;
+        const piece = pieces.find((b) => (left -= b.height) < 0) || pieces[pieces.length - 1];
+        return Math.floor(piece.column / 2);
+      }
+
+      function slideToSpread(n, animate) {
+        bookPages.at = Math.min(bookPages.spreads - 1, Math.max(0, n));
+        readerBody.classList.toggle('no-slide', !animate);
+        readerBody.style.transform = 'translateX(' + -bookPages.at * bookPages.step * 2 + 'px)';
+        updatePageBar();
+        renderMarginNotes();
+      }
+
+      function turnToSpread(n, animate = true) {
+        hideHlToolbar();
+        if (noteEditorState) closeNoteEditor();
+        slideToSpread(n, animate);
+        rememberBookPosition();
+      }
+
+      function turnPage(step) {
+        if (!bookPages) return;
+        const n = bookPages.at + step;
+        if (n >= 0 && n < bookPages.spreads) turnToSpread(n);
+        else if (bookText.chapters[bookChapter + step]) showChapter(bookChapter + step, step < 0 ? { end: true } : null);
+      }
+
+      const chapterPartInPages = () => (bookPages.spreads > 1 ? bookPages.at / (bookPages.spreads - 1) : 1);
+
+      function bookFraction(chapterPart) {
+        const total = bookText.chapters.reduce((n, c) => n + c.len, 0) || 1;
+        const before = bookText.chapters.slice(0, bookChapter).reduce((n, c) => n + c.len, 0);
+        return Math.min(1, (before + bookText.chapters[bookChapter].len * chapterPart) / total);
+      }
+
+      function updatePageBar() {
+        const { at, spreads, columns } = bookPages;
+        const first = at * 2 + 1;
+        const last = Math.min(columns, first + 1);
+        const isEnd = at === spreads - 1 && !bookText.chapters[bookChapter + 1];
+        const finish = document.getElementById('pageBarFinish');
+        document.getElementById('pageBarChapter').textContent = bookText.chapters[bookChapter].label;
+        document.getElementById('pageBarPages').textContent = (first === last ? first : first + '–' + last) + ' of ' + columns + ' in this chapter';
+        document.getElementById('pageBarPercent').textContent = isEnd ? '' : Math.round(bookFraction(chapterPartInPages()) * 100) + '% of book';
+        finish.textContent = currentBook.archived ? 'Back to shelf' : 'Finish book';
+        finish.classList.toggle('hidden', !isEnd);
+        document.getElementById('pagePrevBtn').disabled = at === 0 && bookChapter === 0;
+        document.getElementById('pageNextBtn').disabled = isEnd;
+        readingProgressBar.style.width = chapterPartInPages() * 100 + '%';
+      }
+
+      // Notes on the open pages become small markers beside their page
+      function renderPageNotes(article) {
+        const layerTop = marginLayer.getBoundingClientRect().top;
+        const lastTop = {};
+        (article.highlights || []).filter((h) => h.note).forEach((h) => {
+          const marks = getMarksFor(h.id);
+          const piece = marks.length && pieceColumns(marks[0])[0];
+          if (!piece || Math.floor(piece.column / 2) !== bookPages.at) return;
+          const side = piece.column % 2;
+          const pin = document.createElement('button');
+          pin.type = 'button';
+          pin.className = 'note-pin';
+          pin.setAttribute('data-note-id', h.id);
+          pin.setAttribute('aria-label', 'Read margin note');
+          pin.title = h.note;
+          pin.innerHTML = '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+          pin.style.left = side * bookPages.step + bookPages.col + 6 + 'px';
+          const y = Math.max(piece.top - layerTop + (piece.height - 22) / 2, side in lastTop ? lastTop[side] + 26 : -Infinity);
+          lastTop[side] = y;
+          pin.style.top = Math.round(y) + 'px';
+          marginLayer.appendChild(pin);
+          pin.addEventListener('mouseenter', () => marks.forEach((m) => m.classList.add('hl-linked')));
+          pin.addEventListener('mouseleave', () => marks.forEach((m) => m.classList.remove('hl-linked')));
+        });
+      }
+
+      // After a change of font, size, window or view, keep the same words in front of you
+      function refreshBookLayout() {
+        if (!currentBook || !bookText || bookChapter < 0 || !positionReady) return;
+        const wasPages = Boolean(bookPages);
+        const pos = currentBook.pos && currentBook.pos.c === bookChapter ? { block: currentBook.pos.b, within: currentBook.pos.w } : null;
+        layoutBookPages();
+        if (!bookPages && !wasPages) return;
+        goToPlace(pos);
+        if (!bookPages) updateScrollProgress();
         scheduleMarginLayout();
-        positionReady = true;
-        updateScrollProgress();
       }
 
       const bookBlocks = () => readerBody.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, pre, img, tr, dt, dd');
@@ -5473,16 +5717,29 @@ Everything else can wait until you actually miss it. Starting with the basics en
       function rememberBookPosition(chapterPart) {
         if (!currentBook || bookChapter < 0 || !positionReady) return;
         const blocks = bookBlocks();
+        const body = readerBody.getBoundingClientRect();
+        const from = bookPages ? bookPages.at * 2 : 0;
+        const isAhead = (el) => {
+          if (!bookPages) return el.getBoundingClientRect().bottom > 72;
+          const box = el.getBoundingClientRect();
+          return Math.floor((box.right - body.left - 1) / bookPages.step) >= from;
+        };
         let lo = 0, hi = blocks.length - 1, b = 0;
         while (lo <= hi) {
           const mid = (lo + hi) >> 1;
-          if (blocks[mid].getBoundingClientRect().bottom > 72) { b = mid; hi = mid - 1; } else { lo = mid + 1; }
+          if (isAhead(blocks[mid])) { b = mid; hi = mid - 1; } else { lo = mid + 1; }
         }
-        const box = blocks[b] ? blocks[b].getBoundingClientRect() : null;
-        const w = box && box.height ? Math.min(1, Math.max(0, (72 - box.top) / box.height)) : 0;
-        const total = bookText.chapters.reduce((n, c) => n + c.len, 0) || 1;
-        const before = bookText.chapters.slice(0, bookChapter).reduce((n, c) => n + c.len, 0);
-        const p = Math.min(1, (before + bookText.chapters[bookChapter].len * chapterPart) / total);
+        let w = 0;
+        if (bookPages) {
+          const pieces = blocks[b] ? pieceColumns(blocks[b]) : [];
+          const all = pieces.reduce((n, x) => n + x.height, 0);
+          if (all) w = pieces.filter((x) => x.column < from).reduce((n, x) => n + x.height, 0) / all;
+          chapterPart = chapterPartInPages();
+        } else {
+          const box = blocks[b] ? blocks[b].getBoundingClientRect() : null;
+          if (box && box.height) w = Math.min(1, Math.max(0, (72 - box.top) / box.height));
+        }
+        const p = bookFraction(chapterPart);
         currentBook.pos = { c: bookChapter, b, w: Math.round(w * 1000) / 1000, p: Math.round(p * 10000) / 10000, t: Date.now() };
         if (bookPosTimer) clearTimeout(bookPosTimer);
         const book = currentBook;
@@ -5503,6 +5760,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const y = window.scrollY;
         resetReaderPanels();
         bookChapter = -1;
+        layoutBookPages();
         bookNav.classList.add('hidden');
         bookBackPill.classList.add('hidden');
         readerTitle.classList.remove('hidden');
@@ -5860,10 +6118,55 @@ Everything else can wait until you actually miss it. Starting with the basics en
         if (go) {
           goToChapter(go);
         } else if (e.target.closest('[data-finish-book]')) {
-          if (!currentBook.archived) toggleBookFinished();
-          closeReader();
+          finishBook();
         }
       });
+      function finishBook() {
+        if (!currentBook.archived) toggleBookFinished();
+        closeReader();
+      }
+      document.getElementById('pageBarFinish').addEventListener('click', finishBook);
+      document.getElementById('pagePrevBtn').addEventListener('click', () => turnPage(-1));
+      document.getElementById('pageNextBtn').addEventListener('click', () => turnPage(1));
+
+      // Trackpad or wheel: one page per swipe, ignoring the glide that follows it
+      let wheelSum = 0;
+      let wheelLast = 0;
+      let wheelTurned = false;
+      readerView.addEventListener('wheel', (e) => {
+        if (!bookPages || e.ctrlKey || e.target.closest('.popover-panel')) return;
+        e.preventDefault();
+        const now = Date.now();
+        if (now - wheelLast > 180) { wheelSum = 0; wheelTurned = false; }
+        wheelLast = now;
+        if (wheelTurned) return;
+        wheelSum += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode ? 30 : 1);
+        if (Math.abs(wheelSum) >= 50) {
+          wheelTurned = true;
+          turnPage(wheelSum > 0 ? 1 : -1);
+        }
+      }, { passive: false });
+
+      let touchFrom = null;
+      readerShell.addEventListener('touchstart', (e) => {
+        touchFrom = bookPages && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null;
+      }, { passive: true });
+      readerShell.addEventListener('touchend', (e) => {
+        if (!touchFrom || !bookPages) return;
+        const dx = e.changedTouches[0].clientX - touchFrom.x;
+        const dy = e.changedTouches[0].clientY - touchFrom.y;
+        const quick = Date.now() - touchFrom.t < 600;
+        touchFrom = null;
+        const sel = window.getSelection();
+        if (quick && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && (!sel || sel.isCollapsed)) turnPage(dx < 0 ? 1 : -1);
+      }, { passive: true });
+
+      const refreshBookSoon = () => {
+        if (bookLayoutTimer) clearTimeout(bookLayoutTimer);
+        bookLayoutTimer = setTimeout(refreshBookLayout, 120);
+      };
+      window.addEventListener('resize', refreshBookSoon);
+      if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', refreshBookSoon);
       bookBackPill.addEventListener('click', () => {
         bookBackPill.classList.add('hidden');
         if (bookReturn) showChapter(bookReturn.c, bookReturn);
@@ -5899,8 +6202,20 @@ Everything else can wait until you actually miss it. Starting with the basics en
         }
       });
       document.addEventListener('keydown', (e) => {
-        if (!currentBook || bookChapter < 0 || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || noteEditorState) return;
+        if (!currentBook || bookChapter < 0 || e.metaKey || e.ctrlKey || e.altKey || noteEditorState) return;
         if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) return;
+        if (bookPages) {
+          const onButton = e.target.closest && e.target.closest('button, a');
+          const turn = e.key === ' ' && !onButton ? (e.shiftKey ? -1 : 1)
+            : e.shiftKey ? 0 // shift with arrows extends a selection
+              : { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key] || 0;
+          if (turn && bookContents.classList.contains('hidden') && deleteModal.classList.contains('hidden')) {
+            e.preventDefault();
+            turnPage(turn);
+          }
+          return;
+        }
+        if (e.shiftKey) return;
         const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
         if (step && bookText.chapters[bookChapter + step]) {
           e.preventDefault();
