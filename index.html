@@ -579,6 +579,8 @@
     .book-cover-title { font-size: 17px; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
     .book-cover-author { font-size: 12px; opacity: 0.85; }
     .book-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .kindle-cover { position: relative; flex: none; width: 44px; height: 66px; border-radius: 3px 5px 5px 3px; overflow: hidden; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); }
+    .kindle-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .book-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background-color: rgba(0, 0, 0, 0.45); }
     .book-bar span { display: block; height: 100%; background-color: #f0a35a; }
 
@@ -805,18 +807,22 @@
       </section>
 
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-theme pb-3 mb-6">
-        <div class="flex items-center gap-5 sm:gap-6" role="tablist" aria-label="Reading lists">
+        <div class="flex items-center justify-between sm:justify-start gap-3 sm:gap-6 whitespace-nowrap" role="tablist" aria-label="Reading lists">
           <button id="tabUnread" type="button" role="tab" aria-selected="true" class="nav-tab active pb-3 -mb-3 text-sm font-medium flex items-center gap-2">
             <span>Reading List</span>
-            <span id="unreadCount" class="text-xs px-1.5 py-0.5 rounded-full subtle-bg text-sub font-normal">0</span>
+            <span id="unreadCount" class="hidden sm:inline text-xs px-1.5 py-0.5 rounded-full subtle-bg text-sub font-normal">0</span>
           </button>
           <button id="tabArchived" type="button" role="tab" aria-selected="false" class="nav-tab pb-3 -mb-3 text-sm font-medium flex items-center gap-2">
             <span>Archive</span>
-            <span id="archivedCount" class="text-xs px-1.5 py-0.5 rounded-full subtle-bg text-sub font-normal">0</span>
+            <span id="archivedCount" class="hidden sm:inline text-xs px-1.5 py-0.5 rounded-full subtle-bg text-sub font-normal">0</span>
           </button>
           <button id="tabBooks" type="button" role="tab" aria-selected="false" class="nav-tab pb-3 -mb-3 text-sm font-medium flex items-center gap-2">
             <span>Books</span>
-            <span id="booksCount" class="text-xs px-1.5 py-0.5 rounded-full subtle-bg text-sub font-normal">0</span>
+            <span id="booksCount" class="hidden sm:inline text-xs px-1.5 py-0.5 rounded-full subtle-bg text-sub font-normal">0</span>
+          </button>
+          <button id="tabKindle" type="button" role="tab" aria-selected="false" class="nav-tab pb-3 -mb-3 text-sm font-medium flex items-center gap-2">
+            <span>Kindle</span>
+            <span id="kindleCount" class="hidden sm:inline text-xs px-1.5 py-0.5 rounded-full subtle-bg text-sub font-normal">0</span>
           </button>
         </div>
 
@@ -846,13 +852,17 @@
       <div id="articleList" class="space-y-3"></div>
 
       <div id="bookShelf" class="hidden">
-        <div class="flex flex-wrap gap-2 mb-6">
+        <div id="booksActions" class="flex flex-wrap gap-2 mb-6">
           <button type="button" data-add-book="classics" class="btn-accent h-9 px-3.5 rounded-lg text-sm font-medium">Get a classic</button>
           <button type="button" data-add-book="epub" class="h-9 px-3.5 rounded-lg text-sm font-medium border border-theme text-sub hover:text-main transition-colors">Add an EPUB</button>
-          <button type="button" data-add-book="kindle" class="h-9 px-3.5 rounded-lg text-sm font-medium border border-theme text-sub hover:text-main transition-colors">Import Kindle highlights</button>
+        </div>
+        <div id="kindleActions" class="hidden mb-6">
+          <button type="button" data-add-book="kindle" class="btn-accent h-9 px-3.5 rounded-lg text-sm font-medium">Import Kindle highlights</button>
+          <p id="kindleTabNote" class="text-xs text-sub leading-relaxed mt-3"></p>
         </div>
         <p id="bookSyncNote" class="hidden text-xs text-sub mb-5" role="status"></p>
         <div id="bookGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-5 gap-y-7"></div>
+        <div id="kindleList" class="space-y-3"></div>
         <div id="bookPassages"></div>
       </div>
 
@@ -3847,10 +3857,12 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const unreadItems = articles.filter((a) => !a.archived);
         const archivedItems = articles.filter((a) => a.archived);
 
-        const onBooks = activeTab === 'books';
-        document.getElementById('booksCount').textContent = String(shelfBooks().length);
-        document.getElementById('tabBooks').classList.toggle('active', onBooks);
-        document.getElementById('tabBooks').setAttribute('aria-selected', String(onBooks));
+        const onBooks = activeTab === 'books' || activeTab === 'kindle';
+        [['books', 'tabBooks', 'booksCount'], ['kindle', 'tabKindle', 'kindleCount']].forEach(([name, tabId, countId]) => {
+          document.getElementById(countId).textContent = String(shelfBooks().filter((b) => bookTab(b) === name).length);
+          document.getElementById(tabId).classList.toggle('active', activeTab === name);
+          document.getElementById(tabId).setAttribute('aria-selected', String(activeTab === name));
+        });
         bookShelf.classList.toggle('hidden', !onBooks);
         articleListEl.classList.toggle('hidden', onBooks);
         randomArticleBtn.classList.toggle('hidden', onBooks);
@@ -4128,7 +4140,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         restorePlaceOnClose();
         hideMeaning();
         flushBookPosition();
-        if (currentBook) activeTab = 'books';
+        if (currentBook) activeTab = bookTab(currentBook);
         setReaderKind(false);
         readerBody.removeAttribute('lang');
         currentArticleId = null;
@@ -5125,7 +5137,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           if (e.key === 'n' || e.key === 'N') {
             e.preventDefault();
             openSaveModal('url');
-          } else if ((e.key === 'r' || e.key === 'R') && activeTab !== 'books') {
+          } else if ((e.key === 'r' || e.key === 'R') && activeTab !== 'books' && activeTab !== 'kindle') {
             e.preventDefault();
             openRandomArticle();
           }
@@ -5175,6 +5187,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
       const isBookId = (id) => /^bk-/.test(id || '');
       const findBook = (id) => books.find((b) => b.id === id && !b.deleted) || null;
       const shelfBooks = () => books.filter((b) => !b.deleted);
+      // Complete books live under Books. Titles that hold only highlights live under Kindle until their EPUB is added.
+      const bookTab = (b) => (b.file ? 'books' : 'kindle');
 
       /* ----- Storage on this device ----- */
       let bookDbPromise = null;
@@ -5299,6 +5313,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           book = newBook(title, author);
         }
         const already = Boolean(book.file && book.file.hash === fileHash);
+        const moved = !book.file && book.highlights.length > 0;
         await putBookFile({ id: book.id, hash: fileHash, buffer, parsed: parsedOnly(epub) });
         if (!already) book.file = { hash: fileHash, size: bytes.length, up: false };
         book.source = source;
@@ -5309,7 +5324,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const placed = Books.placeHighlights(book.highlights, epub.chapters);
         saveBook(book);
         if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-        return { book, placed, already };
+        return { book, placed, already, moved };
       }
 
       async function handleEpubFiles(fileList) {
@@ -5341,6 +5356,10 @@ Everything else can wait until you actually miss it. Starting with the basics en
       function announceAdded(added) {
         const placed = added.reduce((n, a) => n + a.placed, 0);
         const what = added.length === 1 ? '“' + added[0].book.title + '” is on your shelf' : added.length + ' books are on your shelf';
+        if (added.length === 1 && added[0].moved && !placed) {
+          showToast('“' + added[0].book.title + '” moved from Kindle to Books, with its highlights');
+          return;
+        }
         showToast(placed ? what + ', with ' + placed + ' Kindle highlight' + (placed === 1 ? '' : 's') + ' marked in the text' : what);
       }
 
@@ -5434,7 +5453,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const found = kindleFound;
         kindleFound = null;
         const base = Date.now();
-        let added = 0, placed = 0, count = 0;
+        let added = 0, placed = 0, count = 0, intoBooks = 0;
         for (const k of found) {
           if (!k.fresh.length && !k.notes.length) continue;
           const book = matchBook(k.title, k.author) || newBook(k.title, k.author);
@@ -5458,11 +5477,12 @@ Everything else can wait until you actually miss it. Starting with the basics en
             const file = await getBookFile(book.id).catch(() => null);
             if (file) placed += Books.placeHighlights(book.highlights, file.parsed.chapters);
           }
+          if (book.file) intoBooks++;
           saveBook(book);
           count++;
         }
         bookBusy = false;
-        activeTab = 'books';
+        activeTab = count > 0 && intoBooks === count ? 'books' : 'kindle';
         closeBookModal();
         renderLibrary();
         showToast(added + ' highlight' + (added === 1 ? '' : 's') + ' from ' + count + ' book' + (count === 1 ? '' : 's') + ' imported' + (placed ? ', ' + placed + ' marked in the text' : ''));
@@ -5547,18 +5567,46 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
       function renderShelf() {
         const q = searchQuery.trim().toLowerCase();
+        const onKindle = activeTab === 'kindle';
+        document.getElementById('booksActions').classList.toggle('hidden', onKindle);
+        document.getElementById('kindleActions').classList.toggle('hidden', !onKindle);
+        bookGrid.classList.toggle('hidden', onKindle);
+        const kindleList = document.getElementById('kindleList');
+        kindleList.classList.toggle('hidden', !onKindle);
         const list = shelfBooks()
+          .filter((b) => bookTab(b) === activeTab)
           .filter((b) => !q || (b.title + ' ' + (b.author || '')).toLowerCase().includes(q))
           .sort((a, b) => (a.archived - b.archived) || (((b.pos || {}).t || b.savedAt) - ((a.pos || {}).t || a.savedAt)));
         const tones = ['#7c2d12', '#1e3a5f', '#3f4f2f', '#5b2a4a', '#4a3a28', '#234e52'];
-        bookGrid.innerHTML = list.map((b) => {
+        const coverTone = (b) => tones[parseInt(b.id.slice(-2), 36) % tones.length];
+        if (onKindle) {
+          const full = shelfBooks().filter((b) => b.file && b.highlights.some((h) => h.from === 'kindle')).length;
+          document.getElementById('kindleTabNote').textContent = 'These titles hold only your highlights. Add a book’s EPUB and it moves to Books, highlights included.' +
+            (full ? ' ' + full + (full === 1 ? ' book with Kindle highlights is' : ' books with Kindle highlights are') + ' already there.' : '');
+          kindleList.innerHTML = list.map((b) => {
+            const first = getOrderedHighlights(b).find((h) => !h.bare);
+            const n = b.highlights.length;
+            const img = b.cover || b.coverUrl;
+            return `
+              <button type="button" class="article-card w-full rounded-xl p-4 flex gap-4 text-left" data-open-book="${escapeHtml(b.id)}">
+                <span class="kindle-cover" style="background-color: ${coverTone(b)};">${img ? `<img src="${escapeHtml(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" />` : ''}</span>
+                <span class="min-w-0 flex-1">
+                  <span class="block text-[15px] font-semibold text-main leading-snug line-clamp-2">${escapeHtml(b.title)}</span>
+                  <span class="block text-xs text-sub truncate mt-0.5">${escapeHtml(b.author || '')}</span>
+                  ${first ? `<span class="block text-sm text-sub leading-relaxed line-clamp-2 font-reading mt-1.5">${escapeHtml(first.text)}</span>` : ''}
+                </span>
+                <span class="shrink-0 text-right"><span class="block text-lg font-semibold text-main leading-none">${n}</span><span class="block text-[11px] text-dim mt-1">highlight${n === 1 ? '' : 's'}</span></span>
+              </button>`;
+          }).join('');
+        }
+        bookGrid.innerHTML = onKindle ? '' : list.map((b) => {
           const p = bookProgress(b);
           const n = (b.highlights || []).length;
           const img = b.cover || b.coverUrl;
-          const state = b.archived ? 'Finished' : b.file ? (p >= 0.005 ? Math.max(1, Math.round(p * 100)) + '% read' : 'Not started') : 'Highlights only';
+          const state = b.archived ? 'Finished' : p >= 0.005 ? Math.max(1, Math.round(p * 100)) + '% read' : 'Not started';
           return `
             <button type="button" class="book-card text-left" data-open-book="${escapeHtml(b.id)}">
-              <span class="book-cover" style="background-color: ${tones[parseInt(b.id.slice(-2), 36) % tones.length]};">
+              <span class="book-cover" style="background-color: ${coverTone(b)};">
                 <span class="book-cover-title">${escapeHtml(b.title)}</span>
                 <span class="book-cover-author">${escapeHtml(b.author || '')}</span>
                 ${img ? `<img src="${escapeHtml(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" />` : ''}
@@ -5592,9 +5640,9 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const none = list.length === 0 && hits.length === 0;
         emptyStateEl.classList.toggle('hidden', !none);
         if (none) {
-          emptyStateTitle.textContent = q ? 'Nothing found' : 'Your bookshelf is empty';
+          emptyStateTitle.textContent = q ? 'Nothing found' : onKindle ? 'No highlights-only titles' : 'Your bookshelf is empty';
           emptyStateSubtitle.textContent = q ? 'Search looks through book titles, authors, and every passage you have highlighted in a book.'
-            : 'Get a free classic, add an EPUB of your own, or bring in your Kindle highlights.';
+            : onKindle ? 'Highlights you import from Kindle appear here.' : 'Get a free classic or add an EPUB of your own.';
           emptySaveBtn.classList.add('hidden');
           restoreSamplesBtn.classList.add('hidden');
         }
@@ -6508,6 +6556,10 @@ Everything else can wait until you actually miss it. Starting with the basics en
         activeTab = 'books';
         renderLibrary();
       });
+      document.getElementById('tabKindle').addEventListener('click', () => {
+        activeTab = 'kindle';
+        renderLibrary();
+      });
       bookShelf.addEventListener('click', (e) => {
         const add = e.target.closest('[data-add-book]');
         if (add) {
@@ -6517,7 +6569,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const card = e.target.closest('[data-open-book]');
         if (card) openBook(card.getAttribute('data-open-book'), card.getAttribute('data-open-passage'));
       });
-      bookGrid.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
+      bookShelf.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
 
       bookModal.addEventListener('click', (e) => {
         if (e.target === bookModal || e.target.closest('[data-close-books]')) {
@@ -6706,7 +6758,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
       const booksReady = loadBooks();
       if (window.location.hash === '#kindle') {
         try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch (err) { /* harmless */ }
-        activeTab = 'books';
+        activeTab = 'kindle';
       }
 
       applyPreferences(false);
