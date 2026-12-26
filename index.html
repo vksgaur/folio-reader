@@ -624,8 +624,9 @@
       column-fill: auto;
       orphans: 2;
       widows: 2;
-      transition: transform 0.24s ease;
+      transition: transform 0.7s cubic-bezier(0.45, 0.05, 0.25, 1);
     }
+    .spread #pageStage { will-change: opacity; }
     .spread .reader-prose.no-slide { transition: none; }
     .spread .reader-prose h1, .spread .reader-prose h2, .spread .reader-prose h3, .spread .reader-prose h4 { break-after: avoid; break-inside: avoid; }
     .spread .reader-prose img { max-height: calc(var(--page-height) - 8px); width: auto; margin-top: 0; break-inside: avoid; }
@@ -935,7 +936,7 @@
             <div id="highlightsList" class="space-y-2"></div>
           </div>
 
-          <div id="formatPopover" class="hidden popover-panel absolute right-0 top-12 w-72 sm:w-80 rounded-xl p-4 z-50 text-left">
+          <div id="formatPopover" class="hidden popover-panel absolute right-0 top-12 w-72 sm:w-80 max-h-[80vh] overflow-y-auto rounded-xl p-4 z-50 text-left">
             <div class="flex items-center justify-between mb-3.5">
               <span class="text-xs font-semibold uppercase tracking-wider text-dim">Appearance</span>
               <button id="resetFormatBtn" type="button" class="text-xs text-sub hover:text-main underline underline-offset-2">Reset</button>
@@ -956,6 +957,15 @@
               <div class="grid grid-cols-2 gap-1 p-1 rounded-lg subtle-bg">
                 <button type="button" data-pages-choice="two" class="seg-btn h-8 rounded-md text-xs">Two pages</button>
                 <button type="button" data-pages-choice="scroll" class="seg-btn h-8 rounded-md text-xs">Scroll</button>
+              </div>
+            </div>
+
+            <div id="turnChoiceRow" class="hidden mb-4">
+              <div class="text-xs text-sub mb-2">Page turn</div>
+              <div class="grid grid-cols-3 gap-1 p-1 rounded-lg subtle-bg">
+                <button type="button" data-turn-choice="fade" class="seg-btn h-8 rounded-md text-xs">Soft fade</button>
+                <button type="button" data-turn-choice="slide" class="seg-btn h-8 rounded-md text-xs">Slow slide</button>
+                <button type="button" data-turn-choice="none" class="seg-btn h-8 rounded-md text-xs">None</button>
               </div>
             </div>
 
@@ -1019,7 +1029,7 @@
           <div id="readerTags" class="flex flex-wrap items-center gap-1.5 mt-4"></div>
         </header>
 
-        <div class="relative">
+        <div id="pageStage" class="relative">
           <div id="bookClip"><div id="readerBody" class="reader-prose"></div></div>
           <div id="marginLayer" class="absolute inset-0 pointer-events-none" aria-label="Margin notes"></div>
         </div>
@@ -1360,7 +1370,8 @@
         leading: '1.75',
         width: '68ch',
         align: 'left',
-        pages: 'two' // books on wide screens: two pages side by side, or 'scroll'
+        pages: 'two', // books on wide screens: two pages side by side, or 'scroll'
+        turn: 'fade' // how those pages turn: 'fade', 'slide' or 'none'
       };
 
       const FONT_STACKS = {
@@ -3647,7 +3658,11 @@ Everything else can wait until you actually miss it. Starting with the basics en
         document.querySelectorAll('[data-pages-choice]').forEach((btn) => {
           btn.classList.toggle('active', btn.getAttribute('data-pages-choice') === prefs.pages);
         });
+        document.querySelectorAll('[data-turn-choice]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-turn-choice') === prefs.turn);
+        });
         refreshBookLayout();
+        document.getElementById('turnChoiceRow').classList.toggle('hidden', !bookPages);
 
         saveToStorage(STORAGE_PREFS_KEY, prefs);
         if (triggerRemoteSync) {
@@ -3936,6 +3951,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
       function closeReader() {
         closeNoteEditor();
+        settlePageFade();
         flushBookPosition();
         if (currentBook) activeTab = 'books';
         setReaderKind(false);
@@ -3979,6 +3995,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           closeBookContents();
           hideHlToolbar();
           document.getElementById('pagesChoiceRow').classList.toggle('hidden', !canShowTwoPages());
+          document.getElementById('turnChoiceRow').classList.toggle('hidden', !bookPages);
           formatPopover.classList.remove('hidden');
           toggleFormatBtn.classList.add('active');
           toggleFormatBtn.setAttribute('aria-expanded', 'true');
@@ -4575,6 +4592,12 @@ Everything else can wait until you actually miss it. Starting with the basics en
           applyPreferences(true);
           return;
         }
+        const turnBtn = e.target.closest('[data-turn-choice]');
+        if (turnBtn) {
+          prefs.turn = turnBtn.getAttribute('data-turn-choice');
+          applyPreferences(true);
+          return;
+        }
         const widthBtn = e.target.closest('[data-width-choice]');
         if (widthBtn) {
           prefs.width = widthBtn.getAttribute('data-width-choice');
@@ -4936,6 +4959,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
       let bookReturn = null;
       let bookPages = null;      // two-page view: { col, gap, step, spreads, at }, or null when scrolling
       let bookLayoutTimer = null;
+      let pageFade = null;       // a page turn still dissolving: { anim, change }
+      const pageStage = document.getElementById('pageStage');
       let bookSyncing = false;
       let bookSyncAgain = false;
       let bookSyncTimer = null;
@@ -5481,6 +5506,10 @@ Everything else can wait until you actually miss it. Starting with the basics en
       }
 
       function resetReaderPanels() {
+        if (pageFade && pageFade.change) { // something else was opened mid-turn: drop the turn
+          pageFade.anim.cancel();
+          pageFade = null;
+        }
         hideHlToolbar();
         closeHighlightsPopover();
         closeNoteEditor();
@@ -5627,15 +5656,64 @@ Everything else can wait until you actually miss it. Starting with the basics en
       function turnToSpread(n, animate = true) {
         hideHlToolbar();
         if (noteEditorState) closeNoteEditor();
-        slideToSpread(n, animate);
-        rememberBookPosition();
+        const place = (slide) => {
+          slideToSpread(n, slide);
+          rememberBookPosition();
+        };
+        if (animate && prefs.turn === 'fade' && n !== bookPages.at) dissolveTo(() => place(false));
+        else place(animate && prefs.turn === 'slide');
+      }
+
+      // Finish a turn that is still dissolving, so quick key presses never wait or get lost
+      function settlePageFade() {
+        if (!pageFade) return false;
+        const { anim, change } = pageFade;
+        pageFade = null;
+        anim.cancel();
+        if (change) change();
+        return true;
+      }
+
+      // The old pages fade away, the change happens unseen, then the new pages fade in. Nothing moves.
+      function dissolveTo(change) {
+        const hurried = settlePageFade();
+        const reveal = (from) => {
+          const anim = pageStage.animate([{ opacity: from }, { opacity: 1 }], { duration: 380, easing: 'ease-out' });
+          const mine = (pageFade = { anim, change: null });
+          anim.onfinish = () => { if (pageFade === mine) pageFade = null; };
+        };
+        if (hurried) {
+          change();
+          reveal(0.4);
+          return;
+        }
+        const anim = pageStage.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-in', fill: 'forwards' });
+        const mine = (pageFade = { anim, change });
+        anim.onfinish = async () => {
+          if (pageFade !== mine) return;
+          mine.change = null;
+          await change();
+          if (pageFade !== mine) return;
+          reveal(0);
+          anim.cancel();
+        };
       }
 
       function turnPage(step) {
         if (!bookPages) return;
+        const hurried = settlePageFade();
+        if (!bookPages) return;
         const n = bookPages.at + step;
-        if (n >= 0 && n < bookPages.spreads) turnToSpread(n);
-        else if (bookText.chapters[bookChapter + step]) showChapter(bookChapter + step, step < 0 ? { end: true } : null);
+        if (n >= 0 && n < bookPages.spreads) {
+          if (hurried && prefs.turn === 'fade') turnToSpread(n, false);
+          else turnToSpread(n);
+          return;
+        }
+        const chapter = bookChapter + step;
+        if (!bookText.chapters[chapter]) return;
+        const go = () => showChapter(chapter, step < 0 ? { end: true } : null);
+        if (prefs.turn === 'none' || hurried) go();
+        else dissolveTo(go);
       }
 
       const chapterPartInPages = () => (bookPages.spreads > 1 ? bookPages.at / (bookPages.spreads - 1) : 1);
