@@ -557,6 +557,69 @@
       overflow: hidden;
     }
 
+    /* ---------- Books ---------- */
+    .font-reading { font-family: "Steep Devanagari Serif", Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, serif; }
+    .book-card { display: flex; flex-direction: column; justify-content: flex-start; min-width: 0; }
+    .book-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; border-radius: 4px; }
+    .book-cover {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      aspect-ratio: 2 / 3;
+      padding: 14px 12px;
+      overflow: hidden;
+      border-radius: 4px 8px 8px 4px;
+      color: #f7f1e3;
+      font-family: "Steep Devanagari Serif", Georgia, "Iowan Old Style", Palatino, serif;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.16), inset 5px 0 6px -4px rgba(0, 0, 0, 0.4);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .book-card:hover .book-cover { transform: translateY(-3px); box-shadow: 0 10px 20px -6px rgba(0, 0, 0, 0.32), inset 5px 0 6px -4px rgba(0, 0, 0, 0.4); }
+    .book-cover-title { font-size: 17px; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+    .book-cover-author { font-size: 12px; opacity: 0.85; }
+    .book-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .book-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background-color: rgba(0, 0, 0, 0.45); }
+    .book-bar span { display: block; height: 100%; background-color: #f0a35a; }
+
+    .contents-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 7px;
+      text-align: left;
+      font-size: 13.5px;
+      line-height: 1.4;
+      color: var(--text-secondary);
+    }
+    .contents-row:hover { background-color: var(--bg-subtle); color: var(--text-primary); }
+    .contents-row.active { background-color: var(--accent-soft); color: var(--accent); }
+
+    .reader-prose .bk-center { text-align: center; }
+    .reader-prose .bk-verse { text-align: left; }
+    .reader-prose .bk-ink { max-width: 60%; }
+    [data-theme="dark"] .reader-prose .bk-ink, [data-theme="dim"] .reader-prose .bk-ink { filter: invert(0.85); }
+    .reader-prose table { max-width: 100%; margin: 0 0 1.35em; border-collapse: collapse; }
+    .reader-prose td, .reader-prose th { padding: 0.25em 0.7em 0.25em 0; vertical-align: top; text-align: left; }
+    .reader-prose sup, .reader-prose sub { font-size: 0.7em; line-height: 0; position: relative; vertical-align: baseline; }
+    .reader-prose sup { top: -0.45em; }
+    .reader-prose sub { bottom: -0.2em; }
+    .reader-prose em, .reader-prose i, .reader-prose cite { font-style: italic; }
+    .reader-prose blockquote em, .reader-prose blockquote i { font-style: normal; }
+    .reader-prose > h1:first-child, .reader-prose > h2:first-child, .reader-prose > h3:first-child, .reader-prose > div:first-child > h2:first-child, .reader-prose > div:first-child > h3:first-child, .reader-prose > div:first-child > h4:first-child { margin-top: 0; }
+
+    .reader-prose .passage { margin-bottom: 2em; }
+    .reader-prose .passage p { margin-bottom: 0.5em; }
+    .reader-prose .passage-note { font-style: italic; color: var(--text-secondary); padding-left: 0.9em; border-left: 2px solid var(--quote-border); white-space: pre-line; }
+    .passage-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; font: 12.5px/1.8 "Steep Devanagari Sans", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--text-muted); }
+    .passage-meta span:empty { display: none; }
+    .passage-meta button, .passage-tip button { color: var(--accent); }
+    .passage-meta button:hover, .passage-tip button:hover { text-decoration: underline; }
+    .passage-tip { font: 14px/1.6 "Steep Devanagari Sans", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--text-secondary); background-color: var(--bg-subtle); border-radius: 10px; padding: 12px 14px; margin-bottom: 2em; text-align: left; }
+    .passage-tip button { font-weight: 600; }
+
     /* ---------- Tags ---------- */
     .tag-chip {
       display: inline-flex;
@@ -685,7 +748,7 @@
       </section>
 
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-theme pb-3 mb-6">
-        <div class="flex items-center gap-6" role="tablist" aria-label="Reading lists">
+        <div class="flex items-center gap-5 sm:gap-6" role="tablist" aria-label="Reading lists">
           <button id="tabUnread" type="button" role="tab" aria-selected="true" class="nav-tab active pb-3 -mb-3 text-sm font-medium flex items-center gap-2">
             <span>Reading List</span>
             <span id="unreadCount" class="text-xs px-1.5 py-0.5 rounded-full subtle-bg text-sub font-normal">0</span>
@@ -693,6 +756,10 @@
           <button id="tabArchived" type="button" role="tab" aria-selected="false" class="nav-tab pb-3 -mb-3 text-sm font-medium flex items-center gap-2">
             <span>Archive</span>
             <span id="archivedCount" class="text-xs px-1.5 py-0.5 rounded-full subtle-bg text-sub font-normal">0</span>
+          </button>
+          <button id="tabBooks" type="button" role="tab" aria-selected="false" class="nav-tab pb-3 -mb-3 text-sm font-medium flex items-center gap-2">
+            <span>Books</span>
+            <span id="booksCount" class="text-xs px-1.5 py-0.5 rounded-full subtle-bg text-sub font-normal">0</span>
           </button>
         </div>
 
@@ -720,6 +787,17 @@
       <div id="tagFilterRow" class="hidden flex flex-wrap items-center gap-1.5 mb-5" aria-label="Filter by tag"></div>
 
       <div id="articleList" class="space-y-3"></div>
+
+      <div id="bookShelf" class="hidden">
+        <div class="flex flex-wrap gap-2 mb-6">
+          <button type="button" data-add-book="classics" class="btn-accent h-9 px-3.5 rounded-lg text-sm font-medium">Get a classic</button>
+          <button type="button" data-add-book="epub" class="h-9 px-3.5 rounded-lg text-sm font-medium border border-theme text-sub hover:text-main transition-colors">Add an EPUB</button>
+          <button type="button" data-add-book="kindle" class="h-9 px-3.5 rounded-lg text-sm font-medium border border-theme text-sub hover:text-main transition-colors">Import Kindle highlights</button>
+        </div>
+        <p id="bookSyncNote" class="hidden text-xs text-sub mb-5" role="status"></p>
+        <div id="bookGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-5 gap-y-7"></div>
+        <div id="bookPassages"></div>
+      </div>
 
       <div id="emptyState" class="hidden text-center py-16 px-4">
         <div class="w-12 h-12 rounded-2xl subtle-bg text-dim mx-auto mb-4 flex items-center justify-center">
@@ -757,6 +835,10 @@
         <div id="readerStickyTitle" class="text-xs font-medium text-dim truncate max-w-xs sm:max-w-md opacity-0 transition-opacity duration-200 pointer-events-none"></div>
 
         <div class="flex items-center gap-1 shrink-0 relative">
+          <button id="bookContentsBtn" type="button" class="hidden icon-btn w-9 h-9 rounded-lg flex items-center justify-center" title="Contents" aria-label="Contents" aria-expanded="false" aria-controls="bookContents">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+          </button>
+
           <button id="toggleHighlightsBtn" type="button" class="icon-btn h-9 px-2 rounded-lg text-xs font-medium flex items-center gap-1" title="Highlights" aria-label="Highlights" aria-expanded="false" aria-controls="highlightsPopover">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="m9 11-6 6v3h9l3-3"/>
@@ -786,6 +868,8 @@
               <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
             </svg>
           </button>
+
+          <div id="bookContents" class="hidden popover-panel absolute right-0 top-12 w-80 sm:w-96 max-h-[70vh] overflow-y-auto rounded-xl p-2 z-50 text-left"></div>
 
           <div id="highlightsPopover" class="hidden popover-panel absolute right-0 top-12 w-80 sm:w-96 max-h-[70vh] overflow-y-auto rounded-xl p-4 z-50 text-left">
             <div class="flex items-center justify-between mb-3">
@@ -880,7 +964,9 @@
           <div id="marginLayer" class="absolute inset-0 pointer-events-none" aria-label="Margin notes"></div>
         </div>
 
-        <footer class="mt-14 pt-8 border-t border-theme flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div id="bookNav" class="hidden mt-14 pt-8 border-t border-theme grid grid-cols-1 sm:grid-cols-2 gap-3 sm:justify-items-start [&>*:last-child]:sm:justify-self-end"></div>
+
+        <footer id="articleFooter" class="mt-14 pt-8 border-t border-theme flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div class="text-xs text-dim space-y-1">
             <div id="readerFooterStats"></div>
             <div id="readerOriginalLinkWrap" class="hidden">
@@ -897,6 +983,63 @@
         </footer>
       </article>
     </main>
+  </div>
+
+  <button id="bookBackPill" type="button" class="hidden popover-panel fixed bottom-6 left-1/2 -translate-x-1/2 z-40 h-10 px-4 rounded-full text-sm font-medium text-main">← Back to where you were</button>
+
+  <!-- ================= ADD BOOKS MODAL ================= -->
+  <div id="bookModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background-color: rgba(0, 0, 0, 0.48);" role="dialog" aria-modal="true" aria-labelledby="bookModalTitle">
+    <div class="surface border rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 border-b border-theme flex items-center justify-between">
+        <h2 id="bookModalTitle" class="text-base font-semibold text-main">Add to your bookshelf</h2>
+        <button type="button" data-close-books class="icon-btn w-8 h-8 rounded-lg flex items-center justify-center" aria-label="Close">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="px-5 pt-4">
+        <div class="grid grid-cols-3 gap-1 p-1 rounded-lg subtle-bg">
+          <button type="button" data-book-tab="classics" class="seg-btn h-8 rounded-md text-xs font-medium">Free classics</button>
+          <button type="button" data-book-tab="epub" class="seg-btn h-8 rounded-md text-xs font-medium">My EPUB</button>
+          <button type="button" data-book-tab="kindle" class="seg-btn h-8 rounded-md text-xs font-medium">Kindle</button>
+        </div>
+      </div>
+      <div class="p-5 overflow-y-auto flex-1">
+        <p id="bookModalStatus" class="hidden text-sm mb-3 whitespace-pre-line" role="status"></p>
+
+        <div id="bookPane-classics">
+          <form id="classicsForm" class="flex gap-2 mb-2">
+            <input id="classicsSearch" type="search" placeholder="Title or author" aria-label="Search free classics" class="input-field flex-1 min-w-0 h-10 px-3 rounded-lg text-sm" />
+            <button type="submit" class="btn-accent h-10 px-4 rounded-lg text-sm font-medium">Search</button>
+          </form>
+          <div id="classicsList"></div>
+          <p class="text-xs text-sub leading-relaxed mt-4">These are Standard Ebooks editions of public-domain books. Not here? <a id="gutenbergLink" href="https://www.gutenberg.org/ebooks/" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 text-main">Look on Project Gutenberg</a>, download the EPUB, and add it under My EPUB.</p>
+        </div>
+
+        <div id="bookPane-epub" class="hidden">
+          <label id="epubDrop" for="epubInput" class="block rounded-xl border-2 border-dashed border-theme p-8 text-center cursor-pointer">
+            <span class="block text-sm font-medium text-main mb-1">Choose EPUB files</span>
+            <span class="block text-xs text-sub">or drop them here</span>
+          </label>
+          <input id="epubInput" type="file" accept=".epub,application/epub+zip" multiple class="sr-only" />
+          <p class="text-xs text-sub leading-relaxed mt-4">Books bought from Kindle, Kobo or Apple are usually copy-protected and will not open. If you already imported Kindle highlights for a book, passages with the same wording are marked in its text.</p>
+        </div>
+
+        <div id="bookPane-kindle" class="hidden">
+          <div id="kindlePreview" class="mb-4 empty:hidden"></div>
+          <h3 class="text-sm font-semibold text-main mb-2">On your computer: every book at once</h3>
+          <ol class="list-decimal pl-5 space-y-2 text-sm text-sub leading-relaxed">
+            <li>Drag this button to your bookmarks bar. You do this only once.<br /><a id="kindleBookmark" href="#" class="inline-block mt-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold btn-accent cursor-grab">Kindle to Steep</a></li>
+            <li>Open your Kindle notes page on <a href="https://read.amazon.in/notebook" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 text-main">amazon.in</a> or <a href="https://read.amazon.com/notebook" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 text-main">amazon.com</a>, whichever you buy books from, and sign in.</li>
+            <li>Click the bookmark there, wait for it to finish, then press Send to Steep.</li>
+          </ol>
+          <h3 class="text-sm font-semibold text-main mt-5 mb-2">On a phone or tablet: one book at a time</h3>
+          <p class="text-sm text-sub leading-relaxed mb-3">In the Kindle app, open the book’s notebook and export or share it as a file. Then choose that file here. The My Clippings.txt file from a Kindle device works too.</p>
+          <label id="kindleDrop" for="kindleInput" class="block rounded-xl border-2 border-dashed border-theme p-5 text-center cursor-pointer text-sm font-medium text-main">Choose Kindle files</label>
+          <input id="kindleInput" type="file" accept=".html,.htm,.txt,.json,text/html,text/plain,application/json" multiple class="sr-only" />
+          <p class="text-xs text-dim mt-3">Import as often as you like. Only new highlights are added.</p>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- ================= SAVE / EDIT ARTICLE MODAL ================= -->
@@ -1126,6 +1269,8 @@
   <!-- ================= TOAST NOTIFICATION ================= -->
   <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full text-xs font-medium shadow-lg pointer-events-none" style="background-color: var(--text-primary); color: var(--bg-page);" role="status" aria-live="polite"></div>
 
+  <script src="vendor/fflate.js"></script>
+  <script src="books-core.js"></script>
   <script>
     (function () {
       'use strict';
@@ -1659,10 +1804,15 @@ Everything else can wait until you actually miss it. Starting with the basics en
       }
 
       function getCurrentArticle() {
+        if (currentBook) return currentBook;
         return currentArticleId ? articles.find((a) => a.id === currentArticleId) || null : null;
       }
 
       function persistArticleChange(article, commitMessage) {
+        if (article.kind === 'book') {
+          saveBook(article);
+          return;
+        }
         article.updatedAt = Date.now();
         saveToStorage(STORAGE_ARTICLES_KEY, articles);
         scheduleArticleSync(article, commitMessage);
@@ -1683,10 +1833,10 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
       function getAllCachedHighlights() {
         const pool = [];
-        articles.forEach((article) => {
+        articles.concat(shelfBooks()).forEach((article) => {
           if (!Array.isArray(article.highlights) || article.highlights.length === 0) return;
           article.highlights.forEach((h) => {
-            if (h && h.text && h.text.trim()) {
+            if (h && h.text && h.text.trim() && !h.bare) {
               pool.push({ article, highlight: h, key: article.id + '::' + h.id });
             }
           });
@@ -1864,7 +2014,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
       }
 
       function locateHighlight(fullText, h) {
-        const text = h.text;
+        const text = h.at || h.text; // h.at: a Kindle passage as this edition of the book words it
         if (!text) return null;
         const candidates = [];
         let idx = fullText.indexOf(text);
@@ -1924,12 +2074,13 @@ Everything else can wait until you actually miss it. Starting with the basics en
       function applyHighlights(article) {
         orphanHighlightIds = new Set();
         const list = Array.isArray(article.highlights) ? article.highlights : [];
-        if (list.length === 0 || !article.content) {
+        if (list.length === 0 || (!article.content && article.kind !== 'book')) {
           list.forEach((h) => orphanHighlightIds.add(h.id));
           return;
         }
         const fullText = getBodyText();
         list.forEach((h) => {
+          if (article.kind === 'book' && h.chapter !== bookChapter) return;
           const loc = locateHighlight(fullText, h);
           if (loc) {
             wrapTextRange(loc.start, loc.end, h);
@@ -1953,6 +2104,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
       }
 
       function getValidSelection() {
+        if (currentBook && bookChapter < 0) return null; // the page of kept passages is not book text
         const sel = window.getSelection();
         if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
         const range = sel.getRangeAt(0);
@@ -1987,6 +2139,11 @@ Everything else can wait until you actually miss it. Starting with the basics en
           color: HIGHLIGHT_COLORS.includes(color) ? color : 'yellow',
           createdAt: Date.now()
         };
+        if (article.kind === 'book') {
+          h.chapter = bookChapter;
+          h.chapterTitle = bookText.chapters[bookChapter].label;
+          h.updatedAt = h.createdAt;
+        }
         article.highlights.push(h);
         wrapTextRange(sel.start, sel.end, h);
         const winSel = window.getSelection();
@@ -2003,6 +2160,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const h = (article.highlights || []).find((x) => x.id === id);
         if (!h || !HIGHLIGHT_COLORS.includes(color)) return;
         h.color = color;
+        h.updatedAt = Date.now();
         getMarksFor(id).forEach((m) => {
           m.className = 'hl hl-' + color + (h.note ? ' hl-noted' : '');
         });
@@ -2018,10 +2176,12 @@ Everything else can wait until you actually miss it. Starting with the basics en
         article.highlights = (article.highlights || []).filter((x) => x.id !== id);
         orphanHighlightIds.delete(id);
         unwrapHighlight(id);
+        if (article.kind === 'book') article.removed = Object.assign({}, article.removed, { [id]: 1 });
         persistArticleChange(article, 'Remove highlight in: ' + article.title);
         updateHighlightsCount(article);
         renderHighlightsList();
         scheduleMarginLayout();
+        if (currentBook && bookChapter < 0) showPassages(true);
         if (!options.silent) showToast(removed && removed.note ? 'Highlight and its note removed' : 'Highlight removed');
       }
 
@@ -2044,7 +2204,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
       function renderMarginNotes() {
         marginLayer.innerHTML = '';
         const article = getCurrentArticle();
-        if (!article || readerView.classList.contains('hidden')) return;
+        if (!article || readerView.classList.contains('hidden') || (currentBook && bookChapter < 0)) return;
         const layerRect = marginLayer.getBoundingClientRect();
         if (!layerRect.width) return;
 
@@ -2165,12 +2325,15 @@ Everything else can wait until you actually miss it. Starting with the basics en
           h.noteUpdatedAt = Date.now();
         } else {
           delete h.note;
-          delete h.noteUpdatedAt;
+          if (h.from === 'kindle') h.noteUpdatedAt = Date.now(); // so the next import does not bring it back
+          else delete h.noteUpdatedAt;
         }
+        h.updatedAt = Date.now();
         getMarksFor(id).forEach((m) => m.classList.toggle('hl-noted', Boolean(text)));
         persistArticleChange(article, (text ? 'Margin note in: ' : 'Remove note in: ') + article.title);
         renderHighlightsList();
         scheduleMarginLayout();
+        if (currentBook && bookChapter < 0) showPassages(true);
       }
 
       function saveNoteEditor() {
@@ -2281,6 +2444,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           return;
         }
         closeFormatPopover();
+        closeBookContents();
         hideHlToolbar();
         renderHighlightsList();
         highlightsPopover.classList.remove('hidden');
@@ -2290,6 +2454,12 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
       function getOrderedHighlights(article) {
         const list = Array.isArray(article.highlights) ? article.highlights.slice() : [];
+        if (article.kind === 'book') {
+          const n = (v) => (typeof v === 'number' ? v : Infinity);
+          const by = (x, y) => (x === y ? 0 : x - y);
+          return list.sort((a, b) => by(n(a.chapter), n(b.chapter)) || by(n(a.start), n(b.start)) ||
+            by(n(a.loc), n(b.loc)) || by(n(a.page), n(b.page)) || (a.createdAt || 0) - (b.createdAt || 0));
+        }
         const order = new Map();
         readerBody.querySelectorAll('mark.hl').forEach((m, i) => {
           const id = m.getAttribute('data-hl-id');
@@ -2318,13 +2488,15 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
         highlightsList.innerHTML = list
           .map((h) => {
-            const missing = orphanHighlightIds.has(h.id);
+            const missing = orphanHighlightIds.has(h.id) && article.kind !== 'book';
+            const place = article.kind === 'book' ? bookPlace(h) : '';
             return `
               <div class="flex gap-2.5 rounded-lg p-2 subtle-bg">
                 <span class="hl-dot hl-dot-${escapeHtml(h.color || 'yellow')}"></span>
                 <button type="button" class="flex-1 min-w-0 text-left" data-jump-hl="${escapeHtml(h.id)}" ${missing ? 'disabled' : ''}>
                   <span class="block text-sm text-main leading-snug line-clamp-4" style="font-family: var(--reader-font);">${escapeHtml(h.text)}</span>
                   ${h.note ? `<span class="block text-[13px] text-sub italic leading-snug mt-1.5 pl-2 whitespace-pre-line line-clamp-4" style="border-left: 2px solid var(--quote-border); font-family: var(--reader-font);">${escapeHtml(h.note)}</span>` : ''}
+                  ${place ? `<span class="block text-[11px] text-dim mt-1">${escapeHtml(place)}</span>` : ''}
                   ${missing ? '<span class="block text-[11px] text-dim mt-1">This text is no longer in the article</span>' : ''}
                 </button>
                 <button type="button" class="icon-btn w-7 h-7 rounded-md flex items-center justify-center shrink-0" data-corner-hl="${escapeHtml(h.id)}" title="Send to Corner" aria-label="Send this passage to Corner">
@@ -2340,6 +2512,15 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
       function jumpToHighlight(id) {
         const marks = getMarksFor(id);
+        if (!marks.length && currentBook) {
+          const h = findHighlight(id);
+          closeHighlightsPopover();
+          if (!h) return;
+          const here = bookText && typeof h.chapter === 'number' && h.chapter !== bookChapter;
+          if (!here && bookChapter < 0) return;
+          Promise.resolve(here ? showChapter(h.chapter) : showPassages()).then(() => { if (getMarksFor(id).length) jumpToHighlight(id); });
+          return;
+        }
         if (!marks.length) return;
         closeHighlightsPopover();
         marks[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -2361,14 +2542,14 @@ Everything else can wait until you actually miss it. Starting with the basics en
       }
 
       // Opens the Corner site's editor pre-filled with the given body and this article as the source
-      function openCornerCompose(article, body) {
+      function openCornerCompose(article, body, place = '') {
         const payload = {
           title: '',
           category: 'reading',
           steepId: article.id, // lets the Corner site find the note this article went to before
           body,
           tags: Array.isArray(article.tags) ? article.tags : [],
-          sourceTitle: article.author ? article.title + ' · ' + article.author : (article.title || ''),
+          sourceTitle: [article.title, article.author, place].filter(Boolean).join(' · '),
           sourceUrl: /^https?:\/\//i.test(article.url || '') ? article.url : ''
         };
         const base = (cornerUrl || DEFAULT_CORNER_URL).replace(/#.*$/, '');
@@ -2385,7 +2566,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const article = getCurrentArticle();
         const h = findHighlight(id);
         if (!article || !h) return;
-        openCornerCompose(article, highlightToCornerMarkdown(h));
+        openCornerCompose(article, h.bare ? h.note : highlightToCornerMarkdown(h), article.kind === 'book' ? bookPlace(h) : '');
       }
 
       // All of this article's highlights as one note, in reading order, divided by a line
@@ -2394,7 +2575,10 @@ Everything else can wait until you actually miss it. Starting with the basics en
         if (!article) return;
         const list = getOrderedHighlights(article);
         if (list.length === 0) return;
-        openCornerCompose(article, list.map(highlightToCornerMarkdown).join('\n\n---\n\n'));
+        openCornerCompose(article, list.map((h) => {
+          const text = h.bare ? h.note : highlightToCornerMarkdown(h);
+          return article.kind === 'book' && bookPlace(h) ? text + '\n\n*' + bookPlace(h) + '*' : text;
+        }).join('\n\n---\n\n'));
       }
 
       function buildHighlightsMarkdown(article) {
@@ -2403,7 +2587,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const byline = [article.author, article.url].filter(Boolean).join(' · ');
         if (byline) out += byline + '\n';
         out += '\n' + list
-          .map((h) => '> ' + h.text.replace(/\n+/g, '\n> ') + (h.note ? '\n\n**My note:** ' + h.note.trim() : ''))
+          .map((h) => '> ' + h.text.replace(/\n+/g, '\n> ') + (article.kind === 'book' && bookPlace(h) ? '\n> (' + bookPlace(h) + ')' : '') + (h.note ? '\n\n**My note:** ' + h.note.trim() : ''))
           .join('\n\n') + '\n';
         return out;
       }
@@ -3397,6 +3581,17 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const unreadItems = articles.filter((a) => !a.archived);
         const archivedItems = articles.filter((a) => a.archived);
 
+        const onBooks = activeTab === 'books';
+        document.getElementById('booksCount').textContent = String(shelfBooks().length);
+        document.getElementById('tabBooks').classList.toggle('active', onBooks);
+        document.getElementById('tabBooks').setAttribute('aria-selected', String(onBooks));
+        bookShelf.classList.toggle('hidden', !onBooks);
+        articleListEl.classList.toggle('hidden', onBooks);
+        randomArticleBtn.classList.toggle('hidden', onBooks);
+        randomArticleBtn.classList.toggle('flex', !onBooks);
+        searchInput.placeholder = onBooks ? 'Search books and passages...' : 'Search saved articles...';
+        searchInput.setAttribute('aria-label', onBooks ? 'Search books and passages' : 'Search saved articles');
+
         unreadCountEl.textContent = String(unreadItems.length);
         archivedCountEl.textContent = String(archivedItems.length);
 
@@ -3406,6 +3601,11 @@ Everything else can wait until you actually miss it. Starting with the basics en
         tabArchived.setAttribute('aria-selected', String(activeTab === 'archived'));
 
         renderMarginHighlightCard(false);
+        if (onBooks) {
+          tagFilterRow.classList.add('hidden');
+          renderShelf();
+          return;
+        }
 
         const baseList = activeTab === 'unread' ? unreadItems : archivedItems;
         renderTagFilterRow(baseList);
@@ -3581,6 +3781,11 @@ Everything else can wait until you actually miss it. Starting with the basics en
       }
 
       async function openReader(articleId, targetHighlightId = null) {
+        if (isBookId(articleId)) {
+          openBook(articleId, targetHighlightId);
+          return;
+        }
+        setReaderKind(false);
         const article = articles.find((a) => a.id === articleId);
         if (!article) return;
 
@@ -3653,6 +3858,10 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
       function closeReader() {
         closeNoteEditor();
+        flushBookPosition();
+        if (currentBook) activeTab = 'books';
+        setReaderKind(false);
+        readerBody.removeAttribute('lang');
         currentArticleId = null;
         closeFormatPopover();
         closeHighlightsPopover();
@@ -3671,7 +3880,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const docHeight = document.documentElement.scrollHeight - window.innerHeight;
         const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
         readingProgressBar.style.width = pct + '%';
-        if (positionReady && docHeight > 0) rememberReadPosition(currentArticleId, pct / 100);
+        if (currentBook) rememberBookPosition(docHeight > 0 ? pct / 100 : 1);
+        else if (positionReady && docHeight > 0) rememberReadPosition(currentArticleId, pct / 100);
 
         if (scrollTop > 120) {
           readerStickyTitle.classList.remove('opacity-0');
@@ -3688,6 +3898,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           closeFormatPopover();
         } else {
           closeHighlightsPopover();
+          closeBookContents();
           hideHlToolbar();
           formatPopover.classList.remove('hidden');
           toggleFormatBtn.classList.add('active');
@@ -3842,6 +4053,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           syncConfig = candidate;
           saveToStorage(STORAGE_SYNC_KEY, syncConfig);
           await pullFromGitHub({ silent: false, pushLocalIfMissing: true });
+          scheduleBookSync(500);
           closeSyncModal();
         } catch (err) {
           showSyncModalStatus(err.message || 'Could not connect to GitHub.', true);
@@ -4078,9 +4290,19 @@ Everything else can wait until you actually miss it. Starting with the basics en
       }
 
       function requestDeleteArticle(articleId) {
+        const book = isBookId(articleId) && findBook(articleId);
+        if (book) {
+          const n = (book.highlights || []).length;
+          pendingDeleteId = articleId;
+          document.getElementById('deleteModalTitle').textContent = 'Remove book?';
+          deleteModalMessage.textContent = 'Remove "' + book.title + '"' + (n ? ' and its ' + n + ' highlight' + (n === 1 ? '' : 's') : '') + ' permanently from Steep, on all your devices?';
+          deleteModal.classList.remove('hidden');
+          return;
+        }
         const article = articles.find((a) => a.id === articleId);
         if (!article) return;
         pendingDeleteId = articleId;
+        document.getElementById('deleteModalTitle').textContent = 'Delete article?';
         deleteModalMessage.textContent = 'Remove "' + article.title + '" permanently from your library?';
         deleteModal.classList.remove('hidden');
       }
@@ -4093,6 +4315,14 @@ Everything else can wait until you actually miss it. Starting with the basics en
       function confirmDeleteArticle() {
         if (!pendingDeleteId) return;
         const targetId = pendingDeleteId;
+        if (isBookId(targetId)) {
+          closeDeleteModal();
+          if (currentArticleId === targetId) closeReader();
+          deleteBook(targetId);
+          renderLibrary();
+          showToast('Book removed');
+          return;
+        }
         const target = articles.find((a) => a.id === targetId);
         articles = articles.filter((a) => a.id !== targetId);
         saveToStorage(STORAGE_ARTICLES_KEY, articles);
@@ -4121,6 +4351,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
       quickSyncBtn.addEventListener('click', () => {
         pullFromGitHub({ silent: false, pushLocalIfMissing: false });
+        scheduleBookSync(500);
       });
 
       openSyncModalBtn.addEventListener('click', openSyncModal);
@@ -4216,7 +4447,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
       });
 
       readerArchiveBtn.addEventListener('click', () => {
-        if (currentArticleId) toggleArchiveArticle(currentArticleId);
+        if (currentBook) toggleBookFinished();
+        else if (currentArticleId) toggleArchiveArticle(currentArticleId);
       });
 
       readerFinishBtn.addEventListener('click', () => {
@@ -4288,6 +4520,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
       });
 
       document.addEventListener('click', (e) => {
+        if (!bookContents.classList.contains('hidden') && !bookContents.contains(e.target)) closeBookContents();
         if (!formatPopover.classList.contains('hidden') && !formatPopover.contains(e.target) && e.target !== toggleFormatBtn) {
           closeFormatPopover();
         }
@@ -4538,6 +4771,14 @@ Everything else can wait until you actually miss it. Starting with the basics en
             closeDeleteModal();
             return;
           }
+          if (!bookModal.classList.contains('hidden')) {
+            if (!bookBusy) closeBookModal();
+            return;
+          }
+          if (!bookContents.classList.contains('hidden')) {
+            closeBookContents();
+            return;
+          }
           if (!syncModal.classList.contains('hidden')) {
             closeSyncModal();
             return;
@@ -4567,17 +4808,1120 @@ Everything else can wait until you actually miss it. Starting with the basics en
             return;
           }
         }
-        const noModalOpen = !currentArticleId && saveModal.classList.contains('hidden') && syncModal.classList.contains('hidden') && deleteModal.classList.contains('hidden');
+        const noModalOpen = !currentArticleId && bookModal.classList.contains('hidden') && saveModal.classList.contains('hidden') && syncModal.classList.contains('hidden') && deleteModal.classList.contains('hidden');
         if (!isTyping && !e.metaKey && !e.ctrlKey && !e.altKey && noModalOpen) {
           if (e.key === 'n' || e.key === 'N') {
             e.preventDefault();
             openSaveModal('url');
-          } else if (e.key === 'r' || e.key === 'R') {
+          } else if ((e.key === 'r' || e.key === 'R') && activeTab !== 'books') {
             e.preventDefault();
             openRandomArticle();
           }
         }
       });
+
+      /* ================= BOOKS =================
+         Books live beside articles: details and highlights in books/<id>.json, the EPUB itself in
+         books/files/<id>.epub (only when the sync repository is private). On this device they are kept in
+         IndexedDB, which has far more room than the storage articles use. Reading and parsing: books-core.js. */
+      const Books = window.SteepBooks;
+      const LIBRARY_EPUB_LIMIT = 25 * 1024 * 1024;
+      const bookShelf = document.getElementById('bookShelf');
+      const bookGrid = document.getElementById('bookGrid');
+      const bookPassages = document.getElementById('bookPassages');
+      const bookSyncNote = document.getElementById('bookSyncNote');
+      const bookModal = document.getElementById('bookModal');
+      const bookModalStatus = document.getElementById('bookModalStatus');
+      const classicsList = document.getElementById('classicsList');
+      const classicsSearch = document.getElementById('classicsSearch');
+      const kindlePreview = document.getElementById('kindlePreview');
+      const bookContentsBtn = document.getElementById('bookContentsBtn');
+      const bookContents = document.getElementById('bookContents');
+      const bookNav = document.getElementById('bookNav');
+      const bookBackPill = document.getElementById('bookBackPill');
+      const articleFooter = document.getElementById('articleFooter');
+      const STEEP_URL = window.location.origin + window.location.pathname;
+
+      let books = [];
+      let currentBook = null;    // the open book
+      let bookText = null;       // its chapters, or null when only highlights are on this device
+      let bookChapter = -1;      // -1 is the page listing all its highlights
+      let bookImageUrls = [];
+      let bookPosTimer = null;
+      let bookReturn = null;
+      let bookSyncing = false;
+      let bookSyncAgain = false;
+      let bookSyncTimer = null;
+      let bookBusy = false;
+      let kindleFound = null;
+      let bookOpenTicket = 0;
+
+      const isBookId = (id) => /^bk-/.test(id || '');
+      const findBook = (id) => books.find((b) => b.id === id && !b.deleted) || null;
+      const shelfBooks = () => books.filter((b) => !b.deleted);
+
+      /* ----- Storage on this device ----- */
+      let bookDbPromise = null;
+      function bookDb() {
+        if (!bookDbPromise) {
+          bookDbPromise = new Promise((resolve, reject) => {
+            const req = window.indexedDB.open('steep_books', 1);
+            req.onupgradeneeded = () => {
+              req.result.createObjectStore('books', { keyPath: 'id' });
+              req.result.createObjectStore('files', { keyPath: 'id' });
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+          });
+        }
+        return bookDbPromise;
+      }
+
+      async function bookStore(store, mode, action) {
+        const db = await bookDb();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(store, mode);
+          const req = action(tx.objectStore(store));
+          tx.oncomplete = () => resolve(req && req.result);
+          tx.onerror = tx.onabort = () => reject(tx.error || new Error('Storage failed'));
+        });
+      }
+
+      const getBookFile = (id) => bookStore('files', 'readonly', (s) => s.get(id));
+      const putBookFile = (row) => bookStore('files', 'readwrite', (s) => s.put(row));
+
+      // Another Steep tab may have saved the same book, so always join with what is stored
+      async function storeBook(book) {
+        const db = await bookDb();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction('books', 'readwrite');
+          const s = tx.objectStore('books');
+          const req = s.get(book.id);
+          req.onsuccess = () => {
+            const joined = Books.mergeBooks(req.result, book);
+            if (joined !== book) {
+              const dirty = Boolean(book.dirty);
+              Object.assign(book, joined, { dirty: dirty || Boolean(joined.dirty && (req.result || {}).updatedAt > (book.syncedAt || 0)) });
+            }
+            s.put(book);
+          };
+          tx.oncomplete = resolve;
+          tx.onerror = tx.onabort = () => reject(tx.error || new Error('Storage failed'));
+        });
+      }
+
+      function saveBook(book, delay = 2500) {
+        book.updatedAt = Date.now();
+        book.dirty = true;
+        storeBook(book).catch(() => showToast('This device could not save the book. Free up some space and try again.'));
+        scheduleBookSync(delay);
+      }
+
+      async function loadBooks() {
+        try {
+          books = await bookStore('books', 'readonly', (s) => s.getAll());
+        } catch (err) {
+          books = [];
+        }
+        if (!currentArticleId) renderLibrary();
+        scheduleBookSync(1500);
+      }
+
+      /* ----- Adding books ----- */
+      function matchBook(title, author) {
+        const key = Books.titleKey(title);
+        return shelfBooks().find((b) => Books.titleKey(b.title) === key && Books.sameAuthor(b.author, author)) || null;
+      }
+
+      function newBook(title, author) {
+        const now = Date.now();
+        let id = 'bk-' + Books.hash(Books.titleKey(title));
+        if (findBook(id)) id = 'bk-' + Books.hash(Books.titleKey(title) + '|' + Books.lettersOnly(author) + '|' + now);
+        const book = { id, kind: 'book', title, author, tags: [], highlights: [], removed: {}, savedAt: now, updatedAt: now, archived: false, cover: '', coverUrl: '', url: '', file: null };
+        books = books.filter((b) => b.id !== id).concat(book);
+        return book;
+      }
+
+      // Covers are shrunk to a small picture so they travel with the book's details
+      async function makeCover(cover) {
+        if (!cover) return '';
+        const url = URL.createObjectURL(new Blob([cover.bytes], { type: cover.type }));
+        try {
+          const img = new Image();
+          img.src = url;
+          await img.decode();
+          const w = 240;
+          const ratio = img.naturalHeight && img.naturalWidth ? img.naturalHeight / img.naturalWidth : 1.5;
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = Math.round(w * Math.min(1.8, Math.max(1, ratio)));
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          return canvas.toDataURL('image/jpeg', 0.8);
+        } catch (err) {
+          return '';
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      }
+
+      const parsedOnly = (epub) => ({ v: 1, chapters: epub.chapters, contents: epub.contents, links: epub.links });
+
+      async function addEpub(buffer, source, hints = {}) {
+        const epub = Books.openEpub(buffer);
+        const title = hints.title || epub.title;
+        const author = hints.author || epub.author;
+        const bytes = new Uint8Array(buffer);
+        let sample = bytes.length + ':';
+        for (let i = 0; i < bytes.length; i += Math.max(1, Math.floor(bytes.length / 4000))) sample += String.fromCharCode(bytes[i]);
+        const fileHash = Books.hash(sample);
+
+        let book = matchBook(title, author);
+        if (book && book.file && book.file.hash !== fileHash) {
+          const twin = shelfBooks().find((b) => b.file && b.file.hash === fileHash);
+          book = twin || newBook(title, author); // a different edition keeps its own place on the shelf
+        } else if (!book) {
+          book = newBook(title, author);
+        }
+        const already = Boolean(book.file && book.file.hash === fileHash);
+        await putBookFile({ id: book.id, hash: fileHash, buffer, parsed: parsedOnly(epub) });
+        if (!already) book.file = { hash: fileHash, size: bytes.length, up: false };
+        book.source = source;
+        book.lang = epub.lang;
+        if (!book.author) book.author = author;
+        book.cover = (await makeCover(epub.cover)) || book.cover || '';
+        book.length = epub.chapters.reduce((n, c) => n + c.len, 0);
+        const placed = Books.placeHighlights(book.highlights, epub.chapters);
+        saveBook(book);
+        if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+        return { book, placed, already };
+      }
+
+      async function handleEpubFiles(fileList) {
+        const list = Array.from(fileList || []);
+        if (!list.length || bookBusy) return;
+        bookBusy = true;
+        const added = [];
+        const problems = [];
+        for (const file of list) {
+          setBookStatus('Opening ' + file.name + '...');
+          await new Promise((r) => setTimeout(r, 30));
+          try {
+            added.push(await addEpub(await file.arrayBuffer(), 'Your EPUB'));
+          } catch (err) {
+            problems.push(file.name + ': ' + (err.message || 'could not be opened'));
+          }
+        }
+        bookBusy = false;
+        activeTab = 'books';
+        renderLibrary();
+        if (problems.length) {
+          setBookStatus(problems.join('\n'), true);
+        } else {
+          closeBookModal();
+        }
+        if (added.length) announceAdded(added);
+      }
+
+      function announceAdded(added) {
+        const placed = added.reduce((n, a) => n + a.placed, 0);
+        const what = added.length === 1 ? '“' + added[0].book.title + '” is on your shelf' : added.length + ' books are on your shelf';
+        showToast(placed ? what + ', with ' + placed + ' Kindle highlight' + (placed === 1 ? '' : 's') + ' marked in the text' : what);
+      }
+
+      async function getClassic(repo, title, author, button) {
+        if (bookBusy) return;
+        const have = shelfBooks().find((b) => b.repo === repo && b.file);
+        if (have) {
+          closeBookModal();
+          openBook(have.id);
+          return;
+        }
+        bookBusy = true;
+        const label = button.textContent;
+        button.disabled = true;
+        setBookStatus('');
+        try {
+          const buffer = await Books.fetchClassic(repo, (p) => { button.textContent = Math.round(p * 100) + '%'; });
+          button.textContent = 'Opening';
+          await new Promise((r) => setTimeout(r, 30));
+          const result = await addEpub(buffer, 'Standard Ebooks', { title, author });
+          result.book.repo = repo;
+          saveBook(result.book);
+          button.textContent = 'Open';
+          announceAdded([result]);
+        } catch (err) {
+          button.textContent = label;
+          setBookStatus(err.message || 'Could not get this book.', true);
+        }
+        button.disabled = false;
+        bookBusy = false;
+        renderLibrary();
+      }
+
+      /* ----- Kindle import ----- */
+      function readKindleBooks(found) {
+        // The same book can sit in several files
+        const joined = [];
+        found.forEach((k) => {
+          const same = joined.find((j) => Books.titleKey(j.title) === Books.titleKey(k.title) && Books.sameAuthor(j.author, k.author));
+          if (same) {
+            same.highlights = same.highlights.concat(k.highlights);
+            same.coverUrl = same.coverUrl || k.coverUrl;
+          } else {
+            joined.push(Object.assign({}, k));
+          }
+        });
+        joined.forEach((k) => {
+          const book = matchBook(k.title, k.author);
+          const removed = (book && book.removed) || {};
+          const have = new Map((book ? book.highlights : []).map((h) => [h.id, h]));
+          const seen = new Set();
+          k.fresh = [];
+          k.notes = [];
+          k.highlights.forEach((h) => {
+            const id = 'hl-k-' + Books.hash(Books.lettersOnly(h.bare ? h.note : h.text) || h.text);
+            if (seen.has(id) || removed[id]) return;
+            seen.add(id);
+            const mine = have.get(id);
+            if (!mine) k.fresh.push(Object.assign({ id }, h));
+            else if (h.note && !mine.note && !mine.noteUpdatedAt) k.notes.push({ id, note: h.note });
+          });
+          k.book = book;
+        });
+        return joined;
+      }
+
+      function showKindlePreview(found) {
+        kindleFound = readKindleBooks(found);
+        const fresh = kindleFound.reduce((n, k) => n + k.fresh.length, 0);
+        const notes = kindleFound.reduce((n, k) => n + k.notes.length, 0);
+        const total = kindleFound.reduce((n, k) => n + k.highlights.length, 0);
+        kindlePreview.innerHTML = `
+          <div class="rounded-lg border border-theme p-3">
+            <div class="text-sm font-semibold text-main">${fresh || notes ? `${fresh} new highlight${fresh === 1 ? '' : 's'}${notes ? ` and ${notes} new note${notes === 1 ? '' : 's'}` : ''}` : 'Nothing new'} from ${kindleFound.length} book${kindleFound.length === 1 ? '' : 's'}</div>
+            <div class="text-xs text-sub mt-0.5 mb-2">${fresh < total ? `${total} found. The rest are already in Steep or were removed by you.` : `${total} found.`}</div>
+            <div class="max-h-48 overflow-y-auto space-y-1.5">
+              ${kindleFound.map((k) => `
+                <div class="flex items-baseline justify-between gap-3 text-xs">
+                  <span class="min-w-0 truncate text-main">${escapeHtml(k.title)}${k.author ? ` <span class="text-dim">${escapeHtml(k.author)}</span>` : ''}</span>
+                  <span class="shrink-0 text-sub">${k.fresh.length ? k.fresh.length + ' new' : 'up to date'}</span>
+                </div>`).join('')}
+            </div>
+            ${fresh || notes ? '<button id="kindleImportBtn" type="button" class="btn-accent h-9 px-4 mt-3 w-full rounded-lg text-sm font-medium">Import into Steep</button>' : ''}
+          </div>`;
+        kindlePreview.scrollIntoView({ block: 'nearest' });
+      }
+
+      async function importKindle() {
+        if (!kindleFound || bookBusy) return;
+        bookBusy = true;
+        const found = kindleFound;
+        kindleFound = null;
+        const base = Date.now();
+        let added = 0, placed = 0, count = 0;
+        for (const k of found) {
+          if (!k.fresh.length && !k.notes.length) continue;
+          const book = matchBook(k.title, k.author) || newBook(k.title, k.author);
+          k.fresh.forEach((h, i) => {
+            const row = { id: h.id, text: h.text, color: h.color, from: 'kindle', createdAt: h.when || base + i, updatedAt: base };
+            if (h.note) row.note = h.note;
+            if (h.loc) row.loc = h.loc;
+            if (h.page) row.page = h.page;
+            if (h.section) row.section = h.section;
+            if (h.bare) row.bare = true;
+            book.highlights.push(row);
+            added++;
+          });
+          k.notes.forEach((n) => {
+            const h = book.highlights.find((x) => x.id === n.id);
+            if (h) Object.assign(h, { note: n.note, updatedAt: base });
+          });
+          if (!book.source) book.source = 'Kindle';
+          if (k.coverUrl && !book.coverUrl) book.coverUrl = k.coverUrl;
+          if (book.file) {
+            const file = await getBookFile(book.id).catch(() => null);
+            if (file) placed += Books.placeHighlights(book.highlights, file.parsed.chapters);
+          }
+          saveBook(book);
+          count++;
+        }
+        bookBusy = false;
+        activeTab = 'books';
+        closeBookModal();
+        renderLibrary();
+        showToast(added + ' highlight' + (added === 1 ? '' : 's') + ' from ' + count + ' book' + (count === 1 ? '' : 's') + ' imported' + (placed ? ', ' + placed + ' marked in the text' : ''));
+      }
+
+      async function handleKindleFiles(fileList) {
+        const list = Array.from(fileList || []);
+        if (!list.length) return;
+        const found = [];
+        const problems = [];
+        for (const file of list) {
+          const parsed = Books.parseKindle(await file.text());
+          if (parsed) found.push(...parsed);
+          else problems.push(file.name);
+        }
+        setBookStatus(problems.length ? 'No Kindle highlights found in: ' + problems.join(', ') : '', problems.length > 0);
+        kindlePreview.innerHTML = '';
+        if (found.length) showKindlePreview(found);
+      }
+
+      // Highlights arriving from the bookmark on Amazon's page. Nothing is saved until you press Import.
+      window.addEventListener('message', (e) => {
+        if (!/^https:\/\/[a-z]+\.amazon\.(com|in|co\.uk|co\.jp|com\.au|com\.br|com\.mx|ca|de|fr|es|it|nl)$/.test(e.origin)) return;
+        if (!e.data || e.data.type !== 'steep-kindle' || !e.source) return;
+        e.source.postMessage('steep-kindle-received', e.origin);
+        if (kindleFound) return;
+        const found = Books.parseCollected(e.data.data);
+        booksReady.then(() => {
+          openBookModal('kindle');
+          if (found) showKindlePreview(found);
+          else setBookStatus('Amazon’s page sent no highlights.', true);
+        });
+      });
+
+      /* ----- The add-a-book window ----- */
+      function setBookStatus(text, isError = false) {
+        bookModalStatus.textContent = text;
+        bookModalStatus.classList.toggle('hidden', !text);
+        bookModalStatus.style.color = isError ? 'var(--accent)' : 'var(--text-secondary)';
+      }
+
+      function renderClassics(list) {
+        classicsList.innerHTML = list.map((c) => {
+          const have = shelfBooks().some((b) => b.repo === c.repo && b.file);
+          return `
+            <div class="flex items-center justify-between gap-3 py-2 border-b border-theme">
+              <div class="min-w-0">
+                <div class="text-sm font-medium text-main leading-snug">${escapeHtml(c.title)}</div>
+                <div class="text-xs text-sub">${escapeHtml(c.author)}</div>
+              </div>
+              <button type="button" class="shrink-0 h-8 w-16 rounded-lg text-xs font-medium border border-theme text-sub hover:text-main" data-classic="${escapeHtml(c.repo)}" data-title="${escapeHtml(c.title)}" data-author="${escapeHtml(c.author)}">${have ? 'Open' : 'Get'}</button>
+            </div>`;
+        }).join('') || '<p class="text-sm text-sub py-3">No match among the free editions. Try the title or the author’s surname, or look on Project Gutenberg below.</p>';
+      }
+
+      function setBookModalTab(tab) {
+        ['classics', 'epub', 'kindle'].forEach((t) => {
+          document.getElementById('bookPane-' + t).classList.toggle('hidden', t !== tab);
+          bookModal.querySelector('[data-book-tab="' + t + '"]').classList.toggle('active', t === tab);
+        });
+        setBookStatus('');
+      }
+
+      function openBookModal(tab) {
+        setBookModalTab(tab);
+        kindlePreview.innerHTML = '';
+        kindleFound = null;
+        classicsSearch.value = '';
+        renderClassics(Books.CLASSICS);
+        bookModal.classList.remove('hidden');
+      }
+
+      function closeBookModal() {
+        bookModal.classList.add('hidden');
+        kindleFound = null;
+      }
+
+      /* ----- Shelf ----- */
+      function bookProgress(book) {
+        return book.pos && typeof book.pos.p === 'number' ? book.pos.p : 0;
+      }
+
+      function renderShelf() {
+        const q = searchQuery.trim().toLowerCase();
+        const list = shelfBooks()
+          .filter((b) => !q || (b.title + ' ' + (b.author || '')).toLowerCase().includes(q))
+          .sort((a, b) => (a.archived - b.archived) || (((b.pos || {}).t || b.savedAt) - ((a.pos || {}).t || a.savedAt)));
+        const tones = ['#7c2d12', '#1e3a5f', '#3f4f2f', '#5b2a4a', '#4a3a28', '#234e52'];
+        bookGrid.innerHTML = list.map((b) => {
+          const p = bookProgress(b);
+          const n = (b.highlights || []).length;
+          const img = b.cover || b.coverUrl;
+          const state = b.archived ? 'Finished' : b.file ? (p >= 0.005 ? Math.max(1, Math.round(p * 100)) + '% read' : 'Not started') : 'Highlights only';
+          return `
+            <button type="button" class="book-card text-left" data-open-book="${escapeHtml(b.id)}">
+              <span class="book-cover" style="background-color: ${tones[parseInt(b.id.slice(-2), 36) % tones.length]};">
+                <span class="book-cover-title">${escapeHtml(b.title)}</span>
+                <span class="book-cover-author">${escapeHtml(b.author || '')}</span>
+                ${img ? `<img src="${escapeHtml(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" />` : ''}
+                ${b.file && !b.archived && p >= 0.005 ? `<span class="book-bar"><span style="width: ${Math.round(p * 100)}%;"></span></span>` : ''}
+              </span>
+              <span class="block text-sm font-semibold text-main leading-snug mt-2 line-clamp-2">${escapeHtml(b.title)}</span>
+              <span class="block text-xs text-sub truncate">${escapeHtml(b.author || '')}</span>
+              <span class="block text-xs text-dim mt-0.5">${state}${n ? ' · ' + n + ' highlight' + (n === 1 ? '' : 's') : ''}</span>
+            </button>`;
+        }).join('');
+
+        // Searching also looks through every passage and note you have kept from books
+        const hits = [];
+        if (q.length > 1) {
+          shelfBooks().forEach((b) => (b.highlights || []).forEach((h) => {
+            if (((h.text || '') + ' ' + (h.note || '')).toLowerCase().includes(q)) hits.push({ b, h });
+          }));
+        }
+        bookPassages.innerHTML = hits.length ? `
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-dim mt-8 mb-3">${hits.length} passage${hits.length === 1 ? '' : 's'}${hits.length > 60 ? ' (showing 60)' : ''}</h2>
+          <div class="space-y-3">${hits.slice(0, 60).map(({ b, h }) => `
+            <button type="button" class="article-card w-full rounded-xl p-4 flex gap-3 text-left" data-open-book="${escapeHtml(b.id)}" data-open-passage="${escapeHtml(h.id)}">
+              <span class="hl-dot hl-dot-${HIGHLIGHT_COLORS.includes(h.color) ? h.color : 'yellow'}"></span>
+              <span class="min-w-0 flex-1">
+                <span class="block text-[15px] text-main leading-relaxed line-clamp-4 font-reading">${escapeHtml(h.text)}</span>
+                ${h.note ? `<span class="block text-sm text-sub italic mt-1 line-clamp-2 font-reading">${escapeHtml(h.note)}</span>` : ''}
+                <span class="block text-xs text-dim mt-1.5">${escapeHtml(b.title)}${bookPlace(h) ? ' · ' + escapeHtml(bookPlace(h)) : ''}</span>
+              </span>
+            </button>`).join('')}</div>` : '';
+
+        const none = list.length === 0 && hits.length === 0;
+        emptyStateEl.classList.toggle('hidden', !none);
+        if (none) {
+          emptyStateTitle.textContent = q ? 'Nothing found' : 'Your bookshelf is empty';
+          emptyStateSubtitle.textContent = q ? 'Search looks through book titles, authors, and every passage you have highlighted in a book.'
+            : 'Get a free classic, add an EPUB of your own, or bring in your Kindle highlights.';
+          emptySaveBtn.classList.add('hidden');
+          restoreSamplesBtn.classList.add('hidden');
+        }
+      }
+
+      function bookPlace(h) {
+        if (h.chapterTitle) return h.chapterTitle;
+        const where = h.page ? 'page ' + h.page : h.loc ? 'location ' + h.loc : '';
+        return [h.section, where].filter(Boolean).join(', ') || (h.from === 'kindle' ? 'Kindle' : '');
+      }
+
+      /* ----- Reading ----- */
+      async function openBook(id, passageId = null) {
+        const book = findBook(id);
+        if (!book) return;
+        const ticket = ++bookOpenTicket;
+        currentBook = book;
+        currentArticleId = id;
+        bookText = null;
+        bookChapter = -1;
+        libraryView.classList.add('hidden');
+        readerView.classList.remove('hidden');
+        readingProgressBar.classList.remove('hidden');
+        closeFormatPopover();
+        setReaderKind(true);
+        readerSourceRow.textContent = '';
+        readerTitle.textContent = book.title;
+        readerMeta.textContent = '';
+        readerBody.innerHTML = '';
+
+        if (book.file) {
+          readerBody.innerHTML = '<p class="text-sm text-dim italic">Opening your book...</p>';
+          try {
+            let row = await getBookFile(id);
+            if (!row || row.hash !== book.file.hash) {
+              readerBody.innerHTML = '<p class="text-sm text-dim italic">Downloading this book to this device...</p>';
+              row = await downloadBookFile(book);
+            }
+            if (ticket !== bookOpenTicket) return;
+            bookText = Object.assign({ buffer: row.buffer }, row.parsed);
+          } catch (err) {
+            if (ticket !== bookOpenTicket) return;
+            showToast(err.message || 'This book could not be opened on this device.');
+          }
+        }
+
+        const passage = passageId && (book.highlights || []).find((h) => h.id === passageId);
+        if (!bookText || (passage && typeof passage.chapter !== 'number')) {
+          showPassages();
+          if (passage) jumpToHighlight(passage.id);
+          return;
+        }
+        if (passage) {
+          await showChapter(passage.chapter);
+          jumpToHighlight(passage.id);
+          return;
+        }
+        const pos = book.pos;
+        await showChapter(pos ? Math.min(pos.c, bookText.chapters.length - 1) : 0, pos ? { block: pos.b, within: pos.w } : null);
+      }
+
+      async function downloadBookFile(book) {
+        if (!navigator.onLine) throw new Error('Connect to the internet once to download this book here.');
+        let buffer = null;
+        if (book.file.up && isSyncConfigured()) buffer = await ghGetBinary(syncConfig, 'books/files/' + book.id + '.epub');
+        if (!buffer && book.repo) buffer = await Books.fetchClassic(book.repo);
+        if (!buffer) throw new Error('The EPUB is only on the device where you added it. Add the same file here to read it.');
+        const row = { id: book.id, hash: book.file.hash, buffer, parsed: parsedOnly(Books.openEpub(buffer)) };
+        await putBookFile(row);
+        return row;
+      }
+
+      // The reader is shared with articles: show only the parts that make sense for each
+      function setReaderKind(isBook) {
+        readerEditBtn.classList.toggle('hidden', isBook);
+        bookContentsBtn.classList.toggle('hidden', !isBook);
+        articleFooter.classList.toggle('hidden', isBook);
+        articleFooter.classList.toggle('flex', !isBook);
+        bookNav.classList.add('hidden');
+        bookBackPill.classList.add('hidden');
+        readerTitle.classList.remove('hidden');
+        readerTags.classList.toggle('hidden', isBook);
+        readerDeleteBtn.title = isBook ? 'Remove book' : 'Delete article';
+        readerDeleteBtn.setAttribute('aria-label', readerDeleteBtn.title);
+        closeBookContents();
+        if (!isBook) {
+          bookOpenTicket++;
+          currentBook = null;
+          bookText = null;
+          bookChapter = -1;
+          bookReturn = null;
+          bookImageUrls.forEach((u) => URL.revokeObjectURL(u));
+          bookImageUrls = [];
+        } else {
+          updateBookFinishedUI();
+        }
+      }
+
+      function updateBookFinishedUI() {
+        const label = currentBook.archived ? 'Mark as not finished' : 'Mark as finished';
+        readerArchiveBtn.title = label;
+        readerArchiveBtn.setAttribute('aria-label', label);
+        readerArchiveBtn.classList.toggle('active', Boolean(currentBook.archived));
+      }
+
+      function toggleBookFinished() {
+        currentBook.archived = !currentBook.archived;
+        saveBook(currentBook);
+        updateBookFinishedUI();
+        showToast(currentBook.archived ? 'Marked as finished' : 'Back among the books you are reading');
+      }
+
+      function resetReaderPanels() {
+        hideHlToolbar();
+        closeHighlightsPopover();
+        closeNoteEditor();
+        closeBookContents();
+        marginLayer.innerHTML = '';
+        positionReady = false;
+      }
+
+      async function showChapter(index, at = null) {
+        if (!currentBook || !bookText || !bookText.chapters[index]) return;
+        const book = currentBook;
+        resetReaderPanels();
+        bookChapter = index;
+        const chapter = bookText.chapters[index];
+        const all = bookText.chapters;
+        const minutes = Math.max(1, Math.round(chapter.len / 5.8 / 220));
+
+        readerTitle.classList.add('hidden');
+        readerTags.classList.add('hidden');
+        readerSourceRow.textContent = book.title;
+        readerStickyTitle.textContent = book.title + ' · ' + chapter.label;
+        readerMeta.textContent = [chapter.label, minutes + ' min', (index + 1) + ' of ' + all.length].join(' · ');
+
+        bookImageUrls.forEach((u) => URL.revokeObjectURL(u));
+        bookImageUrls = [];
+        readerBody.innerHTML = chapter.html; // cleaned when the book was added, see cleanInto in books-core.js
+        const lang = /^[a-z]{2,3}/i.exec(book.lang || '');
+        if (lang) readerBody.setAttribute('lang', lang[0]);
+        const images = Array.from(readerBody.querySelectorAll('img[data-src]'));
+        if (images.length) {
+          const found = Books.readImages(bookText.buffer, images.map((i) => i.getAttribute('data-src')));
+          const kinds = { svg: 'image/svg+xml', png: 'image/png', gif: 'image/gif', webp: 'image/webp' };
+          images.forEach((img) => {
+            const src = img.getAttribute('data-src');
+            if (!found[src]) { img.remove(); return; }
+            const url = URL.createObjectURL(new Blob([found[src]], { type: kinds[src.split('.').pop().toLowerCase()] || 'image/jpeg' }));
+            bookImageUrls.push(url);
+            img.src = url;
+          });
+        }
+        applyHighlights(book);
+        updateHighlightsCount(book);
+        renderBookNav();
+
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        if (images.length) {
+          await Promise.race([Promise.all(images.map((i) => i.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 900))]);
+        }
+        if (currentBook !== book || bookChapter !== index) return;
+        if (at && typeof at.block === 'number') {
+          const el = bookBlocks()[at.block];
+          if (el) {
+            const box = el.getBoundingClientRect();
+            window.scrollTo({ top: Math.max(0, window.scrollY + box.top + box.height * (at.within || 0) - 72), behavior: 'instant' });
+          }
+        } else if (at && at.aid) {
+          const el = Array.from(readerBody.querySelectorAll('[data-aid]')).find((x) => x.getAttribute('data-aid') === at.aid);
+          if (el) window.scrollTo({ top: Math.max(0, window.scrollY + el.getBoundingClientRect().top - 90), behavior: 'instant' });
+        }
+        scheduleMarginLayout();
+        positionReady = true;
+        updateScrollProgress();
+      }
+
+      const bookBlocks = () => readerBody.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, pre, img, tr, dt, dd');
+
+      function renderBookNav() {
+        const all = bookText.chapters;
+        const next = all[bookChapter + 1];
+        const prev = all[bookChapter - 1];
+        bookNav.classList.remove('hidden');
+        bookNav.innerHTML =
+          (prev ? `<button type="button" class="h-11 px-4 rounded-lg text-sm border border-theme text-sub hover:text-main truncate max-w-full" data-chapter="${bookChapter - 1}">← ${escapeHtml(prev.title)}</button>` : '<span></span>') +
+          (next ? `<button type="button" class="btn-accent h-11 px-5 rounded-lg text-sm font-medium truncate max-w-full" data-chapter="${bookChapter + 1}">${escapeHtml(next.title)} →</button>`
+            : `<button type="button" class="btn-accent h-11 px-5 rounded-lg text-sm font-medium" data-finish-book>${currentBook.archived ? 'Back to shelf' : 'Finish book'}</button>`);
+      }
+
+      // Remember the line at the top of the screen, so a different screen size opens at the same words
+      function rememberBookPosition(chapterPart) {
+        if (!currentBook || bookChapter < 0 || !positionReady) return;
+        const blocks = bookBlocks();
+        let lo = 0, hi = blocks.length - 1, b = 0;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          if (blocks[mid].getBoundingClientRect().bottom > 72) { b = mid; hi = mid - 1; } else { lo = mid + 1; }
+        }
+        const box = blocks[b] ? blocks[b].getBoundingClientRect() : null;
+        const w = box && box.height ? Math.min(1, Math.max(0, (72 - box.top) / box.height)) : 0;
+        const total = bookText.chapters.reduce((n, c) => n + c.len, 0) || 1;
+        const before = bookText.chapters.slice(0, bookChapter).reduce((n, c) => n + c.len, 0);
+        const p = Math.min(1, (before + bookText.chapters[bookChapter].len * chapterPart) / total);
+        currentBook.pos = { c: bookChapter, b, w: Math.round(w * 1000) / 1000, p: Math.round(p * 10000) / 10000, t: Date.now() };
+        if (bookPosTimer) clearTimeout(bookPosTimer);
+        const book = currentBook;
+        bookPosTimer = setTimeout(() => { bookPosTimer = null; saveBook(book, 45000); }, 700);
+      }
+
+      function flushBookPosition() {
+        if (!bookPosTimer || !currentBook) return;
+        clearTimeout(bookPosTimer);
+        bookPosTimer = null;
+        saveBook(currentBook, 300);
+      }
+
+      // Every passage kept from this book on one page. This is also what opens when there is no EPUB.
+      function showPassages(keepScroll = false) {
+        const book = currentBook;
+        if (!book) return;
+        const y = window.scrollY;
+        resetReaderPanels();
+        bookChapter = -1;
+        bookNav.classList.add('hidden');
+        bookBackPill.classList.add('hidden');
+        readerTitle.classList.remove('hidden');
+        readerTags.classList.remove('hidden');
+        readerTitle.textContent = book.title;
+        readerStickyTitle.textContent = book.title;
+        readerSourceRow.textContent = 'Highlights';
+        const list = getOrderedHighlights(book);
+        readerMeta.textContent = [book.author, list.length + ' highlight' + (list.length === 1 ? '' : 's')].filter(Boolean).join(' · ');
+        readerBody.removeAttribute('lang');
+        renderReaderTags(book);
+        let lastPlace = null;
+        readerBody.innerHTML = (bookText ? '' : `
+          <div class="passage-tip">${book.file
+            ? 'The text of this book could not be loaded on this device just now, so here are your highlights.'
+            : 'These are your highlights. To read the book itself here, add its EPUB' + (Books.CLASSICS.some((c) => Books.titleKey(c.title) === Books.titleKey(book.title)) ? ' or get the free edition' : '') + ', and passages with the same wording will be marked in the text.'}
+            <button type="button" data-add-text>${book.file ? 'Add the EPUB' : 'Add the book'}</button></div>`) +
+          (list.length ? list.map((h) => {
+            const place = bookPlace(h);
+            const heading = h.chapterTitle || h.section || '';
+            const showHeading = heading && heading !== lastPlace;
+            lastPlace = heading || lastPlace;
+            const color = HIGHLIGHT_COLORS.includes(h.color) ? h.color : 'yellow';
+            return (showHeading ? `<h3>${escapeHtml(heading)}</h3>` : '') + `
+              <div class="passage">
+                <p><mark class="hl hl-${color}" data-hl-id="${escapeHtml(h.id)}">${escapeHtml(h.text).replace(/\n+/g, '<br>')}</mark></p>
+                ${h.note ? `<p class="passage-note">${escapeHtml(h.note)}</p>` : ''}
+                <div class="passage-meta">${typeof h.chapter === 'number' && bookText ? `<button type="button" data-read-at="${escapeHtml(h.id)}">Read in the book</button>` : `<span>${escapeHtml(h.page ? 'Page ' + h.page : h.loc ? 'Location ' + h.loc : heading ? '' : place)}</span>`}
+                  <button type="button" data-passage-corner="${escapeHtml(h.id)}">Send to Corner</button>
+                  <button type="button" data-passage-copy="${escapeHtml(h.id)}">Copy</button></div>
+              </div>`;
+          }).join('') : '<p class="text-sub">No highlights yet. Select any text while reading and pick a color.</p>');
+        updateHighlightsCount(book);
+        window.scrollTo({ top: keepScroll ? y : 0, behavior: 'instant' });
+        updateScrollProgress();
+      }
+
+      /* ----- Contents ----- */
+      function closeBookContents() {
+        bookContents.classList.add('hidden');
+        bookContentsBtn.classList.remove('active');
+        bookContentsBtn.setAttribute('aria-expanded', 'false');
+      }
+
+      function toggleBookContents() {
+        if (!bookContents.classList.contains('hidden')) {
+          closeBookContents();
+          return;
+        }
+        closeFormatPopover();
+        closeHighlightsPopover();
+        hideHlToolbar();
+        const n = (currentBook.highlights || []).length;
+        bookContents.innerHTML = `
+          <button type="button" class="contents-row${bookChapter < 0 ? ' active' : ''}" data-chapter="-1">All highlights <span class="text-dim">${n}</span></button>` +
+          (bookText ? '<div class="border-t border-theme my-2"></div>' + bookText.contents.map((e, i) =>
+            `<button type="button" class="contents-row${e.c === bookChapter ? ' active' : ''}" style="padding-left: ${10 + Math.min(e.depth, 4) * 14}px;" data-chapter="${e.c}" data-entry="${i}">${escapeHtml(e.title)}</button>`).join('') : '');
+        bookContents.classList.remove('hidden');
+        bookContentsBtn.classList.add('active');
+        bookContentsBtn.setAttribute('aria-expanded', 'true');
+        const here = bookContents.querySelector('.active');
+        if (here) bookContents.scrollTop = Math.max(0, here.offsetTop - bookContents.clientHeight / 2);
+      }
+
+      function goToChapter(el) {
+        const c = Number(el.getAttribute('data-chapter'));
+        const entry = el.hasAttribute('data-entry') ? bookText.contents[Number(el.getAttribute('data-entry'))] : null;
+        bookBackPill.classList.add('hidden');
+        if (c < 0) {
+          flushBookPosition();
+          showPassages();
+          return;
+        }
+        const first = entry && bookText.contents.find((e) => e.c === entry.c);
+        showChapter(c, entry && entry.aid && entry !== first ? { aid: entry.aid } : null);
+      }
+
+      // Footnotes and cross-references, with a way back
+      function followBookLink(target) {
+        const c = bookText && bookText.links[target];
+        if (typeof c !== 'number') return;
+        rememberBookPosition(0);
+        const pos = currentBook.pos;
+        bookReturn = pos ? { c: pos.c, block: pos.b, within: pos.w } : null;
+        showChapter(c, { aid: target }).then(() => {
+          if (bookReturn) bookBackPill.classList.remove('hidden');
+        });
+      }
+
+      function deleteBook(id) {
+        const book = findBook(id);
+        if (!book) return;
+        const now = Date.now();
+        const gone = { id, deleted: true, updatedAt: now, dirty: true, syncedAt: book.syncedAt || 0 };
+        books = books.map((b) => (b.id === id ? gone : b));
+        if (bookPosTimer) { clearTimeout(bookPosTimer); bookPosTimer = null; }
+        storeBook(gone).catch(() => {});
+        bookStore('files', 'readwrite', (s) => s.delete(id)).catch(() => {});
+        scheduleBookSync(1000);
+      }
+
+      /* ----- Sync with GitHub ----- */
+      const b64FromBytes = (bytes) => {
+        let out = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) out += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        return window.btoa(out);
+      };
+      const ghContentsUrl = (cfg, path) =>
+        `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${path.split('/').map(encodeURIComponent).join('/')}`;
+
+      async function ghGetBinary(cfg, path) {
+        const res = await fetch(ghContentsUrl(cfg, path) + '?ref=' + encodeURIComponent(cfg.branch || 'main'), {
+          headers: Object.assign({}, getGitHubHeaders(cfg.token), { Accept: 'application/vnd.github.raw+json' })
+        });
+        if (res.status === 404) return null;
+        if (!res.ok) throw new Error('Could not download this book from GitHub (HTTP ' + res.status + ').');
+        return res.arrayBuffer();
+      }
+
+      // Book files are not text, so look up their version from the folder listing instead of reading them
+      async function ghFileSha(cfg, path) {
+        const cut = path.lastIndexOf('/');
+        const listing = await fetch(ghContentsUrl(cfg, path.slice(0, cut)) + '?ref=' + encodeURIComponent(cfg.branch || 'main'), { headers: getGitHubHeaders(cfg.token), cache: 'no-store' });
+        if (listing.status === 404) return null;
+        if (!listing.ok) throw new Error('Could not list the book files on GitHub (HTTP ' + listing.status + ').');
+        return ((await listing.json()).find((f) => f.name === path.slice(cut + 1)) || {}).sha || null;
+      }
+
+      async function ghDeleteBinary(cfg, path, message) {
+        const sha = await ghFileSha(cfg, path);
+        if (!sha) return;
+        const res = await fetch(ghContentsUrl(cfg, path), {
+          method: 'DELETE',
+          headers: Object.assign({ 'Content-Type': 'application/json' }, getGitHubHeaders(cfg.token)),
+          body: JSON.stringify({ message, sha, branch: cfg.branch || 'main' })
+        });
+        if (!res.ok && res.status !== 404) throw new Error('Could not remove the book file on GitHub (HTTP ' + res.status + ').');
+      }
+
+      async function ghPutBinary(cfg, path, buffer, message) {
+        const sha = await ghFileSha(cfg, path);
+        const body = { message, content: b64FromBytes(new Uint8Array(buffer)), branch: cfg.branch || 'main' };
+        if (sha) body.sha = sha;
+        const res = await fetch(ghContentsUrl(cfg, path), {
+          method: 'PUT',
+          headers: Object.assign({ 'Content-Type': 'application/json' }, getGitHubHeaders(cfg.token)),
+          body: JSON.stringify(body)
+        });
+        if (!res.ok) throw new Error('GitHub did not accept the book file (HTTP ' + res.status + ').');
+      }
+
+      // A file GitHub returned without its contents must never be mistaken for an empty one
+      async function ghGetBookJson(path) {
+        const found = await ghGetJsonFile(syncConfig, path);
+        if (found && !found.data) throw new Error(path + ' is too large to read.');
+        return found ? found.data : null;
+      }
+
+      function bookFilePayload(book) {
+        const out = Object.assign({}, book);
+        delete out.dirty;
+        delete out.syncedAt;
+        return out;
+      }
+
+      function scheduleBookSync(delay) {
+        if (!isSyncConfigured()) return;
+        const due = Date.now() + delay;
+        if (bookSyncTimer && bookSyncTimer.due <= due) return;
+        if (bookSyncTimer) clearTimeout(bookSyncTimer.id);
+        bookSyncTimer = { due, id: setTimeout(() => { bookSyncTimer = null; syncBooks(); }, delay) };
+      }
+
+      function noteBookSync(text) {
+        bookSyncNote.textContent = text;
+        bookSyncNote.classList.toggle('hidden', !text);
+      }
+
+      async function syncBooks() {
+        if (!isSyncConfigured() || !navigator.onLine) return;
+        if (bookSyncing) {
+          bookSyncAgain = true;
+          return;
+        }
+        bookSyncing = true;
+        try {
+          // GitHub refuses two writes to one repository at the same moment: let articles finish first
+          for (let i = 0; i < 100 && syncState === 'syncing'; i++) await new Promise((r) => setTimeout(r, 300));
+          const index = (await ghGetBookJson('books/index.json')) || { version: 1, items: {} };
+          if (!index.items) index.items = {};
+          let indexChanged = false;
+          let changedHere = false;
+
+          const pull = Object.keys(index.items).filter((id) => {
+            const local = books.find((b) => b.id === id);
+            const r = index.items[id];
+            if (r.d) return local && !local.deleted && (local.updatedAt || 0) < r.u;
+            return !local || (r.u > (local.syncedAt || 0) && r.u !== local.updatedAt);
+          });
+          for (const id of pull) {
+            const r = index.items[id];
+            const remote = r.d ? { id, deleted: true, updatedAt: r.u } : await ghGetBookJson('books/' + id + '.json');
+            if (!remote) continue;
+            const local = books.find((b) => b.id === id);
+            const wasDirty = Boolean(local && local.dirty);
+            const joined = Object.assign({}, Books.mergeBooks(local, remote), { syncedAt: r.u, dirty: wasDirty });
+            if (local && !joined.deleted && !local.deleted) {
+              Object.assign(local, joined); // keep the open book the same object
+            } else {
+              books = books.filter((b) => b.id !== id).concat(joined);
+              if (joined.deleted) bookStore('files', 'readwrite', (s) => s.delete(id)).catch(() => {});
+            }
+            await storeBook(books.find((b) => b.id === id));
+            changedHere = true;
+          }
+
+          const push = books.filter((b) => b.dirty || (!index.items[b.id] && !b.deleted));
+          let done = 0;
+          for (const book of push) {
+            if (push.length > 2) noteBookSync('Saving books to GitHub: ' + (done + 1) + ' of ' + push.length + '. Keep Steep open.');
+            const u = book.updatedAt;
+            if (book.deleted) {
+              await ghDeleteFile(syncConfig, 'books/' + book.id + '.json', 'Remove book');
+              if (index.items[book.id] && index.items[book.id].f) await ghDeleteBinary(syncConfig, 'books/files/' + book.id + '.epub', 'Remove book file');
+              index.items[book.id] = { u, d: 1 };
+            } else {
+              await ghPutJsonFile(syncConfig, 'books/' + book.id + '.json', bookFilePayload(book), 'Book: ' + book.title);
+              index.items[book.id] = Object.assign({}, index.items[book.id], { u, t: book.title });
+              delete index.items[book.id].d;
+            }
+            indexChanged = true;
+            book.syncedAt = u;
+            if (book.updatedAt === u) book.dirty = false;
+            await storeBook(book);
+            done++;
+          }
+          if (indexChanged) {
+            index.updatedAt = Date.now();
+            await ghPutJsonFile(syncConfig, 'books/index.json', index, 'Update bookshelf');
+            indexChanged = false;
+          }
+
+          // The books themselves go up only to a private repository
+          const waiting = books.filter((b) => !b.deleted && b.file && !b.file.up && b.file.size <= LIBRARY_EPUB_LIMIT);
+          if (waiting.length) {
+            const repo = await ghVerifyRepo(syncConfig);
+            if (repo.private) {
+              for (const book of waiting) {
+                const row = await getBookFile(book.id);
+                if (!row || row.hash !== book.file.hash) continue;
+                noteBookSync('Saving “' + book.title + '” to your private GitHub repository...');
+                await ghPutBinary(syncConfig, 'books/files/' + book.id + '.epub', row.buffer, 'Book file: ' + book.title);
+                book.file = Object.assign({}, book.file, { up: true });
+                const u = (book.updatedAt = Date.now());
+                await ghPutJsonFile(syncConfig, 'books/' + book.id + '.json', bookFilePayload(book), 'Book: ' + book.title);
+                index.items[book.id] = { u, t: book.title, f: 1 };
+                book.syncedAt = u;
+                await storeBook(book);
+                await ghPutJsonFile(syncConfig, 'books/index.json', index, 'Update bookshelf');
+              }
+            }
+          }
+          noteBookSync('');
+          if (changedHere && !currentArticleId) renderLibrary();
+        } catch (err) {
+          const left = books.some((b) => b.dirty);
+          noteBookSync(left ? 'Some book changes are saved on this device but not on GitHub yet. Steep will try again.' : '');
+          scheduleBookSync(60000);
+        } finally {
+          bookSyncing = false;
+          if (bookSyncAgain) {
+            bookSyncAgain = false;
+            scheduleBookSync(1000);
+          }
+        }
+      }
+
+      /* ----- Clicks ----- */
+      document.getElementById('tabBooks').addEventListener('click', () => {
+        activeTab = 'books';
+        renderLibrary();
+      });
+      bookShelf.addEventListener('click', (e) => {
+        const add = e.target.closest('[data-add-book]');
+        if (add) {
+          openBookModal(add.getAttribute('data-add-book'));
+          return;
+        }
+        const card = e.target.closest('[data-open-book]');
+        if (card) openBook(card.getAttribute('data-open-book'), card.getAttribute('data-open-passage'));
+      });
+      bookGrid.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
+
+      bookModal.addEventListener('click', (e) => {
+        if (e.target === bookModal || e.target.closest('[data-close-books]')) {
+          if (!bookBusy) closeBookModal();
+          return;
+        }
+        const tab = e.target.closest('[data-book-tab]');
+        if (tab) setBookModalTab(tab.getAttribute('data-book-tab'));
+        const classic = e.target.closest('[data-classic]');
+        if (classic) getClassic(classic.getAttribute('data-classic'), classic.getAttribute('data-title'), classic.getAttribute('data-author'), classic);
+        if (e.target.closest('#kindleImportBtn')) importKindle();
+      });
+      document.getElementById('classicsForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const q = classicsSearch.value.trim();
+        setBookStatus('');
+        if (!q) {
+          renderClassics(Books.CLASSICS);
+          return;
+        }
+        classicsList.innerHTML = '<p class="text-sm text-dim py-3">Searching...</p>';
+        document.getElementById('gutenbergLink').href = 'https://www.gutenberg.org/ebooks/search/?query=' + encodeURIComponent(q);
+        try {
+          renderClassics(await Books.searchClassics(q));
+        } catch (err) {
+          renderClassics(Books.CLASSICS);
+          setBookStatus(err.message || 'Search is not available right now.', true);
+        }
+      });
+      [['epubInput', 'epubDrop', handleEpubFiles], ['kindleInput', 'kindleDrop', handleKindleFiles]].forEach(([inputId, dropId, handler]) => {
+        const input = document.getElementById(inputId);
+        const drop = document.getElementById(dropId);
+        input.addEventListener('change', async () => {
+          await handler(input.files);
+          input.value = '';
+        });
+        drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.style.borderColor = 'var(--accent)'; });
+        drop.addEventListener('dragleave', () => { drop.style.borderColor = ''; });
+        drop.addEventListener('drop', (e) => {
+          e.preventDefault();
+          drop.style.borderColor = '';
+          handler(e.dataTransfer.files);
+        });
+      });
+      const kindleBookmarkEl = document.getElementById('kindleBookmark');
+      kindleBookmarkEl.setAttribute('href', Books.kindleBookmark(STEEP_URL));
+      kindleBookmarkEl.addEventListener('click', (e) => {
+        e.preventDefault();
+        showToast('Drag this button up to your bookmarks bar');
+      });
+
+      bookContentsBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleBookContents();
+      });
+      bookContents.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const row = e.target.closest('[data-chapter]');
+        if (row) goToChapter(row);
+      });
+      bookNav.addEventListener('click', (e) => {
+        const go = e.target.closest('[data-chapter]');
+        if (go) {
+          goToChapter(go);
+        } else if (e.target.closest('[data-finish-book]')) {
+          if (!currentBook.archived) toggleBookFinished();
+          closeReader();
+        }
+      });
+      bookBackPill.addEventListener('click', () => {
+        bookBackPill.classList.add('hidden');
+        if (bookReturn) showChapter(bookReturn.c, bookReturn);
+        bookReturn = null;
+      });
+      readerBody.addEventListener('click', (e) => {
+        if (!currentBook) return;
+        const link = e.target.closest('[data-goto]');
+        if (link) {
+          e.preventDefault();
+          followBookLink(link.getAttribute('data-goto'));
+          return;
+        }
+        const read = e.target.closest('[data-read-at]');
+        if (read) {
+          const id = read.getAttribute('data-read-at');
+          const h = findHighlight(id);
+          if (h) showChapter(h.chapter).then(() => jumpToHighlight(id));
+          return;
+        }
+        const corner = e.target.closest('[data-passage-corner]');
+        if (corner) sendHighlightToCorner(corner.getAttribute('data-passage-corner'));
+        const copy = e.target.closest('[data-passage-copy]');
+        if (copy) {
+          const h = findHighlight(copy.getAttribute('data-passage-copy'));
+          if (h) copyText('“' + h.text.trim() + '”\n' + [currentBook.author, currentBook.title, bookPlace(h)].filter(Boolean).join(', ')).then((ok) => showToast(ok ? 'Copied with its source' : 'Could not copy'));
+        }
+        if (e.target.closest('[data-add-text]')) {
+          const title = currentBook.title;
+          const known = !currentBook.file && Books.CLASSICS.some((c) => Books.titleKey(c.title) === Books.titleKey(title));
+          closeReader();
+          openBookModal(known ? 'classics' : 'epub');
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (!currentBook || bookChapter < 0 || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || noteEditorState) return;
+        if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) return;
+        const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (step && bookText.chapters[bookChapter + step]) {
+          e.preventDefault();
+          showChapter(bookChapter + step);
+        }
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          flushBookPosition();
+          if (books.some((b) => b.dirty)) scheduleBookSync(0);
+        } else if (!currentArticleId) {
+          scheduleBookSync(500);
+        }
+      });
+      window.addEventListener('online', () => scheduleBookSync(2000));
+
+      const booksReady = loadBooks();
+      if (window.location.hash === '#kindle') {
+        try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch (err) { /* harmless */ }
+        activeTab = 'books';
+      }
 
       applyPreferences(false);
       updateSyncUI();
