@@ -1,4 +1,4 @@
-const CACHE_NAME = 'steep-app-v8';
+const CACHE_NAME = 'steep-app-v9';
 const APP_SHELL = [
   './',
   './index.html',

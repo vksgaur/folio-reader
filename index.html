@@ -634,6 +634,10 @@
     .spread .reader-prose table { table-layout: fixed; width: 100%; }
     .spread .reader-prose[data-hyphenate] p { -webkit-hyphens: auto; hyphens: auto; }
     @media (prefers-reduced-motion: reduce) { .spread .reader-prose { transition: none; } }
+    ::highlight(steep-found) { background-color: var(--accent); color: var(--bg-page); }
+    .find-hit { display: block; width: 100%; text-align: left; padding: 8px 10px; border-radius: 8px; font-size: 13.5px; line-height: 1.5; color: var(--text-secondary); }
+    .find-hit:hover, .find-hit:focus-visible { background-color: var(--bg-subtle); }
+    .find-hit b { color: var(--accent); font-weight: 600; }
     #bookPageBar, .page-turn { display: none; }
     .spread #bookPageBar {
       display: grid;
@@ -892,6 +896,10 @@
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
           </button>
 
+          <button id="bookFindBtn" type="button" class="hidden icon-btn w-9 h-9 rounded-lg flex items-center justify-center" title="Search in this book" aria-label="Search in this book" aria-expanded="false" aria-controls="bookFind">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+          </button>
+
           <button id="toggleHighlightsBtn" type="button" class="icon-btn h-9 px-2 rounded-lg text-xs font-medium flex items-center gap-1" title="Highlights" aria-label="Highlights" aria-expanded="false" aria-controls="highlightsPopover">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="m9 11-6 6v3h9l3-3"/>
@@ -923,6 +931,15 @@
           </button>
 
           <div id="bookContents" class="hidden popover-panel absolute right-0 top-12 w-80 sm:w-96 max-h-[70vh] overflow-y-auto rounded-xl p-2 z-50 text-left"></div>
+
+          <div id="bookFind" class="hidden popover-panel absolute right-0 top-12 w-80 sm:w-96 rounded-xl p-3 z-50 text-left">
+            <input id="bookFindInput" type="search" autocomplete="off" spellcheck="false" placeholder="A name, word or phrase" aria-label="Search in this book" class="input-field w-full h-10 px-3 rounded-lg text-sm" />
+            <div class="grid grid-cols-2 gap-1 p-1 mt-2 rounded-lg subtle-bg">
+              <button type="button" data-find-scope="read" class="seg-btn h-7 rounded-md text-xs">Up to this page</button>
+              <button type="button" data-find-scope="all" class="seg-btn h-7 rounded-md text-xs">Whole book</button>
+            </div>
+            <div id="bookFindResults" class="mt-2 max-h-[52vh] overflow-y-auto"></div>
+          </div>
 
           <div id="highlightsPopover" class="hidden popover-panel absolute right-0 top-12 w-80 sm:w-96 max-h-[70vh] overflow-y-auto rounded-xl p-4 z-50 text-left">
             <div class="flex items-center justify-between mb-3">
@@ -1288,7 +1305,7 @@
   </div>
 
   <!-- ================= HIGHLIGHT TOOLBAR ================= -->
-  <div id="hlToolbar" class="hidden popover-panel fixed z-50 rounded-full px-2 py-1.5 flex items-center gap-1.5" role="toolbar" aria-label="Highlight options">
+  <div id="hlToolbar" class="hidden popover-panel fixed z-50 rounded-3xl px-2 py-1.5 flex flex-wrap items-center gap-1.5" style="max-width: calc(100vw - 16px);" role="toolbar" aria-label="Highlight options">
     <button type="button" class="hl-swatch" data-hl-color="yellow" title="Yellow highlight" aria-label="Yellow highlight"></button>
     <button type="button" class="hl-swatch" data-hl-color="green" title="Green highlight" aria-label="Green highlight"></button>
     <button type="button" class="hl-swatch" data-hl-color="blue" title="Blue highlight" aria-label="Blue highlight"></button>
@@ -1307,6 +1324,14 @@
       </svg>
       <span id="hlNoteBtnLabel">Note</span>
     </button>
+    <button id="hlMeaningBtn" type="button" class="hidden icon-btn h-8 px-2.5 rounded-full flex items-center justify-center gap-1.5 text-xs font-medium" title="Look up this word">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1-2-1.5Zm0 0A2 2 0 0 1 6 17h14"/></svg>
+      <span>Meaning</span>
+    </button>
+    <button id="hlFindBtn" type="button" class="hidden icon-btn h-8 px-2.5 rounded-full flex items-center justify-center gap-1.5 text-xs font-medium" title="Where this appeared earlier in the book">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+      <span id="hlFindBtnLabel">In book</span>
+    </button>
     <button id="hlCornerBtn" type="button" class="hidden icon-btn h-8 px-2.5 rounded-full flex items-center justify-center gap-1.5 text-xs font-medium" title="Send this passage to your Corner site" aria-label="Send to Corner">
       <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M7 17 17 7"/>
@@ -1319,6 +1344,16 @@
         <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
       </svg>
     </button>
+  </div>
+
+  <!-- ================= WORD MEANING ================= -->
+  <div id="meaningCard" class="hidden popover-panel fixed z-50 rounded-xl p-4" style="width: min(23rem, calc(100vw - 16px));" role="dialog" aria-label="Meaning">
+    <div class="flex items-start justify-between gap-3 mb-1.5">
+      <div id="meaningWord" class="text-lg font-semibold text-main leading-snug font-reading min-w-0 break-words"></div>
+      <button id="meaningCloseBtn" type="button" class="icon-btn w-7 h-7 -mr-1 shrink-0 rounded-md flex items-center justify-center" aria-label="Close"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div id="meaningBody" class="text-sm text-main leading-relaxed max-h-60 overflow-y-auto" role="status"></div>
+    <a id="meaningLink" href="https://en.wiktionary.org/" target="_blank" rel="noopener noreferrer" class="inline-block mt-2.5 text-[11px] text-dim hover:text-main underline underline-offset-2">From Wiktionary</a>
   </div>
 
   <!-- ================= MARGIN NOTE EDITOR ================= -->
@@ -1771,6 +1806,11 @@ Everything else can wait until you actually miss it. Starting with the basics en
       const hlNoteBtn = document.getElementById('hlNoteBtn');
       const hlNoteBtnLabel = document.getElementById('hlNoteBtnLabel');
       const hlCornerBtn = document.getElementById('hlCornerBtn');
+      const hlMeaningBtn = document.getElementById('hlMeaningBtn');
+      const hlFindBtn = document.getElementById('hlFindBtn');
+      const hlFindBtnLabel = document.getElementById('hlFindBtnLabel');
+      const meaningCard = document.getElementById('meaningCard');
+      const meaningBody = document.getElementById('meaningBody');
       const marginLayer = document.getElementById('marginLayer');
       const noteEditor = document.getElementById('noteEditor');
       const noteEditorQuote = document.getElementById('noteEditorQuote');
@@ -2494,11 +2534,143 @@ Everything else can wait until you actually miss it. Starting with the basics en
         });
         hlRemoveBtn.classList.toggle('hidden', state.mode !== 'edit');
         hlCornerBtn.classList.toggle('hidden', state.mode !== 'edit');
+        const picked = state.mode === 'new' ? state.sel.text : '';
+        hlMeaningBtn.classList.toggle('hidden', !lookupWord(picked));
+        hlFindBtn.classList.toggle('hidden', !picked || !bookText || bookChapter < 0 || picked.length > 60 || /\n/.test(picked));
+        hlFindBtnLabel.textContent = isName(picked) ? 'Who is this?' : 'In book';
         const existing = state.mode === 'edit' ? findHighlight(state.id) : null;
         hlNoteBtnLabel.textContent = existing && existing.note ? 'Edit note' : 'Note';
         hlToolbar.classList.remove('hidden');
         positionHlToolbar();
       }
+
+      /* ---------------- Word meanings (Wiktionary) ---------------- */
+
+      // A single word, or a short phrase like "to wit". Longer selections are passages, not lookups.
+      function lookupWord(text) {
+        const t = String(text || '').replace(/\s+/g, ' ').replace(/^[^\p{L}\p{M}]+|[^\p{L}\p{M}]+$/gu, '').replace(/’/g, "'").replace(/'s$/, '');
+        return t && t.length <= 40 && t.split(' ').length <= 3 && !/[.!?;:,।"“”]/.test(t) ? t : '';
+      }
+
+      // Capitalised in the middle of ordinary text usually means a person or a place
+      const isName = (text) => /^\p{Lu}[\p{L}\p{M}'’.-]*( \p{Lu}[\p{L}\p{M}'’.-]*){0,3}$/u.test(String(text || '').trim());
+
+      const meaningCache = new Map();
+      let meaningTicket = 0;
+
+      async function wiktionaryEntry(word) {
+        if (meaningCache.has(word)) return meaningCache.get(word);
+        const res = await fetch('https://en.wiktionary.org/api/rest_v1/page/definition/' + encodeURIComponent(word.replace(/ /g, '_')));
+        if (!res.ok && res.status !== 404) throw new Error('unavailable');
+        const data = res.ok ? await res.json() : null;
+        meaningCache.set(word, data);
+        return data;
+      }
+
+      function readSenses(data, langs) {
+        const lang = langs.find((l) => data && data[l]) || Object.keys(data || {})[0];
+        if (!lang) return null;
+        let base = '';
+        const groups = data[lang].map((g) => ({
+          part: g.partOfSpeech,
+          senses: (g.definitions || []).map((d) => {
+            const box = new DOMParser().parseFromString(d.definition || '', 'text/html');
+            box.querySelectorAll('style, script, .mw-reflink-text, sup.reference').forEach((x) => x.remove());
+            const link = box.querySelector('.form-of-definition-link a[href^="/wiki/"]');
+            const text = box.body.textContent.replace(/\s+/g, ' ').trim();
+            if (link && text && !base) {
+              try { base = decodeURIComponent(link.getAttribute('href').slice(6).split('#')[0]).replace(/_/g, ' '); } catch (err) { /* odd link: ignore */ }
+            }
+            return { text, form: Boolean(link) };
+          }).filter((d) => d.text)
+        })).filter((g) => g.senses.length);
+        const onlyForms = groups.length > 0 && groups.every((g) => g.senses.every((d) => d.form));
+        return groups.length ? { lang, language: data[lang][0].language, groups, base: onlyForms ? base : '' } : null;
+      }
+
+      async function findMeaning(word, langHint) {
+        const hindi = /[\u0900-\u097f]/.test(word);
+        const hint = String(langHint || '').slice(0, 2).toLowerCase();
+        const langs = [hint, hindi ? 'hi' : 'en', hindi ? 'sa' : 'fr'].filter(Boolean);
+        const tries = Array.from(new Set([word, word.toLowerCase()]));
+        if (!isName(word)) tries.reverse();
+        else tries.sort((a) => (a === word.toLowerCase() ? -1 : 1)); // "Cavillers" opening a sentence is still a plain word
+        let found = null;
+        let title = word;
+        for (const t of tries) {
+          found = readSenses(await wiktionaryEntry(t), langs);
+          if (found) { title = t; break; }
+        }
+        // "plural of caviller" is no help on its own: follow it to the word that carries the meaning
+        const path = [title];
+        for (let hop = 0; found && found.base && hop < 3 && !path.includes(found.base); hop++) {
+          const next = readSenses(await wiktionaryEntry(found.base), [found.lang]);
+          if (!next || next.lang !== found.lang) break;
+          path.push(found.base);
+          next.base = next.base || '';
+          found = next;
+        }
+        if (found) return { found, path, url: 'https://en.wiktionary.org/wiki/' + encodeURIComponent(path[path.length - 1]) };
+        if (hindi) {
+          const res = await fetch('https://hi.wiktionary.org/w/api.php?action=query&prop=extracts&explaintext=1&format=json&origin=*&titles=' + encodeURIComponent(word));
+          const pages = res.ok ? Object.values(((await res.json()).query || {}).pages || {}) : [];
+          const text = ((pages[0] || {}).extract || '').replace(/^=+.*=+$/gm, '').replace(/\n{2,}/g, '\n').trim();
+          if (text) return { text: text.length > 700 ? text.slice(0, 700) + '...' : text, path: [word], url: 'https://hi.wiktionary.org/wiki/' + encodeURIComponent(word) };
+        }
+        return null;
+      }
+
+      function placeMeaningCard(rect) {
+        const w = meaningCard.offsetWidth;
+        const h = meaningCard.offsetHeight;
+        let top = rect.bottom + 10;
+        if (top + h > window.innerHeight - 8) top = Math.max(64, rect.top - h - 10);
+        meaningCard.style.top = Math.round(top) + 'px';
+        meaningCard.style.left = Math.round(Math.min(Math.max(8, rect.left + rect.width / 2 - w / 2), window.innerWidth - w - 8)) + 'px';
+      }
+
+      async function showMeaning(word, rect, langHint) {
+        if (!word || !rect) return;
+        const ticket = ++meaningTicket;
+        const heading = document.getElementById('meaningWord');
+        const link = document.getElementById('meaningLink');
+        heading.textContent = word;
+        meaningBody.innerHTML = '<span class="text-dim">Looking it up...</span>';
+        link.classList.add('hidden');
+        meaningCard.classList.remove('hidden');
+        placeMeaningCard(rect);
+        let result = null;
+        let problem = '';
+        try {
+          result = await findMeaning(word, langHint);
+          if (!result) problem = isName(word) ? 'No meaning found. This may be a name: try “Who is this?” instead.' : 'No meaning found for this word.';
+        } catch (err) {
+          problem = navigator.onLine ? 'The dictionary did not answer. Try again in a moment.' : 'Looking up words needs the internet.';
+        }
+        if (ticket !== meaningTicket || meaningCard.classList.contains('hidden')) return;
+        if (!result) {
+          meaningBody.textContent = problem;
+        } else {
+          heading.textContent = result.path.join(' → ');
+          meaningBody.innerHTML = result.text ? '<div class="whitespace-pre-line">' + escapeHtml(result.text) + '</div>'
+            : (/^(en|hi)$/.test(result.found.lang) ? '' : '<div class="text-xs text-dim mb-1">' + escapeHtml(result.found.language) + '</div>') +
+              result.found.groups.slice(0, 3).map((g) => '<div class="mb-2"><div class="text-xs italic text-sub">' + escapeHtml(g.part) + '</div><ol class="list-decimal pl-5 space-y-0.5">' +
+                g.senses.slice(0, 4).map((d) => '<li>' + escapeHtml(d.text) + '</li>').join('') + '</ol></div>').join('');
+          link.href = result.url;
+          link.classList.remove('hidden');
+        }
+        placeMeaningCard(rect);
+      }
+
+      function hideMeaning() {
+        meaningTicket++;
+        meaningCard.classList.add('hidden');
+      }
+      document.getElementById('meaningCloseBtn').addEventListener('click', hideMeaning);
+      document.addEventListener('pointerdown', (e) => {
+        if (!meaningCard.classList.contains('hidden') && !meaningCard.contains(e.target)) hideMeaning();
+      });
+      window.addEventListener('scroll', () => { if (!meaningCard.classList.contains('hidden')) hideMeaning(); }, { passive: true });
 
       function handleSelectionChange() {
         if (selectionTimer) clearTimeout(selectionTimer);
@@ -2528,6 +2700,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         }
         closeFormatPopover();
         closeBookContents();
+        closeBookFind();
         hideHlToolbar();
         renderHighlightsList();
         highlightsPopover.classList.remove('hidden');
@@ -3952,6 +4125,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
       function closeReader() {
         closeNoteEditor();
         settlePageFade();
+        restorePlaceOnClose();
+        hideMeaning();
         flushBookPosition();
         if (currentBook) activeTab = 'books';
         setReaderKind(false);
@@ -3974,6 +4149,9 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const docHeight = document.documentElement.scrollHeight - window.innerHeight;
         const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
         readingProgressBar.style.width = pct + '%';
+        if (currentBook && bookChapter >= 0) {
+          readerStickyTitle.textContent = (window.innerWidth >= 640 ? currentBook.title + ' · ' + bookText.chapters[bookChapter].label + ' · ' : '') + minutesLeft(pct / 100);
+        }
         if (currentBook) rememberBookPosition(docHeight > 0 ? pct / 100 : 1);
         else if (positionReady && docHeight > 0) rememberReadPosition(currentArticleId, pct / 100);
 
@@ -3993,6 +4171,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         } else {
           closeHighlightsPopover();
           closeBookContents();
+          closeBookFind();
           hideHlToolbar();
           document.getElementById('pagesChoiceRow').classList.toggle('hidden', !canShowTwoPages());
           document.getElementById('turnChoiceRow').classList.toggle('hidden', !bookPages);
@@ -4629,6 +4808,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
       document.addEventListener('click', (e) => {
         if (!bookContents.classList.contains('hidden') && !bookContents.contains(e.target)) closeBookContents();
+        if (!bookFind.classList.contains('hidden') && !bookFind.contains(e.target) && !hlToolbar.contains(e.target)) closeBookFind();
         if (!formatPopover.classList.contains('hidden') && !formatPopover.contains(e.target) && e.target !== toggleFormatBtn) {
           closeFormatPopover();
         }
@@ -4709,6 +4889,22 @@ Everything else can wait until you actually miss it. Starting with the basics en
           }
           copyText(text).then((ok) => showToast(ok ? 'Copied to clipboard' : 'Could not copy'));
           hideHlToolbar();
+          return;
+        }
+        if (e.target.closest('#hlMeaningBtn') && hlToolbarState.mode === 'new') {
+          const { sel } = hlToolbarState;
+          const range = window.getSelection().rangeCount ? window.getSelection().getRangeAt(0) : null;
+          const rect = getToolbarAnchorRect();
+          const at = range && (range.startContainer.parentElement || readerBody).closest('[lang]');
+          hideHlToolbar();
+          showMeaning(lookupWord(sel.text), rect, at ? at.getAttribute('lang') : '');
+          return;
+        }
+        if (e.target.closest('#hlFindBtn') && hlToolbarState.mode === 'new') {
+          const { sel } = hlToolbarState;
+          hideHlToolbar();
+          window.getSelection().removeAllRanges();
+          openBookFind(sel.text, { c: bookChapter, offset: sel.start });
           return;
         }
         if (e.target.closest('#hlNoteBtn')) {
@@ -4864,6 +5060,14 @@ Everything else can wait until you actually miss it. Starting with the basics en
           }
           if (!hlToolbar.classList.contains('hidden')) {
             hideHlToolbar();
+            return;
+          }
+          if (!meaningCard.classList.contains('hidden')) {
+            hideMeaning();
+            return;
+          }
+          if (!bookFind.classList.contains('hidden')) {
+            closeBookFind();
             return;
           }
           if (e.target && e.target.id === 'readerTagInput') {
@@ -5467,6 +5671,12 @@ Everything else can wait until you actually miss it. Starting with the basics en
       function setReaderKind(isBook) {
         readerEditBtn.classList.toggle('hidden', isBook);
         bookContentsBtn.classList.toggle('hidden', !isBook);
+        bookFindBtn.classList.add('hidden');
+        closeBookFind();
+        // On a phone the arrow alone leaves room for the time left in the chapter
+        backToLibraryBtn.querySelector('span').className = isBook ? 'hidden sm:inline' : '';
+        backToLibraryBtn.setAttribute('aria-label', 'Back to library');
+        readerStickyTitle.style.fontVariantNumeric = 'tabular-nums';
         articleFooter.classList.toggle('hidden', isBook);
         articleFooter.classList.toggle('flex', !isBook);
         bookNav.classList.add('hidden');
@@ -5506,6 +5716,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
       }
 
       function resetReaderPanels() {
+        closeBookFind();
+        hideMeaning();
         if (pageFade && pageFade.change) { // something else was opened mid-turn: drop the turn
           pageFade.anim.cancel();
           pageFade = null;
@@ -5553,6 +5765,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         applyHighlights(book);
         updateHighlightsCount(book);
         renderBookNav();
+        bookFindBtn.classList.remove('hidden');
 
         layoutBookPages();
         if (bookPages) slideToSpread(0, false);
@@ -5655,6 +5868,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
       function turnToSpread(n, animate = true) {
         hideHlToolbar();
+        hideMeaning();
         if (noteEditorState) closeNoteEditor();
         const place = (slide) => {
           slideToSpread(n, slide);
@@ -5703,6 +5917,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         if (!bookPages) return;
         const hurried = settlePageFade();
         if (!bookPages) return;
+        if (bookReturn && ++bookReturn.turns > 4) forgetReturn(); // reading on from here: this is the place now
         const n = bookPages.at + step;
         if (n >= 0 && n < bookPages.spreads) {
           if (hurried && prefs.turn === 'fade') turnToSpread(n, false);
@@ -5731,7 +5946,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const isEnd = at === spreads - 1 && !bookText.chapters[bookChapter + 1];
         const finish = document.getElementById('pageBarFinish');
         document.getElementById('pageBarChapter').textContent = bookText.chapters[bookChapter].label;
-        document.getElementById('pageBarPages').textContent = (first === last ? first : first + '–' + last) + ' of ' + columns + ' in this chapter';
+        document.getElementById('pageBarPages').textContent = (first === last ? first : first + '–' + last) + ' of ' + columns + ' in this chapter · ' + minutesLeft(at / spreads);
         document.getElementById('pageBarPercent').textContent = isEnd ? '' : Math.round(bookFraction(chapterPartInPages()) * 100) + '% of book';
         finish.textContent = currentBook.archived ? 'Back to shelf' : 'Finish book';
         finish.classList.toggle('hidden', !isEnd);
@@ -5838,6 +6053,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const y = window.scrollY;
         resetReaderPanels();
         bookChapter = -1;
+        bookFindBtn.classList.add('hidden');
         layoutBookPages();
         bookNav.classList.add('hidden');
         bookBackPill.classList.add('hidden');
@@ -5890,6 +6106,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         }
         closeFormatPopover();
         closeHighlightsPopover();
+        closeBookFind();
         hideHlToolbar();
         const n = (currentBook.highlights || []).length;
         bookContents.innerHTML = `
@@ -5912,6 +6129,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           showPassages();
           return;
         }
+        bookReturn = null;
         const first = entry && bookText.contents.find((e) => e.c === entry.c);
         showChapter(c, entry && entry.aid && entry !== first ? { aid: entry.aid } : null);
       }
@@ -5920,12 +6138,181 @@ Everything else can wait until you actually miss it. Starting with the basics en
       function followBookLink(target) {
         const c = bookText && bookText.links[target];
         if (typeof c !== 'number') return;
-        rememberBookPosition(0);
-        const pos = currentBook.pos;
-        bookReturn = pos ? { c: pos.c, block: pos.b, within: pos.w } : null;
+        rememberReturn();
         showChapter(c, { aid: target }).then(() => {
           if (bookReturn) bookBackPill.classList.remove('hidden');
         });
+      }
+
+      /* ----- Search inside the book ----- */
+      const bookFind = document.getElementById('bookFind');
+      const bookFindBtn = document.getElementById('bookFindBtn');
+      const bookFindInput = document.getElementById('bookFindInput');
+      const bookFindResults = document.getElementById('bookFindResults');
+      let bookFindFrom = null;   // how far you have read: nothing past this is shown unless you ask for the whole book
+      let bookFindScope = 'read';
+      let bookFindExact = false; // a name you selected: match it as written, as a whole word
+      let bookFindTimer = null;
+
+      function chapterText(c) {
+        if (!bookText.plain) bookText.plain = [];
+        if (typeof bookText.plain[c] !== 'string') {
+          const box = document.createElement('template');
+          box.innerHTML = bookText.chapters[c].html;
+          bookText.plain[c] = box.content.textContent;
+        }
+        return bookText.plain[c];
+      }
+
+      // Where the text on screen ends, as a position in the chapter
+      function endOfScreen() {
+        const left = readerBody.getBoundingClientRect().left;
+        const next = Array.from(bookBlocks()).find((el) => {
+          const box = el.getBoundingClientRect();
+          return bookPages ? Math.floor((box.left - left + 1) / bookPages.step) >= bookPages.at * 2 + 2 : box.top >= window.innerHeight;
+        });
+        return next ? textOffsetWithin(readerBody, next, 0) : Infinity;
+      }
+
+      function findPattern(text) {
+        const words = text.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’]/g, "['’]").replace(/["“”]/g, '["“”]').replace(/\s+/g, '\\s+');
+        return new RegExp('(^|[^\\p{L}\\p{M}\\p{N}])(' + words + ')' + (bookFindExact ? '(?![\\p{L}\\p{M}\\p{N}])' : ''), bookFindExact && isName(text) ? 'gu' : 'giu');
+      }
+
+      function runBookFind() {
+        const q = bookFindInput.value.trim();
+        bookFind.querySelectorAll('[data-find-scope]').forEach((b) => b.classList.toggle('active', b.getAttribute('data-find-scope') === bookFindScope));
+        if (q.length < 2) {
+          bookFindResults.innerHTML = '<p class="text-xs text-dim px-2.5 py-2">“Up to this page” hides anything you have not reached yet, so there are no spoilers.</p>';
+          return;
+        }
+        const re = findPattern(q);
+        const hits = [];
+        let total = 0;
+        const lastChapter = bookFindScope === 'read' ? bookFindFrom.c : bookText.chapters.length - 1;
+        for (let c = 0; c <= lastChapter; c++) {
+          const text = chapterText(c);
+          const stop = bookFindScope === 'read' && c === bookFindFrom.c ? bookFindFrom.offset : Infinity;
+          for (const m of text.matchAll(re)) {
+            const at = m.index + m[1].length;
+            if (at >= stop) break;
+            total++;
+            if (hits.length < 150) hits.push({ c, at, len: m[2].length, text });
+          }
+        }
+        let chapter = -1;
+        const tidy = (t) => escapeHtml(t.replace(/\s+/g, ' '));
+        bookFindResults.innerHTML = total ? '<p class="text-xs text-dim px-2.5 pt-1 pb-1.5">' +
+            (total === 1 ? 'Appears once' : total + ' places') + (bookFindScope === 'read' ? ' so far' : '') + ', earliest first' + (total > hits.length ? ' (showing ' + hits.length + ')' : '') + '</p>' +
+          hits.map((h) => {
+            const heading = h.c !== chapter ? '<div class="text-[11px] font-semibold uppercase tracking-wider text-dim px-2.5 pt-2.5 pb-0.5">' + escapeHtml(bookText.chapters[h.c].label) + '</div>' : '';
+            chapter = h.c;
+            const before = h.text.slice(Math.max(0, h.at - 70), h.at).replace(h.at > 70 ? /^\S*\s/ : /^/, '');
+            const after = h.text.slice(h.at + h.len, h.at + h.len + 110).replace(/\s\S*$/, '');
+            return heading + '<button type="button" class="find-hit font-reading" data-hit-chapter="' + h.c + '" data-hit-at="' + h.at + '" data-hit-len="' + h.len + '">' +
+              (h.at > 70 ? '...' : '') + tidy(before) + '<b>' + tidy(h.text.slice(h.at, h.at + h.len)) + '</b>' + tidy(after) + '...</button>';
+          }).join('')
+          : '<p class="text-sm text-sub px-2.5 py-2">' + (bookFindScope === 'read' ? 'Not mentioned before this page.' : 'Not found in this book.') + '</p>';
+        bookFindResults.scrollTop = 0;
+      }
+
+      function openBookFind(text = '', from = null) {
+        if (!currentBook || !bookText || bookChapter < 0) return;
+        closeFormatPopover();
+        closeHighlightsPopover();
+        closeBookContents();
+        hideHlToolbar();
+        hideMeaning();
+        bookFindFrom = from || { c: bookChapter, offset: endOfScreen() };
+        bookFindExact = Boolean(text);
+        bookFindScope = 'read';
+        bookFindInput.value = text.replace(/\s+/g, ' ').trim().replace(/['’]s$/, '');
+        bookFind.classList.remove('hidden');
+        bookFindBtn.classList.add('active');
+        bookFindBtn.setAttribute('aria-expanded', 'true');
+        runBookFind();
+        if (!text) bookFindInput.focus();
+      }
+
+      function closeBookFind() {
+        bookFind.classList.add('hidden');
+        bookFindBtn.classList.remove('active');
+        bookFindBtn.setAttribute('aria-expanded', 'false');
+      }
+
+      function rangeInBody(start, end) {
+        const range = document.createRange();
+        const walker = document.createTreeWalker(readerBody, NodeFilter.SHOW_TEXT);
+        let seen = 0, node, begun = false;
+        while ((node = walker.nextNode())) {
+          const len = node.data.length;
+          if (!begun && start < seen + len) { range.setStart(node, start - seen); begun = true; }
+          if (begun && end <= seen + len) { range.setEnd(node, end - seen); return range; }
+          seen += len;
+        }
+        return null;
+      }
+
+      async function goToFound(c, at, len) {
+        closeBookFind();
+        rememberReturn();
+        if (c !== bookChapter) await showChapter(c);
+        const range = rangeInBody(at, at + len);
+        if (!range) return;
+        if (bookPages) turnToSpread(spreadOf(range), false);
+        else window.scrollTo({ top: Math.max(0, window.scrollY + range.getBoundingClientRect().top - window.innerHeight * 0.35), behavior: 'instant' });
+        bookBackPill.classList.remove('hidden');
+        if (window.CSS && CSS.highlights && window.Highlight) {
+          CSS.highlights.set('steep-found', new window.Highlight(range));
+          setTimeout(() => CSS.highlights.delete('steep-found'), 2600);
+        }
+      }
+
+      // Looking something up must not lose your real place, even if you close the book from there
+      function rememberReturn() {
+        if (bookReturn && !bookBackPill.classList.contains('hidden')) return; // hopping between finds: keep the first
+        rememberBookPosition(0);
+        const pos = currentBook.pos;
+        bookReturn = pos ? { c: pos.c, block: pos.b, within: pos.w, pos: Object.assign({}, pos), turns: 0 } : null;
+      }
+
+      function forgetReturn() {
+        bookReturn = null;
+        bookBackPill.classList.add('hidden');
+      }
+
+      function restorePlaceOnClose() {
+        if (!currentBook || !bookReturn || !bookReturn.pos || bookBackPill.classList.contains('hidden')) return;
+        currentBook.pos = Object.assign({}, bookReturn.pos, { t: Date.now() });
+        if (bookPosTimer) { clearTimeout(bookPosTimer); bookPosTimer = null; }
+        saveBook(currentBook, 300);
+      }
+
+      bookFindBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (bookFind.classList.contains('hidden')) openBookFind();
+        else closeBookFind();
+      });
+      bookFindInput.addEventListener('input', () => {
+        bookFindExact = false;
+        if (bookFindTimer) clearTimeout(bookFindTimer);
+        bookFindTimer = setTimeout(runBookFind, 180);
+      });
+      bookFind.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const scope = e.target.closest('[data-find-scope]');
+        if (scope) {
+          bookFindScope = scope.getAttribute('data-find-scope');
+          runBookFind();
+          return;
+        }
+        const hit = e.target.closest('[data-hit-chapter]');
+        if (hit) goToFound(Number(hit.getAttribute('data-hit-chapter')), Number(hit.getAttribute('data-hit-at')), Number(hit.getAttribute('data-hit-len')));
+      });
+
+      function minutesLeft(done) {
+        const n = Math.max(1, Math.round(bookText.chapters[bookChapter].len * (1 - done) / 5.8 / 220));
+        return n + ' min left';
       }
 
       function deleteBook(id) {
@@ -6246,9 +6633,9 @@ Everything else can wait until you actually miss it. Starting with the basics en
       window.addEventListener('resize', refreshBookSoon);
       if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', refreshBookSoon);
       bookBackPill.addEventListener('click', () => {
-        bookBackPill.classList.add('hidden');
-        if (bookReturn) showChapter(bookReturn.c, bookReturn);
-        bookReturn = null;
+        const back = bookReturn;
+        forgetReturn();
+        if (back) showChapter(back.c, back);
       });
       readerBody.addEventListener('click', (e) => {
         if (!currentBook) return;
@@ -6280,6 +6667,12 @@ Everything else can wait until you actually miss it. Starting with the basics en
         }
       });
       document.addEventListener('keydown', (e) => {
+        // Cmd/Ctrl+F searches the whole book rather than only this chapter; pressing it again gives the browser's own search
+        if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f' && currentBook && bookText && bookChapter >= 0 && bookFind.classList.contains('hidden')) {
+          e.preventDefault();
+          openBookFind();
+          return;
+        }
         if (!currentBook || bookChapter < 0 || e.metaKey || e.ctrlKey || e.altKey || noteEditorState) return;
         if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) return;
         if (bookPages) {
@@ -6287,7 +6680,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           const turn = e.key === ' ' && !onButton ? (e.shiftKey ? -1 : 1)
             : e.shiftKey ? 0 // shift with arrows extends a selection
               : { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key] || 0;
-          if (turn && bookContents.classList.contains('hidden') && deleteModal.classList.contains('hidden')) {
+          if (turn && bookContents.classList.contains('hidden') && bookFind.classList.contains('hidden') && deleteModal.classList.contains('hidden')) {
             e.preventDefault();
             turnPage(turn);
           }
