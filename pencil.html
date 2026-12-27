@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Steep Pencil" />
+  <meta name="robots" content="noindex" />
+  <title>Steep Pencil</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <meta name="theme-color" content="#f7efdf" />
+  <style>
+    :root { --bg: #f7efdf; --fg: #2e2519; --accent: #a34a08; --stage: color-mix(in srgb, var(--bg) 95%, var(--fg));
+      --line: color-mix(in srgb, var(--bg) 84%, var(--fg)); --soft: color-mix(in srgb, var(--bg) 91%, var(--fg));
+      --dim: color-mix(in srgb, var(--bg) 32%, var(--fg));
+      --serif: "Iowan Old Style", Palatino, Georgia, serif; --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; height: 100%; background: var(--stage); color: var(--fg); font: 16px/1.5 var(--sans); }
+    button, input, textarea { font: inherit; color: inherit; }
+    button { background: none; border: 0; cursor: pointer; border-radius: 10px; touch-action: manipulation; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+    /* shelf */
+    #shelf { max-width: 720px; margin: 0 auto; padding: max(28px, env(safe-area-inset-top)) 22px 60px; }
+    #shelf a { color: var(--dim); text-decoration: none; font-size: 15px; display: inline-block; padding: 10px 0; }
+    #shelf h1 { font: 600 34px/1.15 var(--serif); margin: 16px 0 6px; }
+    #shelf .lead { color: var(--dim); margin: 0 0 24px; max-width: 34em; }
+    .primary { background: var(--fg); color: var(--bg); padding: 12px 20px; font-weight: 600; min-height: 46px; }
+    .plain { border: 1px solid var(--line); padding: 10px 16px; min-height: 44px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    #docs { list-style: none; margin: 28px 0; padding: 0; border-top: 1px solid var(--line); }
+    #docs li { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+    #docs .open { flex: 1; min-width: 0; text-align: left; padding: 16px 4px; border-radius: 0; }
+    #docs .name { font: 600 19px/1.3 var(--serif); display: block; overflow-wrap: anywhere; }
+    #docs .meta { color: var(--dim); font-size: 14px; }
+    .icon { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+    .small { font-size: 14px; color: var(--dim); }
+
+    /* reader */
+    #reader { position: fixed; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    #stage { position: absolute; inset: 0; touch-action: none; overflow: hidden; cursor: crosshair; }
+    #zoomer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+    .sheet { position: absolute; left: 0; top: 0; transition: opacity .28s ease; }
+    .paper { position: absolute; background: var(--bg); box-shadow: 0 1px 10px rgba(0,0,0,.09); overflow: hidden; isolation: isolate; }
+    .paper canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .paper canvas.marks { mix-blend-mode: multiply; }
+    .dark .paper canvas.marks { mix-blend-mode: screen; }
+    .bar { position: absolute; left: 0; right: 0; background: var(--bg); display: flex; align-items: center; gap: 2px; z-index: 5; transition: opacity .2s; }
+    #top { top: 0; padding: env(safe-area-inset-top) 8px 0; border-bottom: 1px solid var(--line); min-height: 52px; }
+    #bottom { bottom: 0; padding: 0 8px env(safe-area-inset-bottom); border-top: 1px solid var(--line); min-height: 48px; }
+    .bare .bar { opacity: 0; pointer-events: none; visibility: hidden; }
+    #title { flex: 1; min-width: 0; font: 600 16px/1.2 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; }
+    .icon[aria-pressed="true"] { background: var(--soft); box-shadow: inset 0 -3px 0 var(--accent); }
+    .icon:disabled { opacity: .3; }
+    #colours { display: flex; }
+    .dot { width: 36px; height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+    .dot i { width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(128,128,128,.5); }
+    .dot[aria-pressed="true"] i { box-shadow: 0 0 0 2.5px var(--bg), 0 0 0 4.5px var(--fg); }
+    #size i { border-radius: 50%; background: currentColor; }
+    #seek { flex: 1; accent-color: var(--accent); height: 44px; margin: 0 8px; min-width: 0; }
+    #where { font-size: 14px; font-variant-numeric: tabular-nums; min-width: 84px; text-align: center; }
+    .pop { position: absolute; z-index: 10; background: var(--bg); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 14px 40px rgba(0,0,0,.2); padding: 14px; user-select: text; -webkit-user-select: text; }
+    #papers { right: 10px; top: calc(60px + env(safe-area-inset-top)); width: 292px; max-width: calc(100vw - 20px); }
+    #papers .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    #papers .grid button { height: 56px; border: 1px solid var(--line); font-size: 14px; }
+    #papers .grid button[aria-pressed="true"] { outline: 2.5px solid var(--accent); outline-offset: 1px; }
+    #papers label { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 15px; min-height: 44px; }
+    #papers input { width: 56px; height: 36px; border: 1px solid var(--line); border-radius: 8px; background: none; padding: 2px; }
+    #noteBox { left: 50%; transform: translateX(-50%); top: calc(64px + env(safe-area-inset-top)); width: min(520px, calc(100vw - 20px)); }
+    #noteBox blockquote { margin: 0 0 10px; font: 16px/1.45 var(--serif); max-height: 7.3em; overflow: auto; }
+    #noteBox textarea { width: 100%; min-height: 96px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--soft); resize: vertical; }
+    #noteBox .row { margin-top: 8px; gap: 2px; }
+    .grow { flex: 1; }
+    #side { position: absolute; z-index: 8; right: 0; top: 0; bottom: 0; width: min(400px, 100vw); background: var(--bg); border-left: 1px solid var(--line); box-shadow: -10px 0 40px rgba(0,0,0,.14); display: flex; flex-direction: column; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+    #side header { display: flex; align-items: center; padding: 4px 6px 4px 18px; font: 600 19px var(--serif); }
+    #list { flex: 1; overflow: auto; padding: 0 18px; -webkit-overflow-scrolling: touch; }
+    #list button { display: block; width: 100%; text-align: left; padding: 12px 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+    #list .q { display: block; font: 16px/1.45 var(--serif); padding-left: 12px; border-left: 4px solid var(--c); }
+    #list .n { display: block; margin-top: 6px; white-space: pre-wrap; font-size: 15px; }
+    #list .p { font-size: 13px; color: var(--dim); display: block; margin-bottom: 4px; }
+    #side footer { padding: 12px 18px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    #side footer .wide { grid-column: 1 / -1; }
+    #toast { position: fixed; left: 50%; bottom: calc(66px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 18px; border-radius: 22px; font-size: 15px; z-index: 30; max-width: calc(100vw - 32px); width: max-content; }
+    @media (max-width: 700px) {
+      #top { flex-wrap: wrap; } #title { order: -1; } #back { order: -2; } #paperBtn { order: -1; } #sideBtn { order: -1; }
+      #top::after { content: ""; order: 0; flex-basis: 100%; height: 0; } #top > .tool { order: 1; } #spread { display: none; }
+      .dot { width: 30px; } #top .tool.icon { width: 38px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .sheet, .bar { transition: none; } }
+  </style>
+</head>
+<body>
+  <main id="shelf">
+    <a href="./">‹ Steep</a>
+    <h1>Read with a pencil</h1>
+    <p class="lead">Your PDFs and everything you mark on them stay on this device. Nothing is uploaded.</p>
+    <div class="row">
+      <button class="primary" id="add">Add a PDF</button>
+      <input type="file" id="file" accept="application/pdf,.pdf" multiple hidden />
+    </div>
+    <ul id="docs"></ul>
+    <div class="row" id="backupRow">
+      <button class="plain" id="backup">Back up everything</button>
+      <button class="plain" id="restore">Restore a backup</button>
+      <input type="file" id="restoreFile" accept=".zip,application/zip" hidden />
+    </div>
+    <p class="small">Clearing Safari's website data would erase this shelf, so save a backup to Files now and then.</p>
+  </main>
+
+  <div id="reader" hidden>
+    <div id="stage"><div id="zoomer"></div></div>
+
+    <div class="bar" id="top">
+      <button class="icon" id="back" aria-label="Back to shelf"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div id="title"></div>
+      <button class="icon tool" data-tool="pen" aria-label="Pen"><svg viewBox="0 0 24 24"><path d="M4 20l1.2-4.6L16.6 4a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z"/><path d="M14.5 6.1l3.4 3.4"/></svg></button>
+      <button class="icon tool" data-tool="hl" aria-label="Highlighter"><svg viewBox="0 0 24 24"><path d="M9 14l-2 2v3h3l2-2"/><path d="M9 14l8.5-9.5 3 3L12 17z"/><path d="M3 21h9"/></svg></button>
+      <button class="icon tool" data-tool="erase" aria-label="Eraser"><svg viewBox="0 0 24 24"><path d="M8 20l-4.5-4.5a2 2 0 0 1 0-2.8l8.7-8.7a2 2 0 0 1 2.8 0l5 5a2 2 0 0 1 0 2.8L12 20z"/><path d="M8.5 7.8l7.7 7.7M8 20h12"/></svg></button>
+      <div id="colours" class="tool"></div>
+      <button class="icon tool" id="size" aria-label="Pen thickness"><i></i></button>
+      <button class="icon tool" id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M8 5L4 9l4 4"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+      <button class="icon tool" id="redo" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="M16 5l4 4-4 4"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+      <button class="icon" id="paperBtn" aria-label="Page colour"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg></button>
+      <button class="icon" id="sideBtn" aria-label="Highlights and notes"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h8"/></svg></button>
+    </div>
+
+    <div class="bar" id="bottom">
+      <button class="icon" id="prev" aria-label="Previous page"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <input type="range" id="seek" min="1" value="1" aria-label="Go to page" />
+      <span id="where"></span>
+      <button class="icon" id="spread" aria-label="Two pages side by side"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="8.5" height="14" rx="1"/><rect x="12.5" y="5" width="8.5" height="14" rx="1"/></svg></button>
+      <button class="icon" id="next" aria-label="Next page"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+
+    <div class="pop" id="papers" hidden>
+      <div class="grid"></div>
+      <label>Any other colour <input type="color" id="custom" value="#e4ecdf" /></label>
+    </div>
+
+    <div class="pop" id="noteBox" role="dialog" aria-label="Highlight note" hidden>
+      <blockquote></blockquote>
+      <textarea placeholder="Your note" aria-label="Your note"></textarea>
+      <div class="row"><span id="noteColours" class="row" style="margin:0"></span><span class="grow"></span>
+        <button class="plain" id="noteDelete">Remove</button>&nbsp;<button class="primary" id="noteDone">Done</button></div>
+    </div>
+
+    <aside id="side" hidden aria-label="Highlights and notes">
+      <header><span class="grow">Highlights and notes</span><button class="icon" id="sideClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+      <div id="list"></div>
+      <footer>
+        <button class="primary wide" id="mdShare">Export highlights (.md)</button>
+        <button class="plain" id="mdCopy">Copy as text</button>
+        <button class="plain" id="pdfOut">Marked PDF</button>
+      </footer>
+    </aside>
+  </div>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="pencil.js"></script>
+</body>
+</html>
