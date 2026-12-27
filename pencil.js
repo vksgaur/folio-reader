@@ -1,5 +1,7 @@
-// Steep Pencil: read text PDFs with Apple Pencil. Everything is stored in this browser (IndexedDB "steep_pencil").
+// Steep Pencil: read PDFs and Steep's EPUB books with Apple Pencil. PDFs, their marks and all handwriting are stored in
+// this browser (IndexedDB "steep_pencil"). Highlights in EPUB books go into Steep's own shelf, see pencil-book.js.
 import * as pdfjs from './vendor/pdfjs/pdf.min.mjs';
+import * as B from './pencil-book.js';
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
 const $ = (s) => document.querySelector(s);
@@ -40,7 +42,7 @@ const WIDTHS = [1.1, 1.8, 3];
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const luma = ([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b;
 
-const prefs = Object.assign({ paper: 'Cream', custom: '#e4ecdf', tool: 'pen', ink: 'ink', hl: 'yellow', width: 1, two: false },
+const prefs = Object.assign({ paper: 'Cream', custom: '#e4ecdf', tool: 'pen', ink: 'ink', hl: 'yellow', width: 1, two: false, size: 2 },
   (() => { try { return JSON.parse(localStorage.getItem('steep_pencil_prefs')) || {}; } catch { return {}; } })());
 function savePrefs() { try { localStorage.setItem('steep_pencil_prefs', JSON.stringify(prefs)); } catch { /* private mode */ } }
 let paper, ink, dark;
@@ -58,9 +60,18 @@ const tone = (pair) => pair[dark ? 1 : 0];
 
 /* ---------- shelf ---------- */
 async function drawShelf() {
-  const [docs, marks] = await Promise.all([all('docs'), all('marks')]);
+  const [docs, marks, books] = await Promise.all([all('docs'), all('marks'), B.shelf().catch(() => [])]);
   const by = new Map(marks.map((m) => [m.id, m.items]));
   docs.sort((a, b) => b.opened - a.opened);
+  books.sort((a, b) => (a.archived - b.archived) || (((b.pos || {}).t || b.savedAt) - ((a.pos || {}).t || a.savedAt)));
+  $('#books').replaceChildren(...books.map((b) => {
+    const n = b.highlights.length, p = Math.round(((b.pos || {}).p || 0) * 100);
+    const thumb = el('span', { className: 'thumb' }); if (/^data:image\//.test(b.cover || '')) thumb.append(el('img', { src: b.cover, alt: '' }));
+    return el('li', {}, el('button', { className: 'open', onclick: () => openDoc(b.id) }, thumb, el('span', { className: 'words' },
+      el('span', { className: 'name', textContent: b.title }),
+      el('span', { className: 'meta', textContent: [b.author, b.archived ? 'Finished' : p ? `${p}% read` : 'Not started', n && `${n} highlight${n > 1 ? 's' : ''}`].filter(Boolean).join(' · ') }))));
+  }));
+  $('#booksPart').hidden = !books.length; $('#docsPart').hidden = !docs.length;
   $('#docs').replaceChildren(...docs.map((d) => {
     const n = (by.get(d.id) || []).filter((m) => m.type === 'hl').length;
     const open = el('button', { className: 'open', onclick: () => openDoc(d.id) },
@@ -74,7 +85,7 @@ async function drawShelf() {
     };
     return el('li', {}, open, del);
   }));
-  $('#backup').hidden = !docs.length;
+  $('#backup').hidden = !docs.length && !marks.length;
 }
 const loadPdf = (data) => {
   const task = pdfjs.getDocument({ data, isEvalSupported: false, standardFontDataUrl: new URL('./vendor/pdfjs/standard_fonts/', import.meta.url).href });
@@ -88,6 +99,7 @@ async function addFiles(files) {
     try {
       toast(`Adding ${f.name}…`);
       const buf = await f.arrayBuffer();
+      if (/\.epub$/i.test(f.name) || f.type === 'application/epub+zip') { await new Promise((ok) => setTimeout(ok, 30)); last = (await B.addEpub(buf)).id; continue; }
       const id = await digest(buf);
       if (!(await get('docs', id))) {
         const p = await loadPdf(new Uint8Array(buf.slice(0)));
@@ -98,35 +110,66 @@ async function addFiles(files) {
       last = id;
     } catch (e) {
       console.error(e);
-      toast(e && e.name === 'QuotaExceededError' ? 'There is not enough free space for this PDF.' : `${f.name} could not be opened as a PDF.`);
+      toast(e && e.name === 'QuotaExceededError' ? 'There is not enough free space for this PDF.' : /\.epub$/i.test(f.name) ? e.message : `${f.name} could not be opened as a PDF.`);
     }
   }
   if (last) { navigator.storage?.persist?.().catch(() => {}); if (files.length === 1) await openDoc(last); else { $('#toast').hidden = true; drawShelf(); } }
 }
 
 /* ---------- document ---------- */
-let pdf, meta, items = [], undo = [], redo = [], left = 1;
+let pdf, bk = null, fromSteep = false; // bk: the open EPUB as { book, layout }, or null for a PDF
+let meta, items = [], undo = [], redo = [], left = 1;
 let zoom = 1, ox = 0, oy = 0, sheet = null, showing = 0;
 const pageInfo = new Map(); // n -> {w, h, vp, words}
 const rendered = new Map(); // key -> canvas
 
 async function openDoc(id) {
   try {
+    if (/^bk-/.test(id)) return await openBook(id);
     const [m, f, k] = await Promise.all([get('docs', id), get('files', id), get('marks', id)]);
     pdf = await loadPdf(new Uint8Array(f.data.slice(0)));
     meta = m; items = k ? k.items : []; undo = []; redo = [];
     pageInfo.clear(); dropRendered();
     meta.opened = Date.now(); put('docs', meta);
-    $('#shelf').hidden = true; $('#reader').hidden = false; $('#toast').hidden = true;
-    $('#title').textContent = meta.name; $('#seek').max = meta.pages;
-    zoom = 1; bare(false); drawTools();
+    enter();
     await go(meta.page);
-  } catch (e) { console.error(e); toast('This PDF could not be opened.'); }
+  } catch (e) { console.error(e); toast(e.plain || 'This file could not be opened.'); }
+}
+function enter() {
+  $('#shelf').hidden = true; $('#reader').hidden = false; $('#toast').hidden = true;
+  $('#title').textContent = meta.name; $('#seek').max = meta.pages; $('#pdfOut').hidden = $('#textRow').hidden = false;
+  $(bk ? '#pdfOut' : '#textRow').hidden = true; $('#tabs').hidden = !bk; $('#returnPill').hidden = true; tab = 'marks';
+  zoom = 1; bare(false); drawTools();
+}
+async function openBook(id) {
+  const [book, row, k] = await Promise.all([B.getBook(id), B.getFile(id), get('marks', id)]);
+  if (!book || !row || row.hash !== book.file.hash) throw Object.assign(new Error('No file'), { plain: 'This book is not on this device yet. Open it once in Steep to download it, then come back.' });
+  toast('Setting the pages…');
+  const layout = new B.BookLayout(book, row, $('#measure'));
+  if (/[\u0900-\u097f]/.test(layout.chapters.map((c) => c.html.slice(0, 3000)).join(''))) await Promise.all([400, 700].map((w) => document.fonts.load(`${w} 16px "Steep Devanagari Serif"`, 'अ').catch(() => {})));
+  layout.setSize(B.SIZES[prefs.size]);
+  await layout.count((f) => toast(`Setting the pages… ${Math.round(f * 100)}%`));
+  bk = { book, layout }; pdf = null; undo = []; redo = []; pageInfo.clear();
+  items = (k ? k.items : []).concat((book.highlights || []).map(fromSteepHl));
+  meta = { id, name: book.title, pages: layout.pages, page: 0 };
+  const pos = book.pos; let n = 1;
+  if (pos && layout.chapters[pos.c]) n = layout.page(pos.c, await layout.find(pos.c, pos));
+  enter(); await go(n);
+}
+// A highlight from Steep's shelf, in the shape the drawing code uses. "src" stays Steep's own record.
+const fromSteepHl = (h) => ({ id: h.id, type: 'hl', ch: h.chapter, c: HLS[h.color] ? h.color : 'yellow', note: h.note || '', text: h.text, src: h });
+async function resize(d) {
+  const i = clamp(prefs.size + d, 0, B.SIZES.length - 1); if (i === prefs.size) return;
+  prefs.size = i; savePrefs(); const p = sheet.papers[0], { c } = p.info, w = p.info.words[0], l = bk.layout;
+  toast('Setting the pages…'); l.setSize(B.SIZES[i]); await l.count();
+  meta.pages = l.pages; $('#seek').max = l.pages; pageInfo.clear(); $('#returnPill').hidden = true;
+  await go(l.page(c, w ? await l.find(c, { off: w.s }) : 0), true); $('#toast').hidden = true;
 }
 async function closeDoc() {
-  await saveNow(); showing++;
-  sheet?.remove(); sheet = null; dropRendered(); pdf?.destroy(); pdf = null;
-  $('#reader').hidden = true; $('#shelf').hidden = false; closePops(); $('#side').hidden = true;
+  closePops(); await saveNow(); await flushPos(); showing++;
+  sheet?.remove(); sheet = null; dropRendered(); pdf?.destroy(); pdf = null; bk?.layout.destroy(); const id = meta.id, book = bk; bk = null; meta = null;
+  if (book && fromSteep) { location.href = `./#read=${id}`; return; }
+  $('#reader').hidden = true; $('#shelf').hidden = false; $('#side').hidden = true;
   drawShelf();
 }
 let saveTimer, dirty = false;
@@ -135,31 +178,64 @@ async function saveNow() {
   clearTimeout(saveTimer);
   if (!dirty || !meta) return;
   dirty = false;
-  try { await put('marks', { id: meta.id, items, updated: Date.now() }); }
+  try { await put('marks', { id: meta.id, items: bk ? items.filter((i) => i.type !== 'hl') : items, updated: Date.now() }); }
   catch (e) { dirty = true; console.error(e); toast('Your last marks could not be saved. Free some space on the iPad.'); }
 }
-addEventListener('pagehide', saveNow);
-document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+addEventListener('pagehide', () => { saveNow(); flushPos(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { saveNow(); flushPos(); } });
 
 // One edit = things added and things removed; undo swaps them back.
 function edit(add, del, record = true) {
   const gone = new Set(del.map((i) => i.id));
   items = items.filter((i) => !gone.has(i.id)).concat(add);
   if (record) { undo.push({ add, del }); redo = []; }
+  if (bk) toSteep(add, del);
   changed(); drawMarksAll();
 }
-function step(from, to, dir) {
+// Carry a change into Steep's own list of highlights
+function toSteep(add, del) {
+  const b = bk.book, now = Date.now(), kept = new Set(add.map((i) => i.id)), hls = (l) => l.filter((i) => i.type === 'hl');
+  if (!hls(add).length && !hls(del).length) return;
+  for (const d of hls(del)) if (!kept.has(d.id)) { b.highlights = b.highlights.filter((h) => h.id !== d.id); b.removed = { ...b.removed, [d.id]: 1 }; }
+  for (const a of hls(add)) {
+    if (b.removed?.[a.id]) a.id = `hl-${now}-${uid().slice(-5)}`; // Steep never brings back a removed id, so undo gives it a new one
+    const h = { ...a.src, id: a.id, color: a.c, updatedAt: now };
+    if ((h.note || '') !== a.note) { if (a.note) h.note = a.note; else delete h.note; h.noteUpdatedAt = now; }
+    a.src = h; const at = b.highlights.findIndex((x) => x.id === a.id);
+    b.highlights = at < 0 ? b.highlights.concat(h) : b.highlights.map((x) => (x.id === a.id ? h : x));
+  }
+  B.saveBook(b).catch(() => toast('Your last highlight could not be saved. Free some space on the iPad.'));
+}
+let posTimer = 0;
+function rememberPos() {
+  const p = sheet.papers[0]; if (!p.flow) return;
+  bk.book.pos = bk.layout.position(p.flow, p.info.c, p.info.k);
+  clearTimeout(posTimer); posTimer = setTimeout(flushPos, 800);
+}
+async function flushPos() { if (!posTimer || !bk) return; clearTimeout(posTimer); posTimer = 0; await B.saveBook(bk.book).catch(() => {}); }
+async function step(from, to, dir) {
   const op = from.pop(); if (!op) return;
   to.push(op);
   if (dir < 0) edit(op.del, op.add, false); else edit(op.add, op.del, false);
-  const p = (op.add[0] || op.del[0]).page;
+  const p = await pageOf(op.add[0] || op.del[0]);
   if (!visible().includes(p)) go(p);
+}
+async function pageOf(i) {
+  if (!bk) return i.page;
+  const l = bk.layout; if (typeof i.ch !== 'number') return left;
+  if (i.type !== 'hl') return l.page(i.ch, i.at === null ? i.k : await l.find(i.ch, { off: i.at }));
+  const spot = i.L || B.locate((await l.prepare(i.ch)).text, i.src);
+  return spot ? l.page(i.ch, await l.find(i.ch, { off: spot.start })) : left;
 }
 
 /* ---------- page text: every word with its place on the page ---------- */
 const meter = document.createElement('canvas').getContext('2d');
 async function info(n) {
   if (pageInfo.has(n)) return pageInfo.get(n);
+  if (bk) {
+    const at = bk.layout.at(n), i = { ...at, w: B.PAGE.w, h: B.PAGE.h, words: [], full: (await bk.layout.prepare(at.c)).text, ready: Promise.resolve() };
+    pageInfo.set(n, i); return i;
+  }
   const page = await pdf.getPage(n), vp = page.getViewport({ scale: 1 });
   const i = { page, vp, w: vp.width, h: vp.height, words: [] };
   pageInfo.set(n, i);
@@ -199,7 +275,7 @@ function wordAt(words, x, y, strict) {
     const dx = Math.max(r[0] - x, 0, x - r[2]), dy = Math.max(r[1] - y, 0, y - r[3]);
     const d = dx + dy * 6;
     if (d < bd) { bd = d; best = i; }
-    if (strict && i === best) wordAt.near = bd < (r[3] - r[1]) * 1.6;
+    if (strict && i === best) wordAt.near = dy < (r[3] - r[1]) * 0.8 && dx < (r[3] - r[1]) * 2.5;
   }));
   return best;
 }
@@ -260,7 +336,8 @@ async function go(n, keep) {
   $('#seek').value = left;
   $('#where').textContent = `${ns.join('–')} of ${meta.pages}`;
   $('#prev').disabled = left <= 1; $('#next').disabled = ns[ns.length - 1] >= meta.pages;
-  if (meta.page !== left) { meta.page = left; put('docs', meta).catch(() => {}); }
+  const moved = meta.page !== left;
+  if (moved) { meta.page = left; if (!bk) put('docs', meta).catch(() => {}); }
 
   const infos = await Promise.all(ns.map(info));
   if (my !== showing) return;
@@ -281,13 +358,22 @@ async function go(n, keep) {
     const marks = el('canvas', { className: 'marks', width: Math.round(w * markDens), height: Math.round(h * markDens) });
     return Object.assign(div, { n: ns[k], info: i, marks, px: Math.round(w * dens), unit: (w * markDens) / i.w });
   });
-  const canv = await Promise.all(papers.map((p) => render(p.n, p.px)));
+  const canv = await Promise.all(papers.map((p) => (bk ? bk.layout.flow(p.info.c) : render(p.n, p.px))));
   if (my !== showing) return;
-  papers.forEach((p, k) => { p.append(canv[k], p.marks); });
+  papers.forEach((p, k) => {
+    if (!bk) return p.append(canv[k], p.marks);
+    const leaf = el('div', { className: 'leaf' }, canv[k]); leaf.style.transform = `scale(${s})`;
+    canv[k].style.transform = `translateX(${-p.info.k * B.PAGE.w}px)`; p.flow = canv[k]; p.append(leaf, p.marks);
+  });
   next.papers = papers; next.append(...papers);
   const old = sheet; sheet = next;
-  papers.forEach((p) => { drawMarks(p); p.info.ready.then(() => { if (sheet === next && !live) drawMarks(p); }); });
   $('#zoomer').append(next);
+  if (bk) {
+    for (const p of papers) p.info.words = await bk.layout.words(p.flow, p.info.c, p.info.k);
+    if (B.BookLayout.pagesIn(papers[0].flow) !== bk.layout.counts[papers[0].info.c] && !bk.layout.distrust) recount(papers[0].info);
+    if (moved && sheet === next) rememberPos();
+  }
+  papers.forEach((p) => { drawMarks(p); p.info.ready.then(() => { if (sheet === next && !live) drawMarks(p); }); });
   if (old && !keep) {
     next.style.opacity = 0; next.getBoundingClientRect(); next.style.opacity = 1;
     if (zoom > 1) oy = 0;
@@ -296,7 +382,12 @@ async function go(n, keep) {
   place();
   // Get the next page ready so that turning is immediate.
   const ahead = ns[ns.length - 1] + 1;
-  if (!keep) setTimeout(() => { if (my === showing && pdf && ahead <= meta.pages) render(ahead, papers[0].px).catch(() => {}); }, 350);
+  if (!keep) setTimeout(() => { if (my !== showing || ahead > meta?.pages) return; if (bk) info(ahead); else if (pdf) render(ahead, papers[0].px).catch(() => {}); }, 350);
+}
+// Saved page counts can be out of date after an iPad update: count again and stay at the same words
+async function recount(at) {
+  const l = bk.layout; l.distrust = true; await l.count(); if (!bk) return;
+  meta.pages = l.pages; $('#seek').max = l.pages; pageInfo.clear(); go(l.page(at.c, at.k), true);
 }
 function discard(s) { s.papers.forEach((p) => { p.marks.width = p.marks.height = 0; }); s.remove(); }
 const turn = (d) => { const n = left + d * (two() ? 2 : 1); if (n >= 1 && n <= meta.pages) { closePops(); go(n); } };
@@ -306,17 +397,33 @@ function place() {
 }
 function zoomTo(z, cx, cy) { z = clamp(z, 1, 5); ox = cx - ((cx - ox) * z) / zoom; oy = cy - ((cy - oy) * z) / zoom; zoom = z; place(); }
 let sharpTimer;
-const sharpen = () => { clearTimeout(sharpTimer); sharpTimer = setTimeout(() => { if (pdf && !live) go(left, true); else if (pdf) sharpen(); }, 250); };
+const sharpen = () => { clearTimeout(sharpTimer); sharpTimer = setTimeout(() => { if (!meta) return; if (!live) go(left, true); else sharpen(); }, 250); };
 
 /* ---------- marks ---------- */
 // Notes are flagged in the left margin, clear of the text.
 const marginX = (i) => Math.max(5, Math.min(i.w, ...i.words.map((w) => w.r[0][0])) - 10);
+// What to draw on one paper. In a book, marks belong to words, so their place on the page is worked out here.
+function viewsOn(p, extra) {
+  if (!bk) return items.filter((i) => i.page === p.n).concat(extra || []);
+  const { c, k, words, full } = p.info, out = [];
+  for (const i of extra ? items.concat(extra) : items) {
+    if (i.ch !== c) continue;
+    if (i.type === 'hl') {
+      const L = (i.L ||= B.locate(full, i.src) || { start: -1, end: -1 });
+      const a = words.findIndex((w) => w.e > L.start); let b = words.length - 1; while (b >= 0 && words[b].s >= L.end) b--;
+      if (L.start >= 0 && a >= 0 && a <= b) out.push({ ...i, ref: i, rects: span(words, a, b).rects, note: L.start >= words[a].s || a > 0 ? i.note : '' });
+    } else {
+      const w = i.at === null ? i.k === k && { r: [[0, 0]] } : words.find((x) => x.s === i.at); if (!w) continue;
+      const dy = w.r[0][1]; out.push({ ...i, ref: i, pts: i.pts.map((v, j) => (j % 3 === 1 ? v + dy : v)) });
+    }
+  }
+  return out;
+}
 function drawMarks(p, preview) {
   const ctx = p.marks.getContext('2d');
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, p.marks.width, p.marks.height);
   ctx.setTransform(p.unit, 0, 0, p.unit, 0, 0);
-  const mine = items.filter((i) => i.page === p.n);
-  if (preview) mine.push(preview);
+  const mine = viewsOn(p, preview);
   for (const h of mine) if (h.type === 'hl') {
     ctx.fillStyle = tone(HLS[h.c]);
     for (const r of h.rects) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(r[0] - 1.5, r[1], r[2] - r[0] + 3, r[3] - r[1], 2) : ctx.rect(r[0] - 1.5, r[1], r[2] - r[0] + 3, r[3] - r[1]); ctx.fill(); }
@@ -344,8 +451,7 @@ function drawStroke(ctx, s, from, end) {
   }
 }
 function hits(p, x, y, rad) {
-  return items.filter((s) => {
-    if (s.page !== p.n) return false;
+  return viewsOn(p).filter((s) => {
     if (s.type === 'hl') return s.rects.some((r) => x >= r[0] - 2 && x <= r[2] + 2 && y >= r[1] && y <= r[3]);
     const q = s.pts, R = rad + s.w / 2;
     if (q.length === 3) return Math.hypot(q[0] - x, q[1] - y) < R + 1;
@@ -355,7 +461,7 @@ function hits(p, x, y, rad) {
       if (Math.hypot(ax + t * dx - x, ay + t * dy - y) < R) return true;
     }
     return false;
-  });
+  }).map((v) => v.ref || v);
 }
 
 /* ---------- Pencil and fingers ---------- */
@@ -386,7 +492,7 @@ stage.addEventListener('pointerdown', (e) => {
   else {
     wordAt.near = false;
     const a = wordAt(p.info.words, x, y, true);
-    if (a >= 0 && wordAt.near) live.a = live.b = a;
+    if (a >= 0 && wordAt.near) { live.a = live.b = a; live.q = p; }
     else { live.s = { id: uid(), type: 'marker', page: p.n, c: prefs.hl, w: 12, pts: [] }; addPoint(x, y, 0.5); }
   }
 });
@@ -414,29 +520,57 @@ stage.addEventListener('pointermove', (e) => {
     const [x, y] = local(p, ev);
     if (live.s) addPoint(x, y, live.s.type === 'marker' ? 0.5 : ev.pressure || e.pressure || 0.3);
     else if (live.tool === 'erase') rub(x, y);
-    else live.b = wordAt(p.info.words, x, y);
+    else {
+      // In a book a highlight can run on to the facing page
+      const q = bk && paperAt(ev.clientX, ev.clientY), over = q && q !== p && q.info.c === p.info.c && q.info.words.length ? q : p;
+      const box = over.getBoundingClientRect();
+      live.q = over; live.b = over === p ? wordAt(p.info.words, x, y) : wordAt(over.info.words, ((ev.clientX - box.left) / box.width) * over.info.w, ((ev.clientY - box.top) / box.height) * over.info.h);
+    }
   }
   if (live.s) {
     if (live.s.pts.length / 3 > before) { const ctx = p.marks.getContext('2d'); ctx.setTransform(p.unit, 0, 0, p.unit, 0, 0); drawStroke(ctx, live.s, before, false); }
   } else if (live.tool === 'hl' && live.moved && !live.raf) {
-    live.raf = requestAnimationFrame(() => { if (!live) return; live.raf = 0; drawMarks(live.p, { type: 'hl', c: prefs.hl, ...span(live.p.info.words, Math.min(live.a, live.b), Math.max(live.a, live.b)) }); });
+    live.raf = requestAnimationFrame(() => { if (!live) return; live.raf = 0; if (bk) { const t = { id: 'live', type: 'hl', ch: live.p.info.c, c: prefs.hl, L: reach(live) }; sheet.papers.forEach((p2) => drawMarks(p2, t)); return; } drawMarks(live.p, { type: 'hl', c: prefs.hl, ...span(live.p.info.words, Math.min(live.a, live.b), Math.max(live.a, live.b)) }); });
   }
 });
+const reach = (l) => { const a = l.p.info.words[l.a], b = l.q.info.words[l.b]; return { start: Math.min(a.s, b.s), end: Math.max(a.e, b.e) }; };
+let lastInk = null;
 function penUp(e) {
   if (!live || e.pointerId !== live.id) return;
   penAt = performance.now();
   const l = live; live = null; cancelAnimationFrame(l.raf);
-  if (l.s) return edit([l.s], []);
-  if (l.tool === 'erase') { if (l.del.length) { undo.push({ add: [], del: l.del }); redo = []; changed(); } return; }
+  if (l.s) { if (bk) anchor(l); return edit([l.s], []); }
+  if (l.tool === 'erase') { if (l.del.length) { undo.push({ add: [], del: l.del }); redo = []; if (bk) toSteep([], l.del); changed(); } return; }
   const r = l.p.getBoundingClientRect(), x = ((l.x0 - r.left) / r.width) * l.p.info.w, y = ((l.y0 - r.top) / r.height) * l.p.info.h;
   const on = !l.moved && hits(l.p, x, y, 0).find((i) => i.type === 'hl');
   if (on) { openNote(on); return; }
+  if (bk) return keepInBook(l);
   // A new highlight that touches an old one grows it, and keeps its note.
   let a = Math.min(l.a, l.b), b = Math.max(l.a, l.b);
   const merged = items.filter((i) => i.type === 'hl' && i.page === l.p.n && i.a <= b && i.b >= a);
   merged.forEach((m) => { a = Math.min(a, m.a); b = Math.max(b, m.b); });
   const note = merged.map((m) => m.note).filter(Boolean).join('\n');
   edit([{ id: uid(), type: 'hl', page: l.p.n, c: prefs.hl, note, at: Date.now(), ...span(l.p.info.words, a, b) }], merged);
+}
+// Handwriting in a book is tied to the nearest word. Strokes written together share one word, so letters never drift apart.
+function anchor(l) {
+  const s = l.s, { c, k, words } = l.p.info, now = performance.now(), near = lastInk && lastInk.n === l.p.n && now - lastInk.t < 2500 && Math.abs(lastInk.y - s.pts[1]) < 90;
+  let w = near ? words.find((x) => x.s === lastInk.at) : null;
+  if (!w) w = words[wordAt(words, s.pts[0], s.pts[1])] || null;
+  s.ch = c; delete s.page; s.at = w ? w.s : null; if (!w) s.k = k;
+  lastInk = { n: l.p.n, t: now, y: s.pts[1], at: s.at };
+  const dy = w ? w.r[0][1] : 0; s.pts = s.pts.map((v, i) => (i % 3 === 1 ? Math.round((v - dy) * 100) / 100 : v));
+}
+function keepInBook(l) {
+  let { start, end } = reach(l); const { c, full } = l.p.info, now = Date.now();
+  const first = sheet.papers.some((p) => p.info.c === c && p.info.words[0]?.s === start), last = sheet.papers.some((p) => p.info.c === c && p.info.words.at(-1)?.e === end);
+  const blank = (a, b) => a <= b && !full.slice(a, b).trim();
+  // Joins highlights it touches, and one that stopped at the page edge just before or after it
+  const merged = items.filter((i) => { if (i.type !== 'hl' || i.ch !== c) return false; const L = (i.L ||= B.locate(full, i.src) || { start: -1, end: -1 }); return L.start >= 0 && ((L.start < end && L.end > start) || (first && blank(L.end, start)) || (last && blank(end, L.start))); });
+  merged.forEach((m) => { start = Math.min(start, m.L.start); end = Math.max(end, m.L.end); });
+  const note = merged.map((m) => m.note).filter(Boolean).join('\n'), id = `hl-${now}-${uid().slice(-5)}`;
+  const src = { id, text: full.slice(start, end), prefix: full.slice(Math.max(0, start - 32), start), suffix: full.slice(end, end + 32), start, color: prefs.hl, createdAt: now, updatedAt: now, chapter: c, chapterTitle: bk.layout.chapters[c].label };
+  edit([{ ...fromSteepHl(src), note, L: { start, end } }], merged);
 }
 stage.addEventListener('pointerup', (e) => (e.pointerType === 'touch' ? fingerUp(e) : penUp(e)));
 stage.addEventListener('pointercancel', (e) => (e.pointerType === 'touch' ? fingerUp(e, true) : penUp(e)));
@@ -470,10 +604,18 @@ function fingerUp(e, cancelled) {
     if (dt > 350 || performance.now() - penAt < 900) return;
     const p = paperAt(f.x, f.y);
     if (p) { const [x, y] = local(p, { clientX: f.x, clientY: f.y }), h = hits(p, x, y, 0).find((i) => i.type === 'hl'); if (h) return openNote(h); }
+    const link = bk && document.elementsFromPoint(f.x, f.y).find((n) => n.closest?.('.flow'))?.closest('a');
+    if (link?.dataset.goto) return follow(link.dataset.goto); if (link?.href) { window.open(link.href, '_blank', 'noopener'); return; }
     if (f.x < innerWidth * 0.15) turn(-1); else if (f.x > innerWidth * 0.85) turn(1); else bare(!$('#reader').classList.contains('bare'), true);
   } else if (zoom === 1 && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4 && dt < 900) turn(dx < 0 ? 1 : -1);
 }
 stage.addEventListener('wheel', (e) => { e.preventDefault(); if (e.ctrlKey) { zoomTo(zoom * Math.exp(-e.deltaY / 120), e.clientX, e.clientY); sharpen(); } else if (zoom > 1) { ox -= e.deltaX; oy -= e.deltaY; place(); } }, { passive: false });
+let returnTo = 0;
+async function follow(to) {
+  const c = bk.layout.links[to]; if (typeof c !== 'number') return;
+  returnTo = left; await go(bk.layout.page(c, await bk.layout.find(c, { aid: to }))); $('#returnPill').textContent = `Back to page ${returnTo}`; $('#returnPill').hidden = returnTo === left;
+}
+$('#returnPill').onclick = () => { $('#returnPill').hidden = true; go(returnTo); };
 function bare(on, again) { $('#reader').classList.toggle('bare', on); if (again) go(left, true); }
 
 /* ---------- toolbar ---------- */
@@ -523,9 +665,34 @@ function closePops() { keepNote(); $('#noteBox').hidden = true; $('#papers').hid
 $('#noteDone').onclick = closePops;
 $('#noteDelete').onclick = () => { const h = noted; noted = null; closePops(); edit([], [h]); };
 
-const sorted = () => items.filter((i) => i.type === 'hl').sort((a, b) => a.page - b.page || a.a - b.a);
+const sorted = () => items.filter((i) => i.type === 'hl').sort(bk ? (a, b) => (a.ch ?? 1e9) - (b.ch ?? 1e9) || (a.src.start || 0) - (b.src.start || 0) : (a, b) => a.page - b.page || a.a - b.a);
+let tab = 'marks';
+document.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { tab = b.dataset.tab; drawList(); }));
+$('#smaller').onclick = () => resize(-1); $('#larger').onclick = () => resize(1);
 const inkPages = () => [...new Set(items.filter((i) => i.type !== 'hl').map((i) => i.page))].sort((a, b) => a - b);
+const jump = async (i) => { if (typeof i.ch !== 'number') return toast('These words were not found in this copy of the book'); $('#side').hidden = true; const p = await pageOf(i); if (!visible().includes(p)) await go(p); if (i.type === 'hl') { const now = items.find((x) => x.id === i.id); if (now) openNote(now); } };
+function drawBookList() {
+  const l = bk.layout, contents = tab === 'contents', here = sheet?.papers[0]?.info.c;
+  document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tab === tab)); $('#side footer').hidden = contents;
+  if (contents) {
+    $('#list').replaceChildren(...l.contents.map((t) => { const b = el('button', { textContent: t.title, onclick: async () => { $('#side').hidden = true; go(l.page(t.c, t.aid ? await l.find(t.c, { aid: t.aid }) : 0)); } }); b.style.paddingLeft = `${Math.min(t.depth, 4) * 18}px`; if (t.c === here) b.style.fontWeight = 600; return b; }));
+    return;
+  }
+  const rows = sorted().map((i) => ({ i, ch: i.ch ?? 1e9 }));
+  [...new Set(items.filter((i) => i.type !== 'hl').map((i) => i.ch))].forEach((ch) => rows.push({ i: items.filter((i) => i.type !== 'hl' && i.ch === ch).sort((a, b) => a.at - b.at)[0], ch, ink: 1 }));
+  rows.sort((a, b) => a.ch - b.ch || (a.ink || 0) - (b.ink || 0));
+  $('#list').replaceChildren(...rows.map(({ i, ch, ink: inked }) => {
+    const b = el('button', { onclick: () => jump(i) }, el('span', { className: 'p', textContent: l.chapters[ch]?.label || 'From Kindle' }));
+    if (inked) b.append(el('span', { textContent: 'Handwriting in this chapter' }));
+    else { const q = el('span', { className: 'q', textContent: i.text }); q.style.setProperty('--c', tone(HLS[i.c])); b.append(q); if (i.note) b.append(el('span', { className: 'n', textContent: i.note })); }
+    return b;
+  }));
+  if (!rows.length) $('#list').append(el('p', { className: 'small', textContent: 'Choose the highlighter and draw across a line. Highlights made in Steep appear here too.' }));
+  $('#mdShare').disabled = $('#mdCopy').disabled = !rows.length;
+}
 function drawList() {
+  if (bk) return drawBookList();
+  $('#side footer').hidden = false;
   const rows = [...sorted().map((h) => ({ page: h.page, h })), ...inkPages().map((page) => ({ page }))].sort((a, b) => a.page - b.page || !a.h - !b.h);
   $('#list').replaceChildren(...rows.map(({ page, h }) => {
     const b = el('button', { onclick: async () => { $('#side').hidden = true; if (!visible().includes(page)) await go(page); if (h) openNote(items.find((i) => i.id === h.id)); } }, el('span', { className: 'p', textContent: `Page ${page}` }));
@@ -541,6 +708,16 @@ $('#sideClose').onclick = () => ($('#side').hidden = true);
 
 /* ---------- export ---------- */
 function markdown() {
+  if (bk) {
+    const out = [`# ${meta.name}`, ''], l = bk.layout; if (bk.book.author) out.push(bk.book.author, '');
+    const inks = new Set(items.filter((i) => i.type !== 'hl').map((i) => i.ch)), all = sorted();
+    for (const ch of [...new Set([...all.map((i) => i.ch ?? 1e9), ...inks])].sort((a, b) => a - b)) {
+      out.push(`## ${l.chapters[ch]?.label || 'From Kindle'}`, '');
+      for (const h of all.filter((i) => (i.ch ?? 1e9) === ch)) { out.push(h.text.trim().split(/\n+/).map((t) => `> ${t.trim()}`).join('\n'), ''); if (h.note) out.push(h.note, ''); }
+      if (inks.has(ch)) out.push('*Handwriting in this chapter.*', '');
+    }
+    return out.join('\n');
+  }
   const out = [`# ${meta.name}`, ''], inks = new Set(inkPages());
   for (const p of [...new Set([...items.map((i) => i.page)])].sort((a, b) => a - b)) {
     out.push(`## Page ${p}`, '');
@@ -621,6 +798,7 @@ $('#restoreFile').onchange = async (e) => {
         if (m && (!mine || mine.updated < m.updated)) t.objectStore('marks').put(m); // never replace newer marks
       });
     }
+    for (const m of b.marks) if (/^bk-/.test(m.id)) { const mine = await get('marks', m.id); if (!mine || mine.updated < m.updated) await put('marks', m); }
     await drawShelf(); toast('Backup restored');
   } catch (err) { console.error(err); toast('That file is not a Steep Pencil backup.'); }
 };
@@ -629,19 +807,22 @@ $('#restoreFile').onchange = async (e) => {
 $('#add').onclick = () => $('#file').click();
 $('#file').onchange = (e) => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f); };
 addEventListener('dragover', (e) => e.preventDefault());
-addEventListener('drop', (e) => { e.preventDefault(); const f = [...e.dataTransfer.files]; if (f.length && !pdf) addFiles(f); });
+addEventListener('drop', (e) => { e.preventDefault(); const f = [...e.dataTransfer.files]; if (f.length && !meta) addFiles(f); });
 addEventListener('keydown', (e) => {
-  if (!pdf || e.target.matches('textarea, input')) return;
+  if (!meta || e.target.matches('textarea, input')) return;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return e.shiftKey ? step(redo, undo, 1) : step(undo, redo, -1); }
   if (e.key === 'ArrowRight' || e.key === ' ') turn(1); else if (e.key === 'ArrowLeft') turn(-1); else if (e.key === 'Escape') { closePops(); $('#side').hidden = true; }
 });
 let sizeTimer, lastW = innerWidth;
-addEventListener('resize', () => { if (!pdf || (innerWidth === lastW && document.activeElement?.matches('textarea'))) return; lastW = innerWidth; clearTimeout(sizeTimer); sizeTimer = setTimeout(() => { if (pdf) { zoom = 1; ox = oy = 0; dropUnused(); go(left, true); } }, 150); });
+addEventListener('resize', () => { if (!meta || (innerWidth === lastW && document.activeElement?.matches('textarea'))) return; lastW = innerWidth; clearTimeout(sizeTimer); sizeTimer = setTimeout(() => { if (meta) { zoom = 1; ox = oy = 0; dropUnused(); go(left, true); } }, 150); });
 function dropUnused() { for (const [k, c] of rendered) if (!c.isConnected) { c.width = c.height = 0; rendered.delete(k); } }
 
-applyPaper(); drawShelf().catch(() => toast('This browser is blocking storage, so PDFs cannot be kept here.'));
+applyPaper();
+const asked = /^#book=(bk-[a-z0-9]+)$/.exec(location.hash);
+if (asked) { fromSteep = true; history.replaceState(null, '', location.pathname); openDoc(asked[1]); }
+drawShelf().catch(() => toast('This browser is blocking storage, so PDFs cannot be kept here.'));
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   // Steep's own service worker keeps the files it sees, so touching each once makes this page work offline.
   navigator.serviceWorker.register('./sw.js').catch(() => {});
-  navigator.serviceWorker.ready.then(() => setTimeout(() => ['./pencil.html', './pencil.js', './vendor/pdfjs/pdf.min.mjs', './vendor/pdfjs/pdf.worker.min.mjs', './vendor/pdf-lib.min.js', './vendor/fflate.js'].forEach((u) => fetch(u).catch(() => {})), 1500));
+  navigator.serviceWorker.ready.then(() => setTimeout(() => ['./pencil.html', './pencil.js', './pencil-book.js', './books-core.js', './vendor/pdfjs/pdf.min.mjs', './vendor/pdfjs/pdf.worker.min.mjs', './vendor/pdf-lib.min.js', './vendor/fflate.js'].forEach((u) => fetch(u).catch(() => {})), 1500));
 }

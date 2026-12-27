@@ -906,6 +906,7 @@
         <div id="booksActions" class="flex flex-wrap gap-2 mb-6">
           <button type="button" data-add-book="classics" class="btn-accent h-9 px-3.5 rounded-lg text-sm font-medium">Get a classic</button>
           <button type="button" data-add-book="epub" class="h-9 px-3.5 rounded-lg text-sm font-medium border border-theme text-sub hover:text-main transition-colors">Add an EPUB</button>
+          <a href="./pencil.html" class="h-9 px-3.5 rounded-lg text-sm font-medium border border-theme text-sub hover:text-main transition-colors inline-flex items-center">Read with a pencil</a>
         </div>
         <div id="kindleActions" class="hidden mb-6">
           <button type="button" data-add-book="kindle" class="btn-accent h-9 px-3.5 rounded-lg text-sm font-medium">Import Kindle highlights</button>
@@ -955,6 +956,10 @@
         <div class="flex items-center gap-1 shrink-0 relative">
           <button id="bookContentsBtn" type="button" class="hidden icon-btn w-9 h-9 rounded-lg flex items-center justify-center" title="Contents" aria-label="Contents" aria-expanded="false" aria-controls="bookContents">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+          </button>
+
+          <button id="bookPencilBtn" type="button" class="hidden icon-btn w-9 h-9 rounded-lg flex items-center justify-center" title="Read with a pencil" aria-label="Read with a pencil">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.2-4.6L16.6 4a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z"/><path d="M14.5 6.1l3.4 3.4"/></svg>
           </button>
 
           <button id="bookFindBtn" type="button" class="hidden icon-btn w-9 h-9 rounded-lg flex items-center justify-center" title="Search in this book" aria-label="Search in this book" aria-expanded="false" aria-controls="bookFind">
@@ -5787,6 +5792,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         readerEditBtn.classList.toggle('hidden', isBook);
         bookContentsBtn.classList.toggle('hidden', !isBook);
         bookFindBtn.classList.add('hidden');
+        bookPencilBtn.classList.add('hidden');
         closeBookFind();
         // On a phone the arrow alone leaves room for the time left in the chapter
         backToLibraryBtn.querySelector('span').className = isBook ? 'hidden sm:inline' : '';
@@ -5886,6 +5892,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         updateHighlightsCount(book);
         renderBookNav();
         bookFindBtn.classList.remove('hidden');
+        bookPencilBtn.classList.toggle('hidden', onPhone());
 
         layoutBookPages();
         if (bookPages) slideToSpread(0, false);
@@ -6748,6 +6755,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         resetReaderPanels();
         bookChapter = -1;
         bookFindBtn.classList.add('hidden');
+        bookPencilBtn.classList.add('hidden');
         layoutBookPages();
         bookNav.classList.add('hidden');
         bookBackPill.classList.add('hidden');
@@ -6841,6 +6849,17 @@ Everything else can wait until you actually miss it. Starting with the basics en
       /* ----- Search inside the book ----- */
       const bookFind = document.getElementById('bookFind');
       const bookFindBtn = document.getElementById('bookFindBtn');
+      // pencil.html opens the same book from the same storage, so save the place first
+      const bookPencilBtn = document.getElementById('bookPencilBtn');
+      bookPencilBtn.addEventListener('click', async () => {
+        const book = currentBook;
+        if (!book) return;
+        flushBookPosition();
+        await storeBook(book).catch(() => {});
+        window.location.href = './pencil.html#book=' + book.id;
+      });
+      // Coming back with the browser's Back button can revive this page as it was: read the shelf again
+      window.addEventListener('pageshow', (e) => { if (e.persisted) window.location.reload(); });
       const bookFindInput = document.getElementById('bookFindInput');
       const bookFindResults = document.getElementById('bookFindResults');
       let bookFindFrom = null;   // how far you have read: nothing past this is shown unless you ask for the whole book
@@ -7391,6 +7410,13 @@ Everything else can wait until you actually miss it. Starting with the basics en
       if (window.location.hash === '#kindle') {
         try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch (err) { /* harmless */ }
         activeTab = 'kindle';
+      }
+      // Returning from pencil.html: open the same book again
+      const backTo = /^#read=(bk-[a-z0-9]+)$/.exec(window.location.hash);
+      if (backTo) {
+        try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch (err) { /* harmless */ }
+        activeTab = 'books';
+        booksReady.then(() => openBook(backTo[1]));
       }
 
       applyPreferences(false);

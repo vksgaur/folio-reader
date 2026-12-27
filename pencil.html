@@ -11,6 +11,22 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <meta name="theme-color" content="#f7efdf" />
   <style>
+    @font-face {
+      font-family: "Steep Devanagari Serif";
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url("fonts/noto-serif-devanagari-devanagari-400-normal.woff2") format("woff2");
+      unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B09;
+    }
+    @font-face {
+      font-family: "Steep Devanagari Serif";
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url("fonts/noto-serif-devanagari-devanagari-700-normal.woff2") format("woff2");
+      unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B09;
+    }
     :root { --bg: #f7efdf; --fg: #2e2519; --accent: #a34a08; --stage: color-mix(in srgb, var(--bg) 95%, var(--fg));
       --line: color-mix(in srgb, var(--bg) 84%, var(--fg)); --soft: color-mix(in srgb, var(--bg) 91%, var(--fg));
       --dim: color-mix(in srgb, var(--bg) 32%, var(--fg));
@@ -38,6 +54,34 @@
     #docs .meta { color: var(--dim); font-size: 14px; }
     .icon { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
     .small { font-size: 14px; color: var(--dim); }
+
+    .shelfHead { font: 600 21px var(--serif); margin: 34px 0 0; }
+    #books { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid var(--line); }
+    #docs { margin-top: 12px; }
+    #books li { border-bottom: 1px solid var(--line); }
+    #books .open { display: flex; gap: 16px; align-items: center; width: 100%; text-align: left; padding: 12px 4px; border-radius: 0; }
+    .thumb { width: 44px; height: 64px; flex: none; background: var(--line); border-radius: 3px; overflow: hidden; } .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .words { min-width: 0; } .name { font: 600 19px/1.3 var(--serif); display: block; overflow-wrap: anywhere; } .meta { color: var(--dim); font-size: 14px; }
+
+    /* a book page: 600 by 800 units, scaled to the screen. Keep in step with PAGE in pencil-book.js */
+    #measure { position: absolute; left: 0; top: 0; width: 600px; height: 800px; overflow: hidden; visibility: hidden; pointer-events: none; z-index: -1; }
+    .leaf { position: absolute; left: 0; top: 0; width: 600px; height: 800px; overflow: hidden; transform-origin: 0 0; }
+    .flow { position: absolute; left: 78px; top: 56px; width: 444px; column-width: 444px; column-gap: 156px; column-fill: auto; font-family: "Steep Devanagari Serif", var(--serif); color: var(--fg); text-align: justify; -webkit-hyphens: auto; hyphens: auto; overflow-wrap: break-word; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; widows: 1; orphans: 1; }
+    .flow p { margin: 0 0 .35em; text-indent: 1.4em; }
+    .flow p:first-child, .flow :is(h1,h2,h3,h4,h5,h6,hr,figure,blockquote) + p, .flow :is(blockquote,li,td,th,figure,.bk-center,.bk-verse) p, .flow p:is(.bk-center,.bk-verse) { text-indent: 0; }
+    .flow :is(h1,h2,h3,h4,h5,h6) { font-size: 1.15em; line-height: 1.3; margin: 1.1em 0 .9em; text-align: left; hyphens: none; -webkit-hyphens: none; break-after: avoid; break-inside: avoid; }
+    .flow :is(h1,h2) { font-size: 1.5em; } .flow > :first-child { margin-top: 0; }
+    .flow .bk-center { text-align: center; } .flow .bk-verse { text-align: left; }
+    .flow :is(blockquote,ul,ol,figure) { margin: .9em 0 .9em 1.4em; padding: 0; } .flow figure { margin-left: 0; }
+    .flow img { max-width: 100%; max-height: 640px; width: auto; height: auto; break-inside: avoid; } .dark .flow .bk-ink { filter: invert(.85); }
+    .flow a { color: inherit; } .flow a:not([href]) { text-decoration: none; }
+    .flow :is(sup,sub) { font-size: .7em; line-height: 0; position: relative; vertical-align: baseline; } .flow sup { top: -.45em; } .flow sub { bottom: -.2em; }
+    .flow a.bk-noteref { font-size: .7em; line-height: 0; position: relative; top: -.42em; text-decoration: none; }
+    .flow pre { white-space: pre-wrap; font-size: .85em; } .flow table { table-layout: fixed; width: 100%; border-collapse: collapse; } .flow :is(td,th) { padding: .25em .6em .25em 0; vertical-align: top; text-align: left; }
+    .flow hr { border: 0; border-top: 1px solid var(--line); margin: 1.4em 25%; }
+    #tabs { display: flex; gap: 8px; padding: 4px 18px 10px; } #tabs button { flex: 1; min-height: 44px; border: 1px solid var(--line); } #tabs button[aria-pressed="true"] { background: var(--soft); font-weight: 600; }
+    #textRow { display: flex; align-items: center; gap: 8px; margin-top: 12px; } #textRow .plain { width: 56px; font-family: var(--serif); }
+    #returnPill { position: absolute; z-index: 6; left: 50%; transform: translateX(-50%); bottom: calc(60px + env(safe-area-inset-bottom)); background: var(--fg); color: var(--bg); border-radius: 24px; padding: 12px 20px; }
 
     /* reader */
     #reader { position: fixed; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -96,18 +140,19 @@
   <main id="shelf">
     <a href="./">‹ Steep</a>
     <h1>Read with a pencil</h1>
-    <p class="lead">Your PDFs and everything you mark on them stay on this device. Nothing is uploaded.</p>
+    <p class="lead">Books from your Steep shelf are here already, with the same highlights. Add a new EPUB here and it joins Steep too. PDFs stay on this device only.</p>
     <div class="row">
-      <button class="primary" id="add">Add a PDF</button>
-      <input type="file" id="file" accept="application/pdf,.pdf" multiple hidden />
+      <button class="primary" id="add">Add a book or PDF</button>
+      <input type="file" id="file" accept="application/pdf,.pdf,application/epub+zip,.epub" multiple hidden />
     </div>
-    <ul id="docs"></ul>
-    <div class="row" id="backupRow">
-      <button class="plain" id="backup">Back up everything</button>
+    <section id="booksPart" hidden><h2 class="shelfHead">Books</h2><ul id="books"></ul></section>
+    <section id="docsPart" hidden><h2 class="shelfHead">PDFs</h2><ul id="docs"></ul></section>
+    <div class="row" id="backupRow" style="margin-top:28px">
+      <button class="plain" id="backup">Back up PDFs and handwriting</button>
       <button class="plain" id="restore">Restore a backup</button>
       <input type="file" id="restoreFile" accept=".zip,application/zip" hidden />
     </div>
-    <p class="small">Clearing Safari's website data would erase this shelf, so save a backup to Files now and then.</p>
+    <p class="small">Clearing Safari's website data would erase your PDFs and handwriting, so save a backup to Files now and then. Book highlights are part of Steep and follow its own GitHub sync.</p>
   </main>
 
   <div id="reader" hidden>
@@ -124,7 +169,7 @@
       <button class="icon tool" id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M8 5L4 9l4 4"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
       <button class="icon tool" id="redo" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="M16 5l4 4-4 4"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
       <button class="icon" id="paperBtn" aria-label="Page colour"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg></button>
-      <button class="icon" id="sideBtn" aria-label="Highlights and notes"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h8"/></svg></button>
+      <button class="icon" id="sideBtn" aria-label="Highlights, notes and contents"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h8"/></svg></button>
     </div>
 
     <div class="bar" id="bottom">
@@ -137,6 +182,7 @@
 
     <div class="pop" id="papers" hidden>
       <div class="grid"></div>
+      <div id="textRow" hidden><span class="grow">Text size</span><button class="plain" id="smaller" aria-label="Smaller text" style="font-size:14px">A</button><button class="plain" id="larger" aria-label="Larger text" style="font-size:21px">A</button></div>
       <label>Any other colour <input type="color" id="custom" value="#e4ecdf" /></label>
     </div>
 
@@ -147,8 +193,10 @@
         <button class="plain" id="noteDelete">Remove</button>&nbsp;<button class="primary" id="noteDone">Done</button></div>
     </div>
 
+    <button id="returnPill" hidden></button>
     <aside id="side" hidden aria-label="Highlights and notes">
       <header><span class="grow">Highlights and notes</span><button class="icon" id="sideClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+      <div id="tabs" hidden><button data-tab="marks">Highlights</button><button data-tab="contents">Contents</button></div>
       <div id="list"></div>
       <footer>
         <button class="primary wide" id="mdShare">Export highlights (.md)</button>
@@ -157,7 +205,10 @@
       </footer>
     </aside>
   </div>
+  <div id="measure" aria-hidden="true"></div>
   <div id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="vendor/fflate.js"></script>
+  <script src="books-core.js"></script>
   <script type="module" src="pencil.js"></script>
 </body>
 </html>
