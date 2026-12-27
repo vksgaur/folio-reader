@@ -10,8 +10,14 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
-  <meta name="theme-color" content="#faf9f6" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#161615" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#faf9f6" />
+  <script>
+    // An app on the Home Screen reads this color as it opens, so set it before anything is drawn
+    try {
+      var savedBg = localStorage.getItem('steep_page_color');
+      if (/^#[0-9a-f]{3,8}$/i.test(savedBg || '')) document.querySelector('meta[name="theme-color"]').setAttribute('content', savedBg);
+    } catch (err) { /* storage is off: keep the default */ }
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/@mozilla/readability@0.6.0/Readability.min.js"></script>
   <style>
     /* ---------- Hindi (Devanagari) fonts ----------
@@ -673,6 +679,13 @@
     /* One page at a time, on phones and narrow windows */
     .spread.one-page #bookPageBar { grid-template-columns: 1fr auto; padding-bottom: env(safe-area-inset-bottom, 0); }
     .spread.one-page #pageBarChapter { display: none; }
+    /* Set like a printed page: paragraphs begin with an indent, not a blank line */
+    .spread.one-page .reader-prose p { margin-bottom: 0.3em; text-indent: 1.4em; }
+    .spread.one-page .reader-prose p:first-child, .spread.one-page .reader-prose :is(h1, h2, h3, h4, h5, h6, hr, figure, blockquote) + p,
+    .spread.one-page .reader-prose :is(blockquote, li, td, th, figure, header, .bk-center, .bk-verse) p, .spread.one-page .reader-prose p:is(.bk-center, .bk-verse) { text-indent: 0; }
+    .spread.one-page .reader-prose :is(h1, h2, h3, h4) { margin-top: 0.9em; margin-bottom: 0.9em; }
+    .spread.one-page .reader-prose :is(blockquote, ul, ol, figure) { margin-top: 0.9em; margin-bottom: 0.9em; }
+    .reader-prose a.bk-noteref { font-size: 0.68em; line-height: 0; position: relative; top: -0.42em; margin-left: 0.1em; text-decoration: none; font-variant-numeric: lining-nums; }
     @media (max-width: 699px) { .spread .page-turn { display: none; } }
     @media (pointer: coarse) {
       .spread .reader-prose { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -695,7 +708,10 @@
       background-image: linear-gradient(to right, rgba(0, 0, 0, 0.07), rgba(0, 0, 0, 0.015) 18%, var(--shine) 55%, rgba(0, 0, 0, 0.03) 84%, rgba(0, 0, 0, 0.09));
       box-shadow: -3px 0 12px rgba(0, 0, 0, 0.07), 6px 0 24px rgba(0, 0, 0, 0.16);
     }
-    [data-theme="dark"] .page-sheet-curl, [data-theme="dim"] .page-sheet-curl { --shine: rgba(255, 255, 255, 0.09); }
+[data-theme="dark"] .page-sheet-curl, [data-theme="dim"] .page-sheet-curl {
+      background-image: linear-gradient(to right, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.12) 20%, rgba(255, 255, 255, 0.3) 56%, rgba(255, 255, 255, 0.14) 84%, rgba(255, 255, 255, 0.07));
+      box-shadow: -4px 0 16px rgba(0, 0, 0, 0.45), 8px 0 34px 4px rgba(0, 0, 0, 0.7);
+    }
 
     /* Selecting inside pages: drawn by Steep so it can carry on over a page turn */
     #pickLayer { position: absolute; inset: 0; pointer-events: none; }
@@ -1456,6 +1472,8 @@
         pages: 'two', // books on wide screens: two pages side by side, or 'scroll'
         turn: 'fade', // how those pages turn: 'fade', 'slide' or 'none'
         onePage: 'pages', // books on phones: 'pages' or 'scroll'
+        phoneSize: 18, // text size and alignment on phones, kept apart from the computer's
+        phoneAlign: 'left',
         oneTurn: 'curl' // how phone pages turn: 'curl', 'fade' or 'none'
       };
 
@@ -3851,20 +3869,30 @@ Everything else can wait until you actually miss it. Starting with the basics en
         return html.join('\n');
       }
 
+      const onPhone = () => window.matchMedia('(pointer: coarse)').matches && Math.min(window.innerWidth, window.innerHeight) < 700;
+      const textSize = () => (onPhone() ? prefs.phoneSize : prefs.fontSize);
+      const textAlign = () => (onPhone() ? prefs.phoneAlign : prefs.align);
+
       function applyPreferences(triggerRemoteSync = false) {
         document.documentElement.setAttribute('data-theme', prefs.theme);
         // Match the phone's browser bar to the chosen reading theme
         const pageBg = getComputedStyle(document.documentElement).getPropertyValue('--bg-page').trim();
         if (pageBg) {
-          document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', pageBg));
+          // Replaced rather than edited: some iPhones notice only a new tag
+          document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.remove());
+          const bar = document.createElement('meta');
+          bar.name = 'theme-color';
+          bar.content = pageBg;
+          document.head.appendChild(bar);
+          try { localStorage.setItem('steep_page_color', pageBg); } catch (err) { /* only a convenience */ }
         }
         readerShell.style.setProperty('--reader-font', FONT_STACKS[prefs.font] || FONT_STACKS.serif);
-        readerShell.style.setProperty('--reader-size', prefs.fontSize + 'px');
+        readerShell.style.setProperty('--reader-size', textSize() + 'px');
         readerShell.style.setProperty('--reader-leading', prefs.leading);
         readerShell.style.setProperty('--reader-width', prefs.width);
-        readerShell.style.setProperty('--reader-align', prefs.align);
+        readerShell.style.setProperty('--reader-align', textAlign());
 
-        fontSizeReadout.textContent = prefs.fontSize + 'px';
+        fontSizeReadout.textContent = textSize() + 'px';
 
         document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
           btn.classList.toggle('active', btn.getAttribute('data-theme-choice') === prefs.theme);
@@ -3879,7 +3907,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           btn.classList.toggle('active', btn.getAttribute('data-width-choice') === prefs.width);
         });
         document.querySelectorAll('[data-align-choice]').forEach((btn) => {
-          btn.classList.toggle('active', btn.getAttribute('data-align-choice') === prefs.align);
+          btn.classList.toggle('active', btn.getAttribute('data-align-choice') === textAlign());
         });
 
         refreshBookLayout();
@@ -4836,18 +4864,18 @@ Everything else can wait until you actually miss it. Starting with the basics en
         }
         const alignBtn = e.target.closest('[data-align-choice]');
         if (alignBtn) {
-          prefs.align = alignBtn.getAttribute('data-align-choice');
+          prefs[onPhone() ? 'phoneAlign' : 'align'] = alignBtn.getAttribute('data-align-choice');
           applyPreferences(true);
         }
       });
 
       fontSmallerBtn.addEventListener('click', () => {
-        prefs.fontSize = Math.max(15, prefs.fontSize - 1);
+        prefs[onPhone() ? 'phoneSize' : 'fontSize'] = Math.max(14, textSize() - 1);
         applyPreferences(true);
       });
 
       fontLargerBtn.addEventListener('click', () => {
-        prefs.fontSize = Math.min(26, prefs.fontSize + 1);
+        prefs[onPhone() ? 'phoneSize' : 'fontSize'] = Math.min(26, textSize() + 1);
         applyPreferences(true);
       });
 
@@ -5836,6 +5864,10 @@ Everything else can wait until you actually miss it. Starting with the basics en
         bookImageUrls.forEach((u) => URL.revokeObjectURL(u));
         bookImageUrls = [];
         readerBody.innerHTML = chapter.html; // cleaned when the book was added, see cleanInto in books-core.js
+        // Footnote numbers: small and raised, whatever the EPUB's own styling was
+        readerBody.querySelectorAll('a[data-goto]').forEach((a) => {
+          if (/^[\[(]?(\d{1,4}|[*†‡§]+)[\])]?$/.test(a.textContent.trim()) && !a.closest('sup')) a.classList.add('bk-noteref');
+        });
         const lang = /^[a-z]{2,3}/i.exec(book.lang || '');
         if (lang) readerBody.setAttribute('lang', lang[0]);
         const images = Array.from(readerBody.querySelectorAll('img[data-src]'));
@@ -5909,7 +5941,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
         if (!bookPages) return 'none';
         const style = bookPages.per === 1 ? prefs.oneTurn : prefs.turn;
         const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        return calm && style !== 'none' ? 'fade' : style;
+        // The paper turn on a phone moves only with your finger and is your own choice, so it stays
+        return calm && style !== 'none' && style !== 'curl' ? 'fade' : style;
       };
 
       function showPageChoices() {
@@ -5945,11 +5978,13 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const width = window.innerWidth;
         const phone = width < 700;
         const gap = per === 1 ? 48 : width >= 1200 ? 80 : 56;
-        const top = phone ? 16 : 28;
-        const bar = phone ? 40 : 52;
-        const widest = prefs.fontSize * ({ '58ch': 27, '68ch': 32, '78ch': 38 }[prefs.width] || 32);
-        const col = Math.floor(per === 1 ? Math.min(widest, width - (phone ? 44 : 128)) : Math.min(widest, (width - 120 - gap) / 2));
-        const line = prefs.fontSize * Number(prefs.leading);
+        // Opened from the Home Screen there is no browser bar below, so keep clear of the phone's own swipe line
+        const asApp = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+        const top = 28;
+        const bar = phone ? (asApp ? 62 : 46) : 52;
+        const widest = textSize() * ({ '58ch': 27, '68ch': 32, '78ch': 38 }[prefs.width] || 32);
+        const col = Math.floor(per === 1 ? Math.min(widest, width - (phone ? 60 : 128)) : Math.min(widest, (width - 120 - gap) / 2));
+        const line = textSize() * Number(prefs.leading);
         const set = (name, value) => readerView.style.setProperty(name, value + 'px');
         set('--spread-width', col * per + gap * (per - 1));
         set('--page-col', col);
@@ -5960,7 +5995,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         set('--page-bar', bar + safe);
         const room = readerView.clientHeight - readerView.querySelector('header').offsetHeight - top - bar - safe;
         set('--page-height', Math.max(Math.floor(line * 4), Math.floor(Math.floor(room / line) * line)));
-        readerBody.toggleAttribute('data-hyphenate', prefs.align === 'justify');
+        readerBody.toggleAttribute('data-hyphenate', textAlign() === 'justify');
         const step = col + gap;
         const columns = Math.max(1, Math.round((readerBody.scrollWidth + gap) / step));
         bookPages = { per, col, gap, step, columns, spreads: Math.ceil(columns / per), at: 0 };
@@ -6177,7 +6212,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
             me.goal = done;
             const from = me.at;
             const to = forward === done ? 0 : wide;
-            const time = Math.max(140, 460 * Math.abs(to - from) / wide);
+            const time = Math.max(200, 680 * Math.abs(to - from) / wide);
             if (done && forward && !inside) {
               // The next chapter comes in under the lifted page
               const keep = sheet;
@@ -6191,7 +6226,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
             const tick = (now) => {
               if (sheet !== me) return;
               const t = Math.min(1, Math.max(0, (now - start) / time));
-              me.place(from + (to - from) * (1 - Math.pow(1 - t, 2.4)));
+              me.place(from + (to - from) * (t < 0.5 ? 2 * t * t : 1 - Math.pow(2 - 2 * t, 2) / 2));
               if (t < 1) me.frame = requestAnimationFrame(tick);
               else me.land(done);
             };
