@@ -698,6 +698,11 @@
     .spread .page-turn:hover, .spread .page-turn:focus-visible { opacity: 1; color: var(--text-primary); }
     .spread .page-turn[disabled] { visibility: hidden; }
 
+    /* Full screen: a tap on the page fades the bars. They keep their room, so the text never moves. */
+    #readerView > header, #bookPageBar, #readingProgressBar { transition: opacity 0.3s ease, visibility 0.3s; }
+    .quiet #readerView > header, .quiet #bookPageBar, .quiet #readingProgressBar { opacity: 0; visibility: hidden; pointer-events: none; }
+    .quiet .spread .page-turn:not(:hover):not(:focus-visible) { opacity: 0; }
+
     /* One page at a time, on phones and narrow windows */
     .spread.one-page #bookPageBar { grid-template-columns: 1fr auto; padding-bottom: env(safe-area-inset-bottom, 0); }
     .spread.one-page #pageBarChapter { display: none; }
@@ -4264,6 +4269,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
       }
 
       function closeReader() {
+        setQuiet(false);
         closeNoteEditor();
         settlePageFade();
         restorePlaceOnClose();
@@ -6608,7 +6614,30 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const part = done.x / window.innerWidth;
         if (part > 0.68) turnPage(1);
         else if (part < 0.25) turnPage(-1);
+        else setQuiet(!isQuiet());
       }
+
+      /* Full screen: a tap on the page hides the bars, another brings them back */
+      const isQuiet = () => document.documentElement.classList.contains('quiet');
+      function setQuiet(on) {
+        clearTimeout(quietTimer);
+        document.documentElement.classList.toggle('quiet', Boolean(on));
+      }
+      const readerBusy = () => Boolean(pick || noteEditorState) ||
+        [formatPopover, highlightsPopover, bookContents, bookFind, hlToolbar, meaningCard].some((x) => !x.classList.contains('hidden'));
+      let quietTimer = 0;
+      let quietBlocked = false;
+      // A tap that closes a menu does only that
+      readerShell.addEventListener('pointerdown', () => { quietBlocked = readerBusy(); }, true);
+      readerShell.addEventListener('click', (e) => {
+        clearTimeout(quietTimer);
+        const chosen = () => { const sel = window.getSelection(); return sel && !sel.isCollapsed; };
+        if (quietBlocked || e.detail > 1 || chosen() || e.target.closest('a, button, input, textarea, select, label, summary, video, audio, mark.hl, .note-pin, .margin-card, .tag-chip')) return;
+        quietTimer = setTimeout(() => { if (currentArticleId && !chosen() && !readerBusy()) setQuiet(!isQuiet()); }, 260); // wait: it may be a double click
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && isQuiet() && !readerBusy()) { e.stopPropagation(); setQuiet(false); }
+      }, true);
       readerShell.addEventListener('touchstart', onPageTouchStart, { passive: false });
       readerShell.addEventListener('touchmove', onPageTouchMove, { passive: false });
       readerShell.addEventListener('touchend', onPageTouchEnd, { passive: false });
@@ -6704,6 +6733,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const last = Math.min(columns, first + per - 1);
         const isEnd = at === spreads - 1 && !bookText.chapters[bookChapter + 1];
         const finish = document.getElementById('pageBarFinish');
+        if (isEnd) setQuiet(false); // the Finish button is down there
         document.getElementById('pageBarChapter').textContent = bookText.chapters[bookChapter].label;
         document.getElementById('pageBarPages').textContent = (first === last ? first : first + '–' + last) + ' of ' + columns + (per === 1 ? ' · ' : ' in this chapter · ') + minutesLeft(at / spreads);
         document.getElementById('pageBarPercent').textContent = isEnd ? '' : Math.round(bookFraction(chapterPartInPages()) * 100) + (per === 1 ? '%' : '% of book');
