@@ -3,6 +3,7 @@
 import * as pdfjs from './vendor/pdfjs/pdf.min.mjs';
 import * as B from './pencil-book.js';
 import { lookupWord, isName, findMeaning } from './pencil-words.js';
+import { setup as setupWords, sentence } from './pencil-mywords.js';
 import { sync, config as syncConfig } from './pencil-sync.js';
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
@@ -87,7 +88,7 @@ async function drawShelf() {
     };
     return el('li', {}, open, del);
   }));
-  $('#backup').hidden = !docs.length && !marks.length;
+  $('#backup').hidden = !docs.length && !marks.length; words.count();
 }
 const loadPdf = (data) => {
   const task = pdfjs.getDocument({ data, isEvalSupported: false, standardFontDataUrl: new URL('./vendor/pdfjs/standard_fonts/', import.meta.url).href });
@@ -138,7 +139,7 @@ async function openDoc(id) {
   } catch (e) { console.error(e); toast(e.plain || 'This file could not be opened.'); }
 }
 function enter() {
-  $('#shelf').hidden = true; $('#reader').hidden = false; $('#toast').hidden = true;
+  $('#shelf').hidden = true; $('#words').hidden = true; $('#reader').hidden = false; $('#toast').hidden = true;
   $('#title').textContent = meta.name; $('#seek').max = meta.pages; $('#pdfOut').hidden = $('#textRow').hidden = false;
   $(bk ? '#pdfOut' : '#textRow').hidden = true; $('#tabs').hidden = false; $('[data-tab=contents]').hidden = !bk; $('#syncBtn').hidden = !bk; $('#returnPill').hidden = true; tab = 'marks';
   zoom = 1; ox = oy = 0; $('#reader').classList.toggle('isBook', !!bk); $('#reader').classList.remove('bare'); drawTools();
@@ -183,7 +184,7 @@ function resize(d) {
 }
 async function closeDoc() {
   closePops(); glideStop(); await saveNow(); await flushPos(); showing++;
-  sheet?.remove(); sheet = null; dropRendered(); pdf?.destroy(); pdf = null; bk?.layout.destroy(); const id = meta.id, book = bk; bk = null; meta = null;
+  visit = 0; sheet?.remove(); sheet = null; dropRendered(); pdf?.destroy(); pdf = null; bk?.layout.destroy(); const id = meta.id, book = bk; bk = null; meta = null;
   if (book && fromSteep) { location.href = `./#read=${id}`; return; }
   $('#reader').hidden = true; $('#shelf').hidden = false; $('#side').hidden = true;
   drawShelf(); syncSoon(0);
@@ -223,8 +224,9 @@ function toSteep(add, del) {
   bk.touched = true;
   B.saveBook(b).then(() => syncSoon(6000), () => toast('Your last highlight could not be saved. Free some space on the iPad.'));
 }
-let posTimer = 0;
+let posTimer = 0, visit = 0; // visit: the page to go back to while looking at a word's place
 function rememberPos() {
+  if (visit) return; // only looking something up: the reading place stays where it was
   const p = sheet.papers[0]; if (!p.flow) return;
   bk.touched = true; bk.book.pos = bk.layout.position(p.flow, p.info.c, p.info.k);
   clearTimeout(posTimer); posTimer = setTimeout(flushPos, 800);
@@ -486,7 +488,7 @@ async function go(n, keep, refit, under) {
   if (!keep && !stack) setTimeout(() => { if (my !== showing || ahead > meta?.pages) return; if (bk) info(ahead); else if (pdf) render(ahead, papers[0].px).catch(() => {}); }, 350);
 }
 let metaTimer;
-function keepMeta() { clearTimeout(metaTimer); const m = meta; metaTimer = setTimeout(() => put('docs', m).catch(() => {}), 400); }
+function keepMeta() { clearTimeout(metaTimer); const m = visit ? { ...meta, page: visit } : meta; metaTimer = setTimeout(() => put('docs', m).catch(() => {}), 400); }
 // The point of the document at the middle of the screen, as a page and a fraction of it
 function midSpot(among) {
   const f = frame(), sy = f.y + f.h / 2, wy = (sy - oy) / zoom, wx = (innerWidth / 2 - ox) / zoom;
@@ -906,7 +908,16 @@ async function follow(to) {
   const c = bk.layout.links[to]; if (typeof c !== 'number') return;
   returnTo = left; await go(bk.layout.page(c, await bk.layout.find(c, { aid: to }))); $('#returnPill').textContent = `Back to page ${returnTo}`; $('#returnPill').hidden = returnTo === left;
 }
-$('#returnPill').onclick = () => { $('#returnPill').hidden = true; go(returnTo); };
+$('#returnPill').onclick = () => { $('#returnPill').hidden = true; visit = 0; go(returnTo); };
+async function openWord(x) {
+  words.hide(); await openDoc(x.home); if (!meta) { $('#words').hidden = false; return; }
+  const place = bk ? typeof x.c === 'number' && bk.layout.chapters[x.c] : x.page; if (!place) return;
+  if (bk) bk.touched = true;
+  visit = returnTo = left; const to = bk ? bk.layout.page(x.c, await bk.layout.find(x.c, { off: x.start })) : Math.min(x.page, meta.pages);
+  await go(to); if (visible().includes(returnTo)) { visit = 0; return; }
+  $('#returnPill').textContent = `Back to page ${returnTo}, where you were reading`; $('#returnPill').hidden = false;
+}
+const words = setupWords({ B, all, put, el, toast, hand, openAt: openWord, later: () => syncSoon(6000) });
 const bare = (on) => $('#reader').classList.toggle('bare', on);
 function refit() { if (bk) fitBook(); else go(left, true, true); }
 
@@ -1003,7 +1014,7 @@ async function showWord(at) {
   const w = at.p?.info.words[at.i], text = at.text || lookupWord(w?.t); if (!text) return;
   const ticket = ++wordTicket, box = $('#wordBox'), body = $('#wordBody'), link = $('#wordLink');
   if (w) { const t = { type: 'hl', c: prefs.hl, ch: at.p.info.c, L: { start: w.s, end: w.e }, ...(!bk && span(at.p.info.words, at.i, at.i)), id: 'word' }; drawMarks(at.p, t); box.dataset.shown = 1; }
-  $('#wordHead').textContent = text; body.textContent = 'Looking it up…'; link.hidden = true; box.hidden = false;
+  $('#wordHead').textContent = text; body.textContent = 'Looking it up…'; link.hidden = true; $('#wordKept').hidden = true; box.hidden = false;
   const covered = w && hits(at.p, (w.r[0][0] + w.r[0][2]) / 2, (w.r[0][1] + w.r[0][3]) / 2, 0).some((i) => i.type === 'hl');
   $('#wordMark').hidden = !w || covered;
   $('#wordMark').onclick = () => { closePops(); const l = { p: at.p, q: at.p, a: at.i, b: at.i }; if (bk) keepInBook(l); else keepInPdf(l); };
@@ -1024,7 +1035,17 @@ async function showWord(at) {
     $('#wordHead').textContent = found.path.join(' → '); link.href = found.url; link.hidden = false;
     body.replaceChildren(...(found.text ? [found.text] : found.found.groups.slice(0, 3).flatMap((g) => [el('div', { className: 'part', textContent: g.part }), el('ol', {}, ...g.senses.slice(0, 3).map((d) => el('li', { textContent: d.text })))])));
   }
+  if (found) keepWord(text, found, at);
   put();
+}
+// Kept for later in My words. The card says so, and lets it go again.
+function keepWord(text, found, at) {
+  const home = bk ? bk.book : meta, w = at.p?.info.words[at.i], all = bk ? at.p?.info.all : at.p?.info.words, i = w ? (bk ? all.findIndex((x) => x.s === w.s) : at.i) : -1;
+  const s = i < 0 ? '' : sentence(all, i), c = at.p?.info.c, had = home.words?.[`w:${found.path.at(-1).toLowerCase()}`];
+  const id = window.SteepBooks.keepWord(home, text, found, bk ? { s, ...(w && { c, start: w.s, place: bk.layout.chapters[c].label }) } : { s, page: at.p?.n || left, place: `Page ${at.p?.n || left}` });
+  const save = () => { if (bk) { bk.touched = true; B.saveBook(bk.book).then(() => syncSoon(6000), () => {}); } else keepMeta(); };
+  save(); const b = $('#wordKept'); b.hidden = false; b.disabled = false; b.textContent = 'Kept in My words · Undo';
+  b.onclick = () => { const now = Date.now(); home.words = { ...home.words, [id]: had && !had.off ? { ...had, u: now } : { id, off: 1, u: now } }; save(); b.textContent = 'Not kept'; b.disabled = true; };
 }
 function hideWord() { const b = $('#wordBox'); if (b.hidden) return; wordTicket++; b.hidden = true; if (b.dataset.shown) { delete b.dataset.shown; drawMarksAll(); } }
 $('#wordClose').onclick = hideWord;
@@ -1191,9 +1212,10 @@ function dropUnused() { for (const [k, c] of rendered) if (!c.isConnected) { c.w
 applyPaper();
 const asked = /^#book=(bk-[a-z0-9]+)$/.exec(location.hash);
 if (asked) { fromSteep = true; history.replaceState(null, '', location.pathname); openDoc(asked[1]); }
+if (location.hash === '#words') { history.replaceState(null, '', location.pathname); words.open(); }
 drawShelf().then(() => { if (!asked) syncSoon(800); }, () => toast('This browser is blocking storage, so PDFs cannot be kept here.'));
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   // Steep's own service worker keeps the files it sees, so touching each once makes this page work offline.
   navigator.serviceWorker.register('./sw.js').catch(() => {});
-  navigator.serviceWorker.ready.then(() => setTimeout(() => ['./pencil.html', './pencil.js', './pencil-book.js', './pencil-sync.js', './pencil-words.js', './books-core.js', './vendor/pdfjs/pdf.min.mjs', './vendor/pdfjs/pdf.worker.min.mjs', './vendor/pdf-lib.min.js', './vendor/fflate.js'].forEach((u) => fetch(u).catch(() => {})), 1500));
+  navigator.serviceWorker.ready.then(() => setTimeout(() => ['./pencil.html', './pencil.js', './pencil-book.js', './pencil-sync.js', './pencil-words.js', './pencil-mywords.js', './books-core.js', './vendor/pdfjs/pdf.min.mjs', './vendor/pdfjs/pdf.worker.min.mjs', './vendor/pdf-lib.min.js', './vendor/fflate.js'].forEach((u) => fetch(u).catch(() => {})), 1500));
 }

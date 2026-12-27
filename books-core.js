@@ -753,11 +753,12 @@
     }));
     out.highlights = Array.from(all.values()).filter((h) => !out.removed[h.id]);
     out.pos = ((older.pos || {}).t || 0) > ((newer.pos || {}).t || 0) ? older.pos : newer.pos || older.pos;
-    // Bookmarks: each keeps its latest state, so one removed on either device stays removed
-    if (older.bookmarks || newer.bookmarks) {
-      out.bookmarks = Object.assign({}, older.bookmarks);
-      Object.entries(newer.bookmarks || {}).forEach(([id, m]) => { if (!out.bookmarks[id] || (m.u || 0) >= (out.bookmarks[id].u || 0)) out.bookmarks[id] = m; });
-    }
+    // Bookmarks and words: each keeps its latest state, so one removed on either device stays removed
+    ['bookmarks', 'words'].forEach((k) => {
+      if (!older[k] && !newer[k]) return;
+      out[k] = Object.assign({}, older[k]);
+      Object.entries(newer[k] || {}).forEach(([id, m]) => { if (!out[k][id] || (m.u || 0) >= (out[k][id].u || 0)) out[k][id] = m; });
+    });
     out.cover = newer.cover || older.cover || '';
     out.coverUrl = newer.coverUrl || older.coverUrl || '';
     out.file = newer.file || older.file || null;
@@ -767,5 +768,24 @@
 
   const bookmarksOf = (book) => Object.values(book.bookmarks || {}).filter((m) => !m.off).sort((a, b) => a.c - b.c || a.start - b.start);
 
-  window.SteepBooks = { bookmarksOf, hash, titleKey, sameAuthor, lettersOnly, openEpub, readImages, placeHighlights, parseKindle, parseCollected, kindleBookmark, CLASSICS, searchClassics, fetchClassic, mergeBooks };
+  /* ----- My words: words looked up while reading, kept with their book. Shown by pencil-mywords.js ----- */
+  const wordsOf = (book) => Object.values(book.words || {}).filter((x) => !x.off);
+
+  // looked: what findMeaning() returned. where: { s: sentence, c, start } in a book, { s, page } in a PDF, and place, its name
+  function keepWord(book, text, looked, where) {
+    const now = Date.now();
+    const base = looked.path[looked.path.length - 1];
+    const id = 'w:' + base.toLowerCase();
+    const old = (book.words || {})[id];
+    const cut = (t, n) => (t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + '…' : t);
+    const m = looked.text ? cut(looked.text, 220)
+      : looked.found.groups.slice(0, 2).map((g) => g.part + ': ' + g.senses.slice(0, 2).map((d) => cut(d.text, 140).replace(/[.;]$/, '')).join('; ')).join('\n');
+    // Looked up again: not known yet, so it is due for revision at once. The first sentence is kept.
+    const row = old && !old.off ? Object.assign({}, old, { n: (old.n || 1) + 1, lv: 0, due: now, t: now, u: now })
+      : Object.assign({ id, w: text, b: base, m, n: 1, lv: 0, due: now, t: now, u: now }, where, { s: cut(where.s || '', 420) });
+    book.words = Object.assign({}, book.words, { [id]: row });
+    return id;
+  }
+
+  window.SteepBooks = { wordsOf, keepWord, bookmarksOf, hash, titleKey, sameAuthor, lettersOnly, openEpub, readImages, placeHighlights, parseKindle, parseCollected, kindleBookmark, CLASSICS, searchClassics, fetchClassic, mergeBooks };
 })();

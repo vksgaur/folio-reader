@@ -109,16 +109,16 @@ export class BookLayout {
           i.src = url; if (probe.naturalWidth) { i.setAttribute('width', probe.naturalWidth); i.setAttribute('height', probe.naturalHeight); }
         }));
       }
-      const nodes = textNodes(root), words = []; let text = '', cur = null, box = null;
+      const nodes = textNodes(root), words = []; let text = '', cur = null, box = null, first = true;
       const close = () => { if (cur) words.push(cur); cur = null; };
       for (const n of nodes) {
         const b = n.parentElement && n.parentElement.closest('p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,pre,div,table,ul,ol');
-        if (b !== box || (n.previousSibling && n.previousSibling.nodeName === 'BR')) close();
+        if (b !== box || (n.previousSibling && n.previousSibling.nodeName === 'BR')) { close(); first = true; }
         box = b;
         for (const m of n.nodeValue.matchAll(/\s+|\S+/g)) {
           if (!m[0].trim()) { close(); continue; }
           const s = text.length + m.index;
-          if (cur) { cur.t += m[0]; cur.e = s + m[0].length; } else cur = { t: m[0], s, e: s + m[0].length };
+          if (cur) { cur.t += m[0]; cur.e = s + m[0].length; } else { cur = { t: m[0], s, e: s + m[0].length }; if (first) cur.first = 1; first = false; }
         }
         text += n.nodeValue;
       }

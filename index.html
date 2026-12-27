@@ -938,6 +938,7 @@
           <button type="button" data-add-book="classics" class="btn-accent h-9 px-3.5 rounded-lg text-sm font-medium">Get a classic</button>
           <button type="button" data-add-book="epub" class="h-9 px-3.5 rounded-lg text-sm font-medium border border-theme text-sub hover:text-main transition-colors">Add an EPUB</button>
           <a href="./pencil.html" class="h-9 px-3.5 rounded-lg text-sm font-medium border border-theme text-sub hover:text-main transition-colors inline-flex items-center">Read with a pencil</a>
+          <a href="./pencil.html#words" class="h-9 px-3.5 rounded-lg text-sm font-medium border border-theme text-sub hover:text-main transition-colors inline-flex items-center">My words</a>
         </div>
         <div id="kindleActions" class="hidden mb-6">
           <button type="button" data-add-book="kindle" class="btn-accent h-9 px-3.5 rounded-lg text-sm font-medium">Import Kindle highlights</button>
@@ -1485,6 +1486,7 @@
     </div>
     <div id="meaningBody" class="text-sm text-main leading-relaxed max-h-60 overflow-y-auto" role="status"></div>
     <a id="meaningLink" href="https://en.wiktionary.org/" target="_blank" rel="noopener noreferrer" class="inline-block mt-2.5 text-[11px] text-dim hover:text-main underline underline-offset-2">From Wiktionary</a>
+    <button id="meaningKept" type="button" class="hidden mt-2.5 text-[11px] text-dim hover:text-main" style="float: right;"></button>
   </div>
 
   <!-- ================= MARGIN NOTE EDITOR ================= -->
@@ -2768,7 +2770,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         meaningCard.style.left = Math.round(Math.min(Math.max(8, rect.left + rect.width / 2 - w / 2), window.innerWidth - w - 8)) + 'px';
       }
 
-      async function showMeaning(word, rect, langHint) {
+      async function showMeaning(word, rect, langHint, sel = null) {
         if (!word || !rect) return;
         const ticket = ++meaningTicket;
         const heading = document.getElementById('meaningWord');
@@ -2776,6 +2778,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         heading.textContent = word;
         meaningBody.innerHTML = '<span class="text-dim">Looking it up...</span>';
         link.classList.add('hidden');
+        document.getElementById('meaningKept').classList.add('hidden');
         meaningCard.classList.remove('hidden');
         placeMeaningCard(rect);
         let result = null;
@@ -2797,8 +2800,38 @@ Everything else can wait until you actually miss it. Starting with the basics en
                 g.senses.slice(0, 4).map((d) => '<li>' + escapeHtml(d.text) + '</li>').join('') + '</ol></div>').join('');
           link.href = result.url;
           link.classList.remove('hidden');
+          keepLookedUp(word, result, sel);
         }
         placeMeaningCard(rect);
+      }
+
+      // Words looked up in a book are kept with it, for My words in pencil.html
+      function keepLookedUp(word, result, sel) {
+        const kept = document.getElementById('meaningKept');
+        const book = currentBook;
+        const on = Boolean(book && book.file && bookText && bookChapter >= 0 && sel);
+        kept.classList.toggle('hidden', !on);
+        if (!on) return;
+        const full = sel.full || getBodyText();
+        const left = full.slice(Math.max(0, sel.start - 320), sel.start);
+        const right = full.slice(sel.end, sel.end + 320);
+        const stops = Array.from(left.matchAll(/[.!?।]["”’')\]]*\s+|\n/g));
+        const from = stops.length ? stops[stops.length - 1].index + stops[stops.length - 1][0].length : 0;
+        const stop = right.match(/[.!?।]["”’')\]]*(?=\s|$)|\n/);
+        const s = (left.slice(from) + full.slice(sel.start, sel.end) + (stop ? right.slice(0, stop.index + stop[0].length) : right)).replace(/\s+/g, ' ').trim();
+        const id = 'w:' + result.path[result.path.length - 1].toLowerCase();
+        const had = (book.words || {})[id];
+        Books.keepWord(book, word, result, { s, c: bookChapter, start: sel.start, place: bookText.chapters[bookChapter].label });
+        saveBook(book);
+        kept.textContent = 'Kept in My words · Undo';
+        kept.disabled = false;
+        kept.onclick = () => {
+          const now = Date.now();
+          book.words = Object.assign({}, book.words, { [id]: had && !had.off ? Object.assign({}, had, { u: now }) : { id, off: 1, u: now } });
+          saveBook(book);
+          kept.textContent = 'Not kept';
+          kept.disabled = true;
+        };
       }
 
       function hideMeaning() {
@@ -5045,7 +5078,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           const rect = getToolbarAnchorRect();
           const at = range && (range.startContainer.parentElement || readerBody).closest('[lang]');
           hideHlToolbar();
-          showMeaning(lookupWord(sel.text), rect, at ? at.getAttribute('lang') : '');
+          showMeaning(lookupWord(sel.text), rect, at ? at.getAttribute('lang') : '', sel);
           return;
         }
         if (e.target.closest('#hlFindBtn') && hlToolbarState.mode === 'new') {
