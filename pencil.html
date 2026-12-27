@@ -127,6 +127,11 @@
     #noteBox { left: 50%; transform: translateX(-50%); top: calc(64px + env(safe-area-inset-top)); width: min(520px, calc(100vw - 20px)); }
     #noteBox blockquote { margin: 0 0 10px; font: 16px/1.45 var(--serif); max-height: 7.3em; overflow: auto; }
     #noteBox textarea { width: 100%; min-height: 96px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--soft); resize: vertical; }
+    .acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; } .acts .plain { padding: 8px 14px; font-size: 15px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #wordBox { width: min(380px, calc(100vw - 16px)); padding: 8px 14px 4px; }
+    #wordBox .head { display: flex; align-items: center; justify-content: space-between; margin-right: -8px; } #wordBox b { font: 600 20px/1.3 var(--serif); overflow-wrap: anywhere; min-width: 0; }
+    #wordBody { font-size: 15.5px; line-height: 1.5; max-height: 210px; overflow: auto; -webkit-overflow-scrolling: touch; white-space: pre-line; } #wordBody ol { margin: 0 0 8px; padding-left: 1.4em; } #wordBody .part { font-style: italic; font-size: 14px; color: var(--dim); }
+    #wordLink { display: inline-block; padding: 8px 0; font-size: 12.5px; color: var(--dim); } #wordBox .acts { margin-top: 6px; }
     #noteBox .row { margin-top: 8px; gap: 2px; }
     .grow { flex: 1; }
     #side { position: absolute; z-index: 8; right: 0; top: 0; bottom: 0; width: min(400px, 100vw); background: var(--bg); border-left: 1px solid var(--line); box-shadow: -10px 0 40px rgba(0,0,0,.14); display: flex; flex-direction: column; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
@@ -202,8 +207,16 @@
       <label>Any other colour <input type="color" id="custom" value="#e4ecdf" /></label>
     </div>
 
+    <div class="pop" id="wordBox" role="dialog" aria-label="Meaning" hidden>
+      <div class="head"><b id="wordHead"></b><button class="icon" id="wordClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div id="wordBody" role="status"></div>
+      <a id="wordLink" target="_blank" rel="noopener noreferrer" hidden>From Wiktionary</a>
+      <div class="acts"><button class="plain" id="wordMark">Highlight</button><button class="plain" id="wordCopy">Copy</button><button class="plain" id="wordAsk">Ask Claude</button></div>
+    </div>
+
     <div class="pop" id="noteBox" role="dialog" aria-label="Highlight note" hidden>
       <blockquote></blockquote>
+      <div class="acts"><button class="plain" id="noteCopy">Copy</button><button class="plain" id="noteAsk">Ask Claude</button><button class="plain" id="noteMeaning"></button></div>
       <textarea placeholder="Your note" aria-label="Your note"></textarea>
       <div class="row"><span id="noteColours" class="row" style="margin:0"></span><span class="grow"></span>
         <button class="plain" id="noteDelete">Remove</button>&nbsp;<button class="primary" id="noteDone">Done</button></div>

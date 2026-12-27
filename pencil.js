@@ -2,6 +2,7 @@
 // this browser (IndexedDB "steep_pencil"). Highlights in EPUB books go into Steep's own shelf, see pencil-book.js.
 import * as pdfjs from './vendor/pdfjs/pdf.min.mjs';
 import * as B from './pencil-book.js';
+import { lookupWord, isName, findMeaning } from './pencil-words.js';
 import { sync, config as syncConfig } from './pencil-sync.js';
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
@@ -308,7 +309,8 @@ const meter = document.createElement('canvas').getContext('2d');
 async function info(n) {
   if (pageInfo.has(n)) return pageInfo.get(n);
   if (bk) {
-    const at = bk.layout.at(n), i = { ...at, w: B.PAGE.w, h: B.PAGE.h, words: [], full: (await bk.layout.prepare(at.c)).text, ready: Promise.resolve() };
+    const at = bk.layout.at(n), i = { ...at, w: B.PAGE.w, h: B.PAGE.h, words: [], ready: Promise.resolve() }, ch = await bk.layout.prepare(at.c);
+    i.full = ch.text; i.all = ch.words;
     pageInfo.set(n, i); return i;
   }
   const page = await pdf.getPage(n), vp = page.getViewport({ scale: 1 });
@@ -740,13 +742,14 @@ function local(p, e) { const r = live?.box || p.getBoundingClientRect(); return 
 const paperAt = (x, y) => sheet?.papers.find((p) => { const r = p.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; });
 
 stage.addEventListener('pointerdown', (e) => {
-  const popOpen = !$('#noteBox').hidden || !$('#papers').hidden || !$('#side').hidden;
+  if (e.pointerType !== 'touch' && !$('#wordBox').hidden) hideWord(); // the Pencil goes straight on to the next word
+  const popOpen = !$('#wordBox').hidden || !$('#noteBox').hidden || !$('#papers').hidden || !$('#side').hidden;
   if (popOpen) { closePops(); $('#side').hidden = true; return; }
   try { stage.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
   if (e.pointerType === 'touch') return fingerDown(e);
   if (e.button > 0 || live) return;
   if (busy) return;
-  glideStop(); clearTimeout(tapTimer); penAt = performance.now(); gesture = null; fingers.forEach((f) => (f.dead = true));
+  glideStop(); clearTimeout(tapTimer); clearTimeout(holdTimer); penAt = performance.now(); gesture = null; fingers.forEach((f) => (f.dead = true));
   const p = paperAt(e.clientX, e.clientY); if (!p) return;
   live = { id: e.pointerId, p, box: p.getBoundingClientRect(), x0: e.clientX, y0: e.clientY, moved: false };
   const [x, y] = local(p, e), tool = e.buttons & 32 ? 'erase' : prefs.tool;
@@ -810,8 +813,9 @@ function penUp(e) {
   if (l.s) { if (bk) anchor(l); return edit([l.s], []); }
   if (l.tool === 'erase') { if (l.del.length) { undo.push({ add: [], del: l.del }); redo = []; if (bk) toSteep([], l.del); changed(); } return; }
   const r = l.p.getBoundingClientRect(), x = ((l.x0 - r.left) / r.width) * l.p.info.w, y = ((l.y0 - r.top) / r.height) * l.p.info.h;
-  const on = !l.moved && hits(l.p, x, y, 0).find((i) => i.type === 'hl');
-  if (on) { openNote(on); return; }
+  const on = !l.moved && highlightAt(l.p, x, y, l.x0, l.y0);
+  if (on) { openNote(on, wordUnder(l.x0, l.y0)); return; }
+  if (!l.moved) { const w = wordUnder(l.x0, l.y0); return w && lookupWord(l.p.info.words[w.i].t) ? showWord(w) : undefined; }
   if (bk) return keepInBook(l);
   keepInPdf(l);
 }
@@ -841,9 +845,14 @@ stage.addEventListener('pointerup', (e) => (e.pointerType === 'touch' ? fingerUp
 stage.addEventListener('pointercancel', (e) => (e.pointerType === 'touch' ? fingerUp(e, true) : penUp(e)));
 
 function fingerDown(e) {
+  clearTimeout(holdTimer);
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), dead: !!live, stopped: glideStop(), v: [] });
   if (live) return;
   const f = [...fingers.values()].filter((v) => !v.dead);
+  // Holding one finger on a word shows its meaning. A resting palm is wide, or comes with the Pencil, and is left alone.
+  if (fingers.size === 1 && Math.max(e.width || 0, e.height || 0) < 60 && performance.now() - penAt > 1500) {
+    const me = f[0]; holdTimer = setTimeout(() => { if (live || busy || me?.way || me?.pinched || me?.stopped || !fingers.has(e.pointerId)) return; const w = wordUnder(me.x, me.y); if (w && lookupWord(w.p.info.words[w.i].t)) { me.dead = true; showWord(w); } }, 450);
+  }
   if (f.length === 2) gesture = { pinch: Math.hypot(f[0].x - f[1].x, f[0].y - f[1].y), mx: (f[0].x + f[1].x) / 2, my: (f[0].y + f[1].y) / 2 };
 }
 function fingerMove(e) {
@@ -866,6 +875,7 @@ function fingerMove(e) {
   }
 }
 function fingerUp(e, cancelled) {
+  clearTimeout(holdTimer);
   const f = fingers.get(e.pointerId); fingers.delete(e.pointerId);
   if (!f) return;
   if (f.pinched) { if (fingers.size === 0 || gesture) { gesture = null; if (zoom < 1.06) zoom = 1; else if (stacked() && Math.abs(zoom / sheet.fill - 1) < 0.05) zoom = sheet.fill; place(); keepZoom(); sharpen(); } return; }
@@ -876,7 +886,7 @@ function fingerUp(e, cancelled) {
     if (dt > 350 || f.stopped || busy || performance.now() - penAt < 900) return;
     if (tapTimer && Math.hypot(f.x - tapAt[0], f.y - tapAt[1]) < 45) { clearTimeout(tapTimer); tapTimer = 0; return doubleTap(f.x, f.y); }
     const p = paperAt(f.x, f.y);
-    if (p) { const [x, y] = local(p, { clientX: f.x, clientY: f.y }), h = hits(p, x, y, 0).find((i) => i.type === 'hl'); if (h) return openNote(h); }
+    if (p) { const [x, y] = local(p, { clientX: f.x, clientY: f.y }), h = highlightAt(p, x, y, f.x, f.y); if (h) return openNote(h, wordUnder(f.x, f.y)); }
     const link = bk && document.elementsFromPoint(f.x, f.y).find((n) => n.closest?.('.flow'))?.closest('a');
     if (link?.dataset.goto) return follow(link.dataset.goto); if (link?.href) { window.open(link.href, '_blank', 'noopener'); return; }
     if (f.x > innerWidth - 84 && f.y < 84 + ($('#reader').classList.contains('bare') ? 0 : $('#top').offsetHeight)) return toggleBookmark(p || inView().at(-1));
@@ -889,7 +899,7 @@ function fingerUp(e, cancelled) {
   const v = f.v.filter((q) => performance.now() - q[0] < 90), ms = v.length > 1 ? performance.now() - v[0][0] : 0;
   if (ms > 8) { const sp = (k) => clamp(v.reduce((t, q) => t + q[k], 0) / ms, -2.6, 2.6), a = sp(1), b = sp(2); if (Math.hypot(a, b) > 0.15) glide(a, b); }
 }
-let tapTimer = 0, tapAt = [0, 0];
+let tapTimer = 0, tapAt = [0, 0], holdTimer = 0;
 stage.addEventListener('wheel', (e) => { e.preventDefault(); if (e.ctrlKey) { zoomTo(zoom * Math.exp(-e.deltaY / 120), e.clientX, e.clientY); keepZoom(); sharpen(); } else if (tall() || wide()) { ox -= e.deltaX; oy -= e.deltaY; place(); } }, { passive: false });
 let returnTo = 0;
 async function follow(to) {
@@ -931,10 +941,13 @@ $('#paperBtn').onclick = () => { const o = $('#papers').hidden; closePops(); $('
 
 /* ---------- notes ---------- */
 let noted = null;
-function openNote(h) {
+// word: the one that was tapped inside the highlight, offered for its meaning
+function openNote(h, word) {
   closePops(); h = kin(h)[0]; noted = h;
+  const look = lookupWord(kinText(h)) || (word ? lookupWord(word.p.info.words[word.i].t) : ''), m = $('#noteMeaning');
+  m.hidden = !look; m.textContent = `Meaning of “${look}”`; m.onclick = () => { const at = word || { x: innerWidth / 2, y: innerHeight / 3 }; closePops(); showWord({ ...at, text: look }); };
   $('#noteBox blockquote').textContent = kinText(h); $('#noteBox textarea').value = h.note || '';
-  dots($('#noteColours'), HLS, h.c, (c) => { const n = keepNote({ c }); if (n) openNote(n); });
+  dots($('#noteColours'), HLS, h.c, (c) => { const n = keepNote({ c }); if (n) openNote(n, word); });
   $('#noteBox').hidden = false;
 }
 function keepNote(more = {}) {
@@ -944,8 +957,77 @@ function keepNote(more = {}) {
   const rest = kin(old).filter((i) => i.id !== old.id);
   edit([n, ...rest.map((i) => ({ ...i, c: n.c }))], [old, ...rest]); return n;
 }
-function closePops() { keepNote(); $('#noteBox').hidden = true; $('#papers').hidden = true; document.activeElement?.blur?.(); }
+function closePops() { hideWord(); keepNote(); $('#noteBox').hidden = true; $('#papers').hidden = true; document.activeElement?.blur?.(); }
 $('#noteDone').onclick = closePops;
+$('#noteCopy').onclick = () => copy(kinText(noted));
+$('#noteAsk').onclick = () => ask(kinText(noted), aroundHighlight(noted), noted.ch ?? null, noted.page);
+
+/* ---------- a word's meaning, copying, and asking Claude ---------- */
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text.trim()); toast('Copied'); } catch { toast('Copying was blocked by the browser.'); }
+}
+// Lines either side of a passage, so that whoever explains it knows what is being talked about
+const clip = (all, a, b) => all.filter((w) => w.e > a - 350 && w.s < b + 350).map((w) => w.t).join(' ');
+function aroundHighlight(h) {
+  if (bk) { const all = sheet.papers.find((p) => p.info.c === h.ch)?.info.all; return all && h.L?.start >= 0 ? clip(all, h.L.start, h.L.end) : ''; }
+  const w = pageInfo.get(h.page)?.words; return w?.length ? w.slice(Math.max(0, h.a - 60), h.b + 60).map((x) => x.t).join(' ') : '';
+}
+function ask(text, around, ch, page) {
+  const by = bk?.book.author ? ` by ${bk.book.author}` : '', place = bk ? bk.layout.chapters[ch]?.label : page ? `page ${page}` : '', word = lookupWord(text);
+  const lines = [`I am reading "${meta.name}"${by}${place ? ` (${place})` : ''}.`,
+    word ? `What does "${word}" mean here, and is there any background worth knowing?` : 'Help me go deeper into the passage below: what it means, its wider context, and anything I should know to understand it better.',
+    'Please do not reveal anything that comes later in the book.', ''];
+  if (!word) lines.push(`Passage: "${text.trim().slice(0, 2500)}"`);
+  const short = lines.join('\n').trim(), full = around ? `${short}\n\nThe text around it: "${around}"` : short;
+  // The question is copied as well, in case the app that opens does not fill it in
+  navigator.clipboard?.writeText(full).catch(() => {});
+  const q = [full, short].map(encodeURIComponent).find((x) => x.length < 7000);
+  const win = window.open(`https://claude.ai/new${q ? `?q=${q}` : ''}`, '_blank'); if (win) win.opener = null;
+  toast('Opening Claude. If the box is empty, paste: your question is copied.');
+}
+// The word under a finger or the Pencil
+function wordUnder(x, y) {
+  const p = paperAt(x, y); if (!p) return null;
+  const r = p.getBoundingClientRect(), k = p.info.w / r.width, px = (x - r.left) * k, py = (y - r.top) * k, m = 5 * k;
+  const i = p.info.words.findIndex((w) => w.r.some((q) => px >= q[0] - m && px <= q[2] + m && py >= q[1] - m && py <= q[3] + m));
+  return i < 0 ? null : { p, i, x, y };
+}
+// The highlight at a point, or the one covering the word there: a tap at the edge of a line still counts
+function highlightAt(p, x, y, cx, cy) {
+  const hl = (a, b) => hits(p, a, b, 0).find((i) => i.type === 'hl'), direct = hl(x, y); if (direct) return direct;
+  const w = wordUnder(cx, cy), q = w?.p === p && p.info.words[w.i].r[0]; return q ? hl((q[0] + q[2]) / 2, (q[1] + q[3]) / 2) : undefined;
+}
+let wordTicket = 0;
+async function showWord(at) {
+  closePops();
+  const w = at.p?.info.words[at.i], text = at.text || lookupWord(w?.t); if (!text) return;
+  const ticket = ++wordTicket, box = $('#wordBox'), body = $('#wordBody'), link = $('#wordLink');
+  if (w) { const t = { type: 'hl', c: prefs.hl, ch: at.p.info.c, L: { start: w.s, end: w.e }, ...(!bk && span(at.p.info.words, at.i, at.i)), id: 'word' }; drawMarks(at.p, t); box.dataset.shown = 1; }
+  $('#wordHead').textContent = text; body.textContent = 'Looking it up…'; link.hidden = true; box.hidden = false;
+  const covered = w && hits(at.p, (w.r[0][0] + w.r[0][2]) / 2, (w.r[0][1] + w.r[0][3]) / 2, 0).some((i) => i.type === 'hl');
+  $('#wordMark').hidden = !w || covered;
+  $('#wordMark').onclick = () => { closePops(); const l = { p: at.p, q: at.p, a: at.i, b: at.i }; if (bk) keepInBook(l); else keepInPdf(l); };
+  $('#wordCopy').onclick = () => copy(text);
+  $('#wordAsk').onclick = () => ask(text, !w ? '' : bk ? clip(at.p.info.all, w.s, w.e) : at.p.info.words.slice(Math.max(0, at.i - 60), at.i + 60).map((x) => x.t).join(' '), at.p?.info.c ?? null, at.p?.n);
+  const put = () => {
+    const rects = w ? at.p.getBoundingClientRect() : null, k = rects ? rects.height / at.p.info.h : 1, top = w ? rects.top + w.r[0][1] * k : at.y, low = w ? rects.top + w.r[0][3] * k : at.y, h = box.offsetHeight;
+    box.style.left = `${clamp(at.x - box.offsetWidth / 2, 8, innerWidth - box.offsetWidth - 8)}px`;
+    box.style.top = `${low + 10 + h < innerHeight - 8 ? low + 10 : Math.max(8, top - h - 10)}px`;
+  };
+  put();
+  let found = null, problem = '';
+  try { found = await findMeaning(text, bk?.book.lang || ''); if (!found) problem = isName(text) ? 'No meaning found. This may be a name: try Ask Claude.' : 'No meaning found for this word. Try Ask Claude.'; }
+  catch { problem = navigator.onLine ? 'The dictionary did not answer. Try again in a moment.' : 'Looking up words needs the internet.'; }
+  if (ticket !== wordTicket) return;
+  if (!found) body.textContent = problem;
+  else {
+    $('#wordHead').textContent = found.path.join(' → '); link.href = found.url; link.hidden = false;
+    body.replaceChildren(...(found.text ? [found.text] : found.found.groups.slice(0, 3).flatMap((g) => [el('div', { className: 'part', textContent: g.part }), el('ol', {}, ...g.senses.slice(0, 3).map((d) => el('li', { textContent: d.text })))])));
+  }
+  put();
+}
+function hideWord() { const b = $('#wordBox'); if (b.hidden) return; wordTicket++; b.hidden = true; if (b.dataset.shown) { delete b.dataset.shown; drawMarksAll(); } }
+$('#wordClose').onclick = hideWord;
 $('#noteDelete').onclick = () => { const h = noted; const all = kin(h); noted = null; closePops(); edit([], all); };
 
 const sorted = () => items.filter((i) => i.type === 'hl').sort(bk ? (a, b) => (a.ch ?? 1e9) - (b.ch ?? 1e9) || (a.src.start || 0) - (b.src.start || 0) : (a, b) => a.page - b.page || a.a - b.a).filter((h) => kin(h)[0].id === h.id);
@@ -1113,5 +1195,5 @@ drawShelf().then(() => { if (!asked) syncSoon(800); }, () => toast('This browser
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   // Steep's own service worker keeps the files it sees, so touching each once makes this page work offline.
   navigator.serviceWorker.register('./sw.js').catch(() => {});
-  navigator.serviceWorker.ready.then(() => setTimeout(() => ['./pencil.html', './pencil.js', './pencil-book.js', './pencil-sync.js', './books-core.js', './vendor/pdfjs/pdf.min.mjs', './vendor/pdfjs/pdf.worker.min.mjs', './vendor/pdf-lib.min.js', './vendor/fflate.js'].forEach((u) => fetch(u).catch(() => {})), 1500));
+  navigator.serviceWorker.ready.then(() => setTimeout(() => ['./pencil.html', './pencil.js', './pencil-book.js', './pencil-sync.js', './pencil-words.js', './books-core.js', './vendor/pdfjs/pdf.min.mjs', './vendor/pdfjs/pdf.worker.min.mjs', './vendor/pdf-lib.min.js', './vendor/fflate.js'].forEach((u) => fetch(u).catch(() => {})), 1500));
 }
