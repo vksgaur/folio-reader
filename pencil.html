@@ -97,6 +97,8 @@
     #bottom { bottom: 0; padding: 0 8px env(safe-area-inset-bottom); border-top: 1px solid var(--line); min-height: 48px; }
     .bare .bar { opacity: 0; pointer-events: none; visibility: hidden; }
     #title { flex: 1; min-width: 0; font: 600 16px/1.2 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; }
+    #syncBtn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 40px; height: 44px; padding: 0 10px; font-size: 13px; color: var(--dim); flex: none; } #syncBtn i { width: 9px; height: 9px; border-radius: 50%; }
+    @media (max-width: 900px) { #syncBtn span { display: none; } }
     .icon[aria-pressed="true"] { background: var(--soft); box-shadow: inset 0 -3px 0 var(--accent); }
     .icon:disabled { opacity: .3; }
     #colours { display: flex; }
@@ -132,7 +134,7 @@
     /* in a short window every line of text counts */
     @media (max-height: 850px) { #top { min-height: 46px; } #bottom { min-height: 34px; } #bottom .icon, #seek { height: 34px; } #bottom svg { width: 19px; height: 19px; } #where { font-size: 13px; } }
     @media (max-width: 700px) {
-      #top { flex-wrap: wrap; } #title { order: -1; } #back { order: -2; } #paperBtn { order: -1; } #sideBtn { order: -1; }
+      #top { flex-wrap: wrap; } #title { order: -1; } #back { order: -2; } #paperBtn { order: -1; } #sideBtn { order: -1; } #syncBtn { order: -1; }
       #top::after { content: ""; order: 0; flex-basis: 100%; height: 0; } #top > .tool { order: 1; } #spread { display: none; }
       .dot { width: 30px; } #top .tool.icon { width: 38px; }
     }
@@ -155,7 +157,7 @@
       <button class="plain" id="restore">Restore a backup</button>
       <input type="file" id="restoreFile" accept=".zip,application/zip" hidden />
     </div>
-    <p class="small">Clearing Safari's website data would erase your PDFs and handwriting, so save a backup to Files now and then. Book highlights are part of Steep and follow its own GitHub sync.</p>
+    <p class="small">Clearing Safari's website data would erase your PDFs and handwriting, so save a backup to Files now and then. Book highlights sync by themselves once GitHub is connected in Steep.</p>
   </main>
 
   <div id="reader" hidden>
@@ -164,6 +166,7 @@
     <div class="bar" id="top">
       <button class="icon" id="back" aria-label="Back to shelf"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
       <div id="title"></div>
+      <button id="syncBtn" hidden aria-label="Sync"><i></i><span></span></button>
       <button class="icon tool" data-tool="pen" aria-label="Pen"><svg viewBox="0 0 24 24"><path d="M4 20l1.2-4.6L16.6 4a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z"/><path d="M14.5 6.1l3.4 3.4"/></svg></button>
       <button class="icon tool" data-tool="hl" aria-label="Highlighter"><svg viewBox="0 0 24 24"><path d="M9 14l-2 2v3h3l2-2"/><path d="M9 14l8.5-9.5 3 3L12 17z"/><path d="M3 21h9"/></svg></button>
       <button class="icon tool" data-tool="erase" aria-label="Eraser"><svg viewBox="0 0 24 24"><path d="M8 20l-4.5-4.5a2 2 0 0 1 0-2.8l8.7-8.7a2 2 0 0 1 2.8 0l5 5a2 2 0 0 1 0 2.8L12 20z"/><path d="M8.5 7.8l7.7 7.7M8 20h12"/></svg></button>

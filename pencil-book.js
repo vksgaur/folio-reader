@@ -35,6 +35,18 @@ export async function saveBook(book) {
     r.onsuccess = () => { const j = Books.mergeBooks(r.result, book); if (j !== book) Object.assign(book, j, { dirty: true }); s.put(book); };
   });
 }
+// Stores what a sync brought back. Anything changed while it was running stays marked for the next one.
+export async function afterSync(joined, u, sentAt) {
+  await run('books', 'readwrite', (s) => {
+    const r = s.get(joined.id);
+    r.onsuccess = () => {
+      const now = r.result; if (!now || now.deleted) return;
+      const later = now.updatedAt !== sentAt, out = { ...Books.mergeBooks(now, { ...joined, updatedAt: u }), syncedAt: u, dirty: later };
+      out.updatedAt = later ? Math.max(now.updatedAt, u + 1) : u; s.put(out);
+    };
+  });
+}
+export const merge = Books.mergeBooks;
 async function smallCover(cover) {
   if (!cover) return '';
   const url = URL.createObjectURL(new Blob([cover.bytes], { type: cover.type }));

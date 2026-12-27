@@ -2,6 +2,7 @@
 // this browser (IndexedDB "steep_pencil"). Highlights in EPUB books go into Steep's own shelf, see pencil-book.js.
 import * as pdfjs from './vendor/pdfjs/pdf.min.mjs';
 import * as B from './pencil-book.js';
+import { sync, config as syncConfig } from './pencil-sync.js';
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
 const $ = (s) => document.querySelector(s);
@@ -138,7 +139,7 @@ async function openDoc(id) {
 function enter() {
   $('#shelf').hidden = true; $('#reader').hidden = false; $('#toast').hidden = true;
   $('#title').textContent = meta.name; $('#seek').max = meta.pages; $('#pdfOut').hidden = $('#textRow').hidden = false;
-  $(bk ? '#pdfOut' : '#textRow').hidden = true; $('#tabs').hidden = !bk; $('#returnPill').hidden = true; tab = 'marks';
+  $(bk ? '#pdfOut' : '#textRow').hidden = true; $('#tabs').hidden = !bk; $('#syncBtn').hidden = !bk; $('#returnPill').hidden = true; tab = 'marks';
   zoom = 1; ox = oy = 0; $('#reader').classList.toggle('isBook', !!bk); $('#reader').classList.remove('bare'); drawTools();
 }
 async function openBook(id) {
@@ -150,7 +151,7 @@ async function openBook(id) {
   pdf = null; undo = []; redo = []; pageInfo.clear();
   items = (k ? k.items : []).concat((book.highlights || []).map(fromSteepHl));
   meta = { id, name: book.title, pages: 1, page: 0 };
-  enter(); await fitBook(true);
+  enter(); await fitBook(true); syncSoon(0);
 }
 // A highlight from Steep's shelf, in the shape the drawing code uses. "src" stays Steep's own record.
 const fromSteepHl = (h) => ({ id: h.id, type: 'hl', ch: h.chapter, c: HLS[h.color] ? h.color : 'yellow', note: h.note || '', text: h.text, src: h });
@@ -184,7 +185,7 @@ async function closeDoc() {
   sheet?.remove(); sheet = null; dropRendered(); pdf?.destroy(); pdf = null; bk?.layout.destroy(); const id = meta.id, book = bk; bk = null; meta = null;
   if (book && fromSteep) { location.href = `./#read=${id}`; return; }
   $('#reader').hidden = true; $('#shelf').hidden = false; $('#side').hidden = true;
-  drawShelf();
+  drawShelf(); syncSoon(0);
 }
 let saveTimer, dirty = false;
 function changed() { dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 350); drawTools(); if (!$('#side').hidden) drawList(); }
@@ -218,15 +219,73 @@ function toSteep(add, del) {
     a.src = h; const at = b.highlights.findIndex((x) => x.id === a.id);
     b.highlights = at < 0 ? b.highlights.concat(h) : b.highlights.map((x) => (x.id === a.id ? h : x));
   }
-  B.saveBook(b).catch(() => toast('Your last highlight could not be saved. Free some space on the iPad.'));
+  bk.touched = true;
+  B.saveBook(b).then(() => syncSoon(6000), () => toast('Your last highlight could not be saved. Free some space on the iPad.'));
 }
 let posTimer = 0;
 function rememberPos() {
   const p = sheet.papers[0]; if (!p.flow) return;
-  bk.book.pos = bk.layout.position(p.flow, p.info.c, p.info.k);
+  bk.touched = true; bk.book.pos = bk.layout.position(p.flow, p.info.c, p.info.k);
   clearTimeout(posTimer); posTimer = setTimeout(flushPos, 800);
 }
-async function flushPos() { if (!posTimer || !bk) return; clearTimeout(posTimer); posTimer = 0; await B.saveBook(bk.book).catch(() => {}); }
+async function flushPos() { if (!posTimer || !bk) return; clearTimeout(posTimer); posTimer = 0; await B.saveBook(bk.book).then(() => syncSoon(90000), () => {}); }
+
+/* ---------- GitHub sync (EPUB books) ---------- */
+let syncTimer = null, syncState = '', firstAsk = 0;
+// Highlights go up a few seconds after the last one. Page turns alone wait longer, so they do not flood GitHub.
+function syncSoon(wait) {
+  if (!syncConfig()) return showSync('off');
+  const now = performance.now(); firstAsk ||= now;
+  const due = Math.min(now + wait, wait > 20000 ? Infinity : firstAsk + 30000);
+  if (wait <= 20000 && syncState !== 'busy') showSync('waiting');
+  if (syncTimer && wait > 20000 && syncTimer.due <= due) return;
+  clearTimeout(syncTimer?.id); syncTimer = { due, id: setTimeout(syncNow, Math.max(0, due - now)) };
+}
+async function syncNow() {
+  clearTimeout(syncTimer?.id); syncTimer = null; firstAsk = 0;
+  if (!syncConfig()) return showSync('off');
+  const id = bk?.book.id; showSync('busy');
+  try {
+    await sync(id ? [id] : null);
+    if (!syncTimer) showSync('done'); else if (syncTimer.due - performance.now() > 20000) showSync('done'); else showSync('waiting');
+    if (id) await bringIn(id); else if (!meta) drawShelf();
+  } catch (e) {
+    console.warn('Sync:', e.message); showSync(e.kind === 'offline' ? 'offline' : e.kind === 'access' ? 'access' : 'later');
+    if (e.kind !== 'access' && !syncTimer) { const at = performance.now() + 60000; syncTimer = { due: at, id: setTimeout(syncNow, 60000) }; }
+  }
+}
+// Highlights and the place read on another device, brought into the open book
+async function bringIn(id) {
+  while (live || busy || noted) { await new Promise((ok) => setTimeout(ok, 700)); if (bk?.book.id !== id) return; }
+  const stored = await B.getBook(id); if (bk?.book.id !== id || !stored || live) return;
+  const was = bk.book.pos?.t || 0, book = Object.assign(bk.book, B.merge(bk.book, stored), { syncedAt: stored.syncedAt });
+  const mine = new Map(items.filter((i) => i.type === 'hl').map((i) => [i.id, i])); let news = false;
+  const hls = book.highlights.map((h) => { const i = mine.get(h.id); mine.delete(h.id); if (i && (i.src === h || (i.src.updatedAt === h.updatedAt && i.src.note === h.note && i.src.color === h.color))) return i; news = true; return fromSteepHl(h); });
+  if (news || mine.size) { items = items.filter((i) => i.type !== 'hl').concat(hls); drawMarksAll(); if (!$('#side').hidden) drawList(); }
+  // Go to the newer place only when nothing has been done here yet, never in the middle of reading
+  if (!bk.touched && (book.pos?.t || 0) > was && bk.layout.chapters[book.pos.c]) { bk.spot = { ...book.pos }; await fitBook(true); toast('Opened where you stopped on your other device'); }
+}
+const SYNC = {
+  off: ['Not synced', '#8a847c', 'These highlights are only on this device. To sync them, open Steep, tap Sync and connect GitHub.'],
+  waiting: ['Saving…', '#d97706', 'Your highlights are safe on this device and are about to go to GitHub.'],
+  busy: ['Syncing…', '#d97706', 'Syncing with GitHub…'],
+  done: ['Synced', '#16a34a', 'Highlights and your place are on GitHub.'],
+  offline: ['Offline', '#8a847c', 'No internet. Your highlights are safe on this device and will sync when you are back online.'],
+  later: ['Will retry', '#d97706', 'GitHub did not answer properly. Your highlights are safe here and will be sent again in a minute.'],
+  access: ['Sync problem', '#dc2626', 'GitHub refused the access token. Open Steep, tap Sync and check your details. Your highlights are safe on this device.'],
+};
+function showSync(state) {
+  syncState = state; const [label, colour] = SYNC[state], b = $('#syncBtn');
+  b.lastElementChild.textContent = label; b.firstElementChild.style.background = colour; b.setAttribute('aria-label', `Sync: ${label}`);
+}
+$('#syncBtn').onclick = async () => { if (syncState === 'off') return toast(SYNC.off[2]); await syncNow(); toast(SYNC[syncState][2]); };
+addEventListener('online', () => syncSoon(1500));
+addEventListener('offline', () => { if (syncConfig()) showSync('offline'); });
+document.addEventListener('visibilitychange', async () => {
+  if (!document.hidden) return syncSoon(500);
+  await flushPos(); if (syncTimer) syncNow(); // the last chance before the iPad puts the page to sleep
+});
+
 async function step(from, to, dir) {
   const op = from.pop(); if (!op) return;
   to.push(op);
@@ -930,9 +989,9 @@ function dropUnused() { for (const [k, c] of rendered) if (!c.isConnected) { c.w
 applyPaper();
 const asked = /^#book=(bk-[a-z0-9]+)$/.exec(location.hash);
 if (asked) { fromSteep = true; history.replaceState(null, '', location.pathname); openDoc(asked[1]); }
-drawShelf().catch(() => toast('This browser is blocking storage, so PDFs cannot be kept here.'));
+drawShelf().then(() => { if (!asked) syncSoon(800); }, () => toast('This browser is blocking storage, so PDFs cannot be kept here.'));
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   // Steep's own service worker keeps the files it sees, so touching each once makes this page work offline.
   navigator.serviceWorker.register('./sw.js').catch(() => {});
-  navigator.serviceWorker.ready.then(() => setTimeout(() => ['./pencil.html', './pencil.js', './pencil-book.js', './books-core.js', './vendor/pdfjs/pdf.min.mjs', './vendor/pdfjs/pdf.worker.min.mjs', './vendor/pdf-lib.min.js', './vendor/fflate.js'].forEach((u) => fetch(u).catch(() => {})), 1500));
+  navigator.serviceWorker.ready.then(() => setTimeout(() => ['./pencil.html', './pencil.js', './pencil-book.js', './pencil-sync.js', './books-core.js', './vendor/pdfjs/pdf.min.mjs', './vendor/pdfjs/pdf.worker.min.mjs', './vendor/pdf-lib.min.js', './vendor/fflate.js'].forEach((u) => fetch(u).catch(() => {})), 1500));
 }
