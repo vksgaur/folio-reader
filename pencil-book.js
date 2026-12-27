@@ -1,7 +1,14 @@
 // EPUB side of Steep Pencil. Books, highlights and reading position live in Steep's own shelf (IndexedDB "steep_books"),
 // so both readers always show the same book. This file reads and writes that shelf and lays chapters out as fixed pages.
 const Books = window.SteepBooks;
-export const PAGE = { w: 600, h: 800, x: 78, y: 56, col: 444, room: 690 };
+// The page is the shape of the screen, so this changes with the window. One unit is about 1.35 screen pixels on an iPad.
+export const PAGE = { w: 600, h: 800, x: 78, y: 48, col: 444, room: 710 };
+export function shape(w, h, size) {
+  const x = Math.round(Math.max(Math.min(78, Math.max(26, w * 0.1)), (w - size * 36) / 2)), y = Math.round(Math.min(48, Math.max(14, h * 0.055)));
+  Object.assign(PAGE, { w, h, x, y, col: w - 2 * x, room: h - y - Math.max(10, y * 0.8) });
+  const st = document.documentElement.style;
+  for (const [k, v] of Object.entries({ pw: w, ph: h, px: x, py: y, col: PAGE.col, gap: 2 * x, room: PAGE.room })) st.setProperty(`--${k}`, `${v}px`);
+}
 export const SIZES = [13.5, 15, 16.5, 18, 20, 22.5];
 const BLOCKS = 'p, h1, h2, h3, h4, h5, h6, li, pre, img, tr, dt, dd'; // same list as Steep's bookBlocks(), positions depend on it
 
@@ -117,9 +124,11 @@ export class BookLayout {
   // Runs fn on a laid-out chapter that nobody sees
   async off(c, fn) { const f = await this.flow(c); this.host.append(f); try { return fn(f); } finally { f.remove(); } }
   async count(progress) {
-    const key = [this.book.file.hash, this.size, 1, navigator.userAgent].join('|'), slot = `steep_pencil_pages_${this.book.id}`;
+    const key = [this.book.file.hash, this.size, PAGE.col.toFixed(1), this.height.toFixed(1), navigator.userAgent].join('|'), slot = `steep_pencil_shapes_${this.book.id}`;
     let saved; try { saved = JSON.parse(localStorage.getItem(slot)); } catch { /* no cache */ }
-    if (saved && saved.key === key && saved.counts.length === this.chapters.length && !this.distrust) this.counts = saved.counts;
+    const known = saved?.find?.((x) => x.key === key);
+    this.key = key;
+    if (known && known.counts.length === this.chapters.length && !this.distrust) this.counts = known.counts;
     else {
       const out = []; let t = performance.now();
       for (let c = 0; c < this.chapters.length; c++) {
@@ -127,7 +136,7 @@ export class BookLayout {
         if (performance.now() - t > 60) { progress?.((c + 1) / this.chapters.length); await new Promise((r) => setTimeout(r)); t = performance.now(); }
       }
       this.counts = out;
-      try { localStorage.setItem(slot, JSON.stringify({ key, counts: out })); } catch { /* full */ }
+      try { localStorage.setItem(slot, JSON.stringify([{ key, counts: out }, ...(saved || []).filter((x) => x.key !== key)].slice(0, 8))); } catch { /* full */ }
     }
     let n = 0; this.starts = this.counts.map((k) => { const s = n; n += k; return s; }); this.pages = n;
   }

@@ -132,41 +132,55 @@ async function openDoc(id) {
     pageInfo.clear(); dropRendered();
     meta.opened = Date.now(); put('docs', meta);
     enter();
-    await go(meta.page);
+    await go(meta.page, false, true);
   } catch (e) { console.error(e); toast(e.plain || 'This file could not be opened.'); }
 }
 function enter() {
   $('#shelf').hidden = true; $('#reader').hidden = false; $('#toast').hidden = true;
   $('#title').textContent = meta.name; $('#seek').max = meta.pages; $('#pdfOut').hidden = $('#textRow').hidden = false;
   $(bk ? '#pdfOut' : '#textRow').hidden = true; $('#tabs').hidden = !bk; $('#returnPill').hidden = true; tab = 'marks';
-  zoom = 1; bare(false); drawTools();
+  zoom = 1; ox = oy = 0; $('#reader').classList.toggle('isBook', !!bk); $('#reader').classList.remove('bare'); drawTools();
 }
 async function openBook(id) {
   const [book, row, k] = await Promise.all([B.getBook(id), B.getFile(id), get('marks', id)]);
   if (!book || !row || row.hash !== book.file.hash) throw Object.assign(new Error('No file'), { plain: 'This book is not on this device yet. Open it once in Steep to download it, then come back.' });
-  toast('Setting the pages…');
   const layout = new B.BookLayout(book, row, $('#measure'));
   if (/[\u0900-\u097f]/.test(layout.chapters.map((c) => c.html.slice(0, 3000)).join(''))) await Promise.all([400, 700].map((w) => document.fonts.load(`${w} 16px "Steep Devanagari Serif"`, 'अ').catch(() => {})));
-  layout.setSize(B.SIZES[prefs.size]);
-  await layout.count((f) => toast(`Setting the pages… ${Math.round(f * 100)}%`));
-  bk = { book, layout }; pdf = null; undo = []; redo = []; pageInfo.clear();
+  bk = { book, layout, spot: book.pos && layout.chapters[book.pos.c] ? { ...book.pos } : { c: 0, off: 0 }, recounted: new Set() };
+  pdf = null; undo = []; redo = []; pageInfo.clear();
   items = (k ? k.items : []).concat((book.highlights || []).map(fromSteepHl));
-  meta = { id, name: book.title, pages: layout.pages, page: 0 };
-  const pos = book.pos; let n = 1;
-  if (pos && layout.chapters[pos.c]) n = layout.page(pos.c, await layout.find(pos.c, pos));
-  enter(); await go(n);
+  meta = { id, name: book.title, pages: 1, page: 0 };
+  enter(); await fitBook(true);
 }
 // A highlight from Steep's shelf, in the shape the drawing code uses. "src" stays Steep's own record.
 const fromSteepHl = (h) => ({ id: h.id, type: 'hl', ch: h.chapter, c: HLS[h.color] ? h.color : 'yellow', note: h.note || '', text: h.text, src: h });
-async function resize(d) {
+// Lays the book out again for the present window, bars and text size, and stays at the same words.
+let busy = false, again = false, shapeNow = '';
+async function fitBook(force) {
+  if (busy) { again = true; return; }
+  busy = true;
+  try {
+    do {
+      again = false;
+      const l = bk.layout, f = frame(), n = prefs.two && innerWidth > innerHeight ? 2 : 1, size = B.SIZES[prefs.size];
+      const u = clamp(Math.min(screen.width, screen.height) / 600, 1.05, 1.5), w = (f.w - (n - 1) * GAP) / n / u, h = f.h / u, sig = [w, h, size, n].join();
+      if (!force && sig === shapeNow) break;
+      force = false; shapeNow = sig;
+      B.shape(w, h, size); l.setSize(size);
+      await l.count((p) => toast(`Setting the pages… ${Math.round(p * 100)}%`));
+      if (!bk) return;
+      meta.pages = l.pages; $('#seek').max = l.pages; pageInfo.clear(); $('#returnPill').hidden = true;
+      const at = l.page(bk.spot.c, bk.spot.off === 0 ? 0 : await l.find(bk.spot.c, bk.spot));
+      await go(at, !!sheet, true); $('#toast').hidden = true;
+    } while (again && bk);
+  } finally { busy = false; }
+}
+function resize(d) {
   const i = clamp(prefs.size + d, 0, B.SIZES.length - 1); if (i === prefs.size) return;
-  prefs.size = i; savePrefs(); const p = sheet.papers[0], { c } = p.info, w = p.info.words[0], l = bk.layout;
-  toast('Setting the pages…'); l.setSize(B.SIZES[i]); await l.count();
-  meta.pages = l.pages; $('#seek').max = l.pages; pageInfo.clear(); $('#returnPill').hidden = true;
-  await go(l.page(c, w ? await l.find(c, { off: w.s }) : 0), true); $('#toast').hidden = true;
+  prefs.size = i; savePrefs(); fitBook();
 }
 async function closeDoc() {
-  closePops(); await saveNow(); await flushPos(); showing++;
+  closePops(); glideStop(); await saveNow(); await flushPos(); showing++;
   sheet?.remove(); sheet = null; dropRendered(); pdf?.destroy(); pdf = null; bk?.layout.destroy(); const id = meta.id, book = bk; bk = null; meta = null;
   if (book && fromSteep) { location.href = `./#read=${id}`; return; }
   $('#reader').hidden = true; $('#shelf').hidden = false; $('#side').hidden = true;
@@ -218,7 +232,8 @@ async function step(from, to, dir) {
   to.push(op);
   if (dir < 0) edit(op.del, op.add, false); else edit(op.add, op.del, false);
   const p = await pageOf(op.add[0] || op.del[0]);
-  if (!visible().includes(p)) go(p);
+  if (!visible().includes(p)) await go(p);
+  if (!bk) { const i = op.add[0] || op.del[0]; reveal(p, i.rects ? i.rects[0][1] : i.pts[1]); }
 }
 async function pageOf(i) {
   if (!bk) return i.page;
@@ -304,7 +319,7 @@ async function render(n, px) {
   await i.page.render({ canvasContext: ctx, viewport: i.page.getViewport({ scale: px / i.w }) }).promise;
   recolour(ctx, c.width, c.height);
   rendered.set(key, c);
-  for (const [k, old] of rendered) { if (rendered.size <= 6) break; if (!old.isConnected) { old.width = old.height = 0; rendered.delete(k); } }
+  for (const [k, old] of rendered) { if (rendered.size <= 5) break; if (!old.isConnected) { old.width = old.height = 0; rendered.delete(k); } }
   return c;
 }
 // White becomes the paper colour, black becomes the ink colour, and coloured text keeps its hue.
@@ -323,81 +338,144 @@ function recolour(ctx, w, h) {
 }
 const two = () => prefs.two && innerWidth > innerHeight && meta.pages > 1;
 const visible = () => (two() ? [left, left + 1].filter((n) => n <= meta.pages) : [left]);
+const GAP = 4;
+const stacked = () => !bk && !two(); // PDFs scroll on from page to page
 function frame() {
   const on = !$('#reader').classList.contains('bare');
   const t = on ? $('#top').offsetHeight : 0, b = on ? $('#bottom').offsetHeight : 0;
-  return { x: 6, y: t + 6, w: innerWidth - 12, h: innerHeight - t - b - 12 };
+  return { y: t, w: innerWidth, h: innerHeight - t - b };
 }
-async function go(n, keep) {
-  const spread = two();
+// n: page. keep: swap without a fade and hold the reader's place. refit: the window or bars changed, so work out the zoom again.
+async function go(n, keep, refit) {
+  const spread = two(), stack = stacked();
   left = clamp(Math.round(n), 1, meta.pages);
   if (spread) left -= (left - 1) % 2;
-  const my = ++showing, ns = visible();
+  const my = ++showing, seen = visible(), ns = stack ? [left - 1, left, left + 1].filter((k) => k >= 1 && k <= meta.pages) : seen;
   $('#seek').value = left;
-  $('#where').textContent = `${ns.join('–')} of ${meta.pages}`;
-  $('#prev').disabled = left <= 1; $('#next').disabled = ns[ns.length - 1] >= meta.pages;
-  const moved = meta.page !== left;
-  if (moved) { meta.page = left; if (!bk) put('docs', meta).catch(() => {}); }
+  $('#where').textContent = `${seen.join('–')} of ${meta.pages}`;
+  $('#prev').disabled = left <= 1; $('#next').disabled = seen[seen.length - 1] >= meta.pages;
+  const moved = meta.page !== left && !refit;
+  if (meta.page !== left) { meta.page = left; if (!bk) keepMeta(); }
 
-  const infos = await Promise.all(ns.map(info));
+  const infos = await Promise.all(ns.map(info)), one = stack ? await info(1) : null;
   if (my !== showing) return;
-  const f = frame(), gap = 4;
-  const W = infos.reduce((s, i) => s + i.w, 0), H = Math.max(...infos.map((i) => i.h));
-  const s = Math.min((f.w - gap * (ns.length - 1)) / W, f.h / H);
-  const cw = W * s + gap * (ns.length - 1);
-  const next = el('div', { className: 'sheet' });
-  let x = f.x + (f.w - cw) / 2;
-  const cap = 12e6 / ns.length;
+  const f = frame(), next = el('div', { className: 'sheet' });
+  // Where each page lies at zoom 1, which shows a whole page
+  let s, x, y;
+  if (stack) {
+    s = Math.min(f.w / one.w, (f.h - 12) / one.h);
+    x = (f.w - one.w * s) / 2; y = f.y + 6;
+    if (ns[0] < left) y -= (one.w * s * infos[0].h) / infos[0].w + 10;
+  } else {
+    const W = infos.reduce((t, i) => t + i.w, 0), H = Math.max(...infos.map((i) => i.h)), g = GAP * (ns.length - 1);
+    s = Math.min((f.w - g) / W, f.h / H); x = (f.w - W * s - g) / 2; y = f.y + (f.h - H * s) / 2;
+  }
+  const fill = stack ? f.w / (one.w * s) : 1;
+  let z = zoom; if (refit) z = stack && meta.fit !== 'page' ? Math.max(1, fill * (meta.fit || 1)) : 1;
+  const box = { x0: x, y0: y, x1: x, y1: y };
   const papers = infos.map((i, k) => {
-    const w = i.w * s, h = i.h * s;
+    const w = stack ? one.w * s : i.w * s, h = (w * i.h) / i.w, main = ns[k] === left || !stack;
     const div = el('div', { className: 'paper' });
-    Object.assign(div.style, { left: `${x}px`, top: `${f.y + (f.h - h) / 2}px`, width: `${w}px`, height: `${h}px` });
-    x += w + gap;
-    const dens = Math.min(devicePixelRatio * Math.max(1, zoom), Math.sqrt(cap / (w * h)));
-    const markDens = Math.min(dens, Math.sqrt(cap / 1.5 / (w * h)));
+    Object.assign(div.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+    const at = { x, y, w, h };
+    box.x1 = Math.max(box.x1, x + w); box.y1 = Math.max(box.y1, y + h);
+    if (stack) y += h + 10; else x += w + GAP;
+    const cap = stack ? (main ? 12e6 : 7e6) : 12e6 / ns.length;
+    const dens = Math.min(devicePixelRatio * Math.max(1, z), Math.sqrt(cap / (w * h))), markDens = Math.min(dens, Math.sqrt(cap / 1.5 / (w * h)));
     const marks = el('canvas', { className: 'marks', width: Math.round(w * markDens), height: Math.round(h * markDens) });
-    return Object.assign(div, { n: ns[k], info: i, marks, px: Math.round(w * dens), unit: (w * markDens) / i.w });
+    return Object.assign(div, { n: ns[k], info: i, marks, at, main, px: Math.round(w * dens), unit: (w * markDens) / i.w });
   });
-  const canv = await Promise.all(papers.map((p) => (bk ? bk.layout.flow(p.info.c) : render(p.n, p.px))));
+  const inner = papers.map((p) => (bk ? bk.layout.flow(p.info.c) : render(p.n, p.px)));
+  inner.forEach((q) => q.catch(() => {}));
+  const canv = await Promise.all(papers.map((p, k) => (p.main ? inner[k] : null)));
+  while (live && my === showing) await new Promise((ok) => setTimeout(ok, 60)); // never swap the page under a stroke
   if (my !== showing) return;
   papers.forEach((p, k) => {
-    if (!bk) return p.append(canv[k], p.marks);
+    if (!bk) { if (p.main) p.append(canv[k]); p.append(p.marks); return; }
     const leaf = el('div', { className: 'leaf' }, canv[k]); leaf.style.transform = `scale(${s})`;
     canv[k].style.transform = `translateX(${-p.info.k * B.PAGE.w}px)`; p.flow = canv[k]; p.append(leaf, p.marks);
   });
-  next.papers = papers; next.append(...papers);
-  const old = sheet; sheet = next;
+  Object.assign(next, { papers, box, fill }); next.append(...papers);
+  const old = sheet, spot = keep && old && midSpot(papers);
+  sheet = next; zoom = z;
   $('#zoomer').append(next);
+  if (stack) papers.forEach((p, k) => { if (!p.main) inner[k].then((c) => { if (sheet === next) p.prepend(c); }, () => {}); });
+  if (spot && stack) { const p = papers.find((q) => q.n === spot.n); oy = spot.sy - (p.at.y + spot.v * p.at.h) * zoom; ox = innerWidth / 2 - (p.at.x + spot.u * p.at.w) * zoom; }
+  else if (!keep || refit) { const p = papers.find((q) => q.n === left); oy = f.y - (p.at.y - (stack && zoom < fill * 0.98 ? 6 : 0)) * zoom; if (refit) ox = innerWidth / 2 - (p.at.x + p.at.w / 2) * zoom; }
+  place(true);
   if (bk) {
     for (const p of papers) p.info.words = await bk.layout.words(p.flow, p.info.c, p.info.k);
-    if (B.BookLayout.pagesIn(papers[0].flow) !== bk.layout.counts[papers[0].info.c] && !bk.layout.distrust) recount(papers[0].info);
-    if (moved && sheet === next) rememberPos();
+    if (!bk || sheet !== next) return;
+    if (B.BookLayout.pagesIn(papers[0].flow) !== bk.layout.counts[papers[0].info.c] && !bk.recounted.has(bk.layout.key)) setTimeout(recount);
+    if (!keep) { const p = papers[0].info; bk.spot = { c: p.c, off: p.k ? p.words[0]?.s ?? 0 : 0 }; }
+    if (moved) rememberPos();
   }
   papers.forEach((p) => { drawMarks(p); p.info.ready.then(() => { if (sheet === next && !live) drawMarks(p); }); });
   if (old && !keep) {
     next.style.opacity = 0; next.getBoundingClientRect(); next.style.opacity = 1;
-    if (zoom > 1) oy = 0;
-    setTimeout(() => discard(old), 300);
+    old.style.opacity = 0; setTimeout(() => discard(old), 300);
   } else if (old) discard(old);
-  place();
   // Get the next page ready so that turning is immediate.
   const ahead = ns[ns.length - 1] + 1;
-  if (!keep) setTimeout(() => { if (my !== showing || ahead > meta?.pages) return; if (bk) info(ahead); else if (pdf) render(ahead, papers[0].px).catch(() => {}); }, 350);
+  if (!keep && !stack) setTimeout(() => { if (my !== showing || ahead > meta?.pages) return; if (bk) info(ahead); else if (pdf) render(ahead, papers[0].px).catch(() => {}); }, 350);
+}
+let metaTimer;
+function keepMeta() { clearTimeout(metaTimer); const m = meta; metaTimer = setTimeout(() => put('docs', m).catch(() => {}), 400); }
+// The point of the document at the middle of the screen, as a page and a fraction of it
+function midSpot(among) {
+  const f = frame(), sy = f.y + f.h / 2, wy = (sy - oy) / zoom, wx = (innerWidth / 2 - ox) / zoom;
+  const p = sheet.papers.filter((q) => among.some((a) => a.n === q.n)).sort((a, b) => Math.abs(a.at.y + a.at.h / 2 - wy) - a.at.h / 2 - (Math.abs(b.at.y + b.at.h / 2 - wy) - b.at.h / 2))[0];
+  return p && { n: p.n, sy, v: (wy - p.at.y) / p.at.h, u: (wx - p.at.x) / p.at.w };
 }
 // Saved page counts can be out of date after an iPad update: count again and stay at the same words
-async function recount(at) {
-  const l = bk.layout; l.distrust = true; await l.count(); if (!bk) return;
-  meta.pages = l.pages; $('#seek').max = l.pages; pageInfo.clear(); go(l.page(at.c, at.k), true);
+async function recount() {
+  if (!bk) return; const l = bk.layout; bk.recounted.add(l.key); l.distrust = true; await fitBook(true); l.distrust = false;
 }
 function discard(s) { s.papers.forEach((p) => { p.marks.width = p.marks.height = 0; }); s.remove(); }
-const turn = (d) => { const n = left + d * (two() ? 2 : 1); if (n >= 1 && n <= meta.pages) { closePops(); go(n); } };
-function place() {
-  ox = clamp(ox, innerWidth * (1 - zoom), 0); oy = clamp(oy, innerHeight * (1 - zoom), 0);
-  $('#zoomer').style.transform = zoom === 1 ? '' : `translate(${ox}px,${oy}px) scale(${zoom})`;
+const turn = (d) => { if (busy) return; const n = left + d * (two() ? 2 : 1); if (n >= 1 && n <= meta.pages) { closePops(); glideStop(); go(n); } };
+const wide = () => (sheet.box.x1 - sheet.box.x0) * zoom > innerWidth + 2; // is there more to see sideways?
+const tall = () => stacked() || (sheet.box.y1 - sheet.box.y0) * zoom > frame().h + 2;
+function place(still) {
+  if (!sheet) return;
+  const f = frame(), b = sheet.box, hold = (o, lo, hi, a, len) => ((hi - lo) * zoom <= len + 1 ? a + (len - (hi - lo) * zoom) / 2 - lo * zoom : clamp(o, a + len - hi * zoom, a - lo * zoom));
+  ox = hold(ox, b.x0, b.x1, 0, f.w); oy = hold(oy, b.y0, b.y1, f.y, f.h);
+  $('#zoomer').style.transform = zoom === 1 && Math.abs(ox) < 0.01 && Math.abs(oy) < 0.01 ? '' : `translate(${ox}px,${oy}px) scale(${zoom})`;
+  if (still || !stacked() || live) return;
+  // Scrolled on to another page: make that the current one, and bring in its neighbours
+  const wy = (f.y + f.h / 2 - oy) / zoom, p = sheet.papers.find((q) => wy >= q.at.y - 5 && wy < q.at.y + q.at.h + 5);
+  if (p && p.n !== left) go(p.n, true);
 }
-function zoomTo(z, cx, cy) { z = clamp(z, 1, 5); ox = cx - ((cx - ox) * z) / zoom; oy = cy - ((cy - oy) * z) / zoom; zoom = z; place(); }
+function zoomTo(z, cx, cy) { z = clamp(z, 1, Math.max(5, sheet.fill * 4)); ox = cx - ((cx - ox) * z) / zoom; oy = cy - ((cy - oy) * z) / zoom; zoom = z; place(); }
+// The zoom chosen for a PDF is remembered with it
+function keepZoom() { if (bk || !stacked()) return; meta.fit = zoom < 1.03 ? 'page' : Math.abs(zoom / sheet.fill - 1) < 0.04 ? 1 : zoom / sheet.fill; keepMeta(); }
+function doubleTap(x, y) {
+  const at = Math.abs(zoom / sheet.fill - 1) < 0.04, to = bk || two() ? (zoom > 1.05 ? 1 : 1.6) : at && sheet.fill > 1.03 ? 1 : sheet.fill;
+  glideStop(); const q = $('#zoomer'); q.style.transition = 'transform .24s ease'; setTimeout(() => (q.style.transition = ''), 260);
+  zoomTo(to, x, y); keepZoom(); sharpen();
+}
+// Edge taps in a zoomed PDF move on by one screen, with a fade and not a slide
+function advance(d) {
+  if (!stacked() || (sheet.papers.find((p) => p.n === left) || sheet.papers[0]).at.h * zoom <= frame().h + 2) return turn(d);
+  const q = $('#zoomer'); glideStop(); q.style.transition = 'opacity .12s'; q.style.opacity = 0;
+  setTimeout(() => { oy -= d * frame().h * 0.88; place(); q.style.opacity = 1; setTimeout(() => (q.style.transition = ''), 140); }, 130);
+}
+function reveal(p, y) {
+  const q = sheet?.papers.find((k) => k.n === p); if (!q || !stacked()) return;
+  const f = frame(), sy = oy + (q.at.y + (y / q.info.h) * q.at.h) * zoom;
+  if (sy < f.y + 30 || sy > f.y + f.h - 60) { oy += f.y + f.h * 0.55 - sy; place(); }
+}
+let gliding = 0;
+const glideStop = () => { const was = gliding; cancelAnimationFrame(gliding); gliding = 0; return !!was; };
+function glide(vx, vy) {
+  let t = performance.now(); glideStop();
+  const tick = (now) => {
+    const dt = Math.min(40, now - t); t = now; ox += vx * dt; oy += vy * dt; const k = Math.exp(-dt / 330); vx *= k; vy *= k;
+    place(); gliding = Math.hypot(vx, vy) > 0.03 ? requestAnimationFrame(tick) : 0;
+  };
+  gliding = requestAnimationFrame(tick);
+}
 let sharpTimer;
-const sharpen = () => { clearTimeout(sharpTimer); sharpTimer = setTimeout(() => { if (!meta) return; if (!live) go(left, true); else sharpen(); }, 250); };
+const sharpen = () => { clearTimeout(sharpTimer); sharpTimer = setTimeout(() => { if (!meta || busy) return; if (!live && !fingers.size) go(left, true); else sharpen(); }, 300); };
 
 /* ---------- marks ---------- */
 // Notes are flagged in the left margin, clear of the text.
@@ -413,12 +491,24 @@ function viewsOn(p, extra) {
       const a = words.findIndex((w) => w.e > L.start); let b = words.length - 1; while (b >= 0 && words[b].s >= L.end) b--;
       if (L.start >= 0 && a >= 0 && a <= b) out.push({ ...i, ref: i, rects: span(words, a, b).rects, note: L.start >= words[a].s || a > 0 ? i.note : '' });
     } else {
-      const w = i.at === null ? i.k === k && { r: [[0, 0]] } : words.find((x) => x.s === i.at); if (!w) continue;
-      const dy = w.r[0][1]; out.push({ ...i, ref: i, pts: i.pts.map((v, j) => (j % 3 === 1 ? v + dy : v)) });
+      const w = i.at === null ? i.k === k && { r: [[B.PAGE.x, 0]] } : words.find((x) => x.s === i.at); if (!w) continue;
+      let bx = sideAt(i.bx, w), dy = w.r[0][1];
+      if (!i.bx) { const x0 = i.pts[0]; bx = x0 > 522 ? sideAt('r') - 522 : B.PAGE.x - 78; } // written before pages took the shape of the screen
+      out.push({ ...i, ref: i, pts: i.pts.map((v, j) => (j % 3 === 0 ? v + bx : j % 3 === 1 ? v + dy : v)) });
     }
+  }
+  // On a page of another shape a note could run off the edge: move the whole note back in, never single strokes
+  const notes = new Map(); for (const v of out) if (v.pts) { const key = `${v.at}${v.bx}`; notes.set(key, (notes.get(key) || []).concat(v)); }
+  for (const g of notes.values()) {
+    const xs = g.flatMap((v) => v.pts.filter((_, j) => j % 3 === 0)), ys = g.flatMap((v) => v.pts.filter((_, j) => j % 3 === 1));
+    const move = (a, size) => { const lo = Math.min(...a), hi = Math.max(...a); return lo < 0 ? -lo : hi > size ? Math.max(size - hi, -lo) : 0; };
+    const mx = move(xs, B.PAGE.w), my = move(ys, B.PAGE.h);
+    if (mx || my) g.forEach((v) => { v.pts = v.pts.map((n, j) => (j % 3 === 0 ? n + mx : j % 3 === 1 ? n + my : n)); });
   }
   return out;
 }
+// Margin notes are measured from the edge of the text, marks among the words from their word
+const sideAt = (side, w) => (side === 'r' ? B.PAGE.x + B.PAGE.col : side === 'w' ? w.r[0][0] : B.PAGE.x);
 function drawMarks(p, preview) {
   const ctx = p.marks.getContext('2d');
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, p.marks.width, p.marks.height);
@@ -482,7 +572,8 @@ stage.addEventListener('pointerdown', (e) => {
   try { stage.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
   if (e.pointerType === 'touch') return fingerDown(e);
   if (e.button > 0 || live) return;
-  penAt = performance.now(); gesture = null; fingers.forEach((f) => (f.dead = true));
+  if (busy) return;
+  glideStop(); clearTimeout(tapTimer); penAt = performance.now(); gesture = null; fingers.forEach((f) => (f.dead = true));
   const p = paperAt(e.clientX, e.clientY); if (!p) return;
   live = { id: e.pointerId, p, box: p.getBoundingClientRect(), x0: e.clientX, y0: e.clientY, moved: false };
   const [x, y] = local(p, e), tool = e.buttons & 32 ? 'erase' : prefs.tool;
@@ -497,6 +588,7 @@ stage.addEventListener('pointerdown', (e) => {
   }
 });
 function addPoint(x, y, pr) {
+  x = clamp(x, 0, live.p.info.w); y = clamp(y, 0, live.p.info.h);
   const q = live.s.pts, n = q.length;
   if (n) {
     if (Math.hypot(q[n - 3] - x, q[n - 2] - y) < 0.35 / zoom) return;
@@ -554,12 +646,14 @@ function penUp(e) {
 }
 // Handwriting in a book is tied to the nearest word. Strokes written together share one word, so letters never drift apart.
 function anchor(l) {
-  const s = l.s, { c, k, words } = l.p.info, now = performance.now(), near = lastInk && lastInk.n === l.p.n && now - lastInk.t < 2500 && Math.abs(lastInk.y - s.pts[1]) < 90;
+  const s = l.s, { c, k, words } = l.p.info, now = performance.now(), near = lastInk && lastInk.n === l.p.n && now - lastInk.t < 2500 && Math.abs(lastInk.y - s.pts[1]) < 90 && Math.abs(lastInk.x - s.pts[0]) < 150;
   let w = near ? words.find((x) => x.s === lastInk.at) : null;
   if (!w) w = words[wordAt(words, s.pts[0], s.pts[1])] || null;
   s.ch = c; delete s.page; s.at = w ? w.s : null; if (!w) s.k = k;
-  lastInk = { n: l.p.n, t: now, y: s.pts[1], at: s.at };
-  const dy = w ? w.r[0][1] : 0; s.pts = s.pts.map((v, i) => (i % 3 === 1 ? Math.round((v - dy) * 100) / 100 : v));
+  const xs = s.pts.filter((_, i) => i % 3 === 0), mid = (Math.min(...xs) + Math.max(...xs)) / 2;
+  s.bx = near && s.at === lastInk.at ? lastInk.bx : mid < B.PAGE.x ? 'l' : mid > B.PAGE.x + B.PAGE.col ? 'r' : w ? 'w' : 'l';
+  lastInk = { n: l.p.n, t: now, x: s.pts.at(-3), y: s.pts[1], at: s.at, bx: s.bx };
+  const dy = w ? w.r[0][1] : 0, dx = sideAt(s.bx, w); s.pts = s.pts.map((v, i) => (i % 3 === 2 ? v : Math.round((v - (i % 3 ? dy : dx)) * 100) / 100));
 }
 function keepInBook(l) {
   let { start, end } = reach(l); const { c, full } = l.p.info, now = Date.now();
@@ -576,7 +670,7 @@ stage.addEventListener('pointerup', (e) => (e.pointerType === 'touch' ? fingerUp
 stage.addEventListener('pointercancel', (e) => (e.pointerType === 'touch' ? fingerUp(e, true) : penUp(e)));
 
 function fingerDown(e) {
-  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), dead: !!live });
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), dead: !!live, stopped: glideStop(), v: [] });
   if (live) return;
   const f = [...fingers.values()].filter((v) => !v.dead);
   if (f.length === 2) gesture = { pinch: Math.hypot(f[0].x - f[1].x, f[0].y - f[1].y), mx: (f[0].x + f[1].x) / 2, my: (f[0].y + f[1].y) / 2 };
@@ -591,32 +685,48 @@ function fingerMove(e) {
     ox += mx - gesture.mx; oy += my - gesture.my;
     zoomTo((zoom * d) / (gesture.pinch || d), mx, my);
     Object.assign(gesture, { pinch: d, mx, my }); f.pinched = on[0].pinched = on[1].pinched = true;
-  } else if (on.length === 1 && zoom > 1) { ox += dx; oy += dy; place(); }
+  } else if (on.length === 1 && !f.pinched) {
+    // A mostly straight drag stays straight, so the lines of text do not wander sideways
+    const ax = Math.abs(f.x - f.x0), ay = Math.abs(f.y - f.y0);
+    if (!f.way) { if (Math.hypot(ax, ay) < 8) return; f.way = ay > ax * 1.3 ? 'y' : ax > ay * 1.3 ? 'x' : 'both'; }
+    const mx = f.way !== 'y' && wide() ? dx : 0, my = f.way !== 'x' && tall() ? dy : 0;
+    f.v.push([performance.now(), mx, my]); if (f.v.length > 6) f.v.shift();
+    if (mx || my) { ox += mx; oy += my; place(); }
+  }
 }
 function fingerUp(e, cancelled) {
   const f = fingers.get(e.pointerId); fingers.delete(e.pointerId);
   if (!f) return;
-  if (f.pinched) { if (fingers.size === 0 || gesture) { gesture = null; if (zoom < 1.06) { zoom = 1; ox = oy = 0; place(); } sharpen(); } return; }
+  if (f.pinched) { if (fingers.size === 0 || gesture) { gesture = null; if (zoom < 1.06) zoom = 1; else if (stacked() && Math.abs(zoom / sheet.fill - 1) < 0.05) zoom = sheet.fill; place(); keepZoom(); sharpen(); } return; }
   if (cancelled || f.dead || live || fingers.size) return;
   const dx = f.x - f.x0, dy = f.y - f.y0, dt = performance.now() - f.t;
   if (Math.hypot(dx, dy) < 9) {
     // A palm lifting just after writing must not turn the page.
-    if (dt > 350 || performance.now() - penAt < 900) return;
+    if (dt > 350 || f.stopped || busy || performance.now() - penAt < 900) return;
+    if (tapTimer && Math.hypot(f.x - tapAt[0], f.y - tapAt[1]) < 45) { clearTimeout(tapTimer); tapTimer = 0; return doubleTap(f.x, f.y); }
     const p = paperAt(f.x, f.y);
     if (p) { const [x, y] = local(p, { clientX: f.x, clientY: f.y }), h = hits(p, x, y, 0).find((i) => i.type === 'hl'); if (h) return openNote(h); }
     const link = bk && document.elementsFromPoint(f.x, f.y).find((n) => n.closest?.('.flow'))?.closest('a');
     if (link?.dataset.goto) return follow(link.dataset.goto); if (link?.href) { window.open(link.href, '_blank', 'noopener'); return; }
-    if (f.x < innerWidth * 0.15) turn(-1); else if (f.x > innerWidth * 0.85) turn(1); else bare(!$('#reader').classList.contains('bare'), true);
-  } else if (zoom === 1 && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4 && dt < 900) turn(dx < 0 ? 1 : -1);
+    if (f.x < innerWidth * 0.1) advance(-1); else if (f.x > innerWidth * 0.9) advance(1);
+    else { tapAt = [f.x, f.y]; tapTimer = setTimeout(() => { tapTimer = 0; if (meta) bare(!$('#reader').classList.contains('bare')); }, 280); }
+    return;
+  }
+  if (f.way === 'x' && !wide()) { if (Math.abs(dx) > 45 && dt < 900) turn(dx < 0 ? 1 : -1); return; }
+  // Let go while moving: glide on and slow down
+  const v = f.v.filter((q) => performance.now() - q[0] < 90), ms = v.length > 1 ? performance.now() - v[0][0] : 0;
+  if (ms > 8) { const sp = (k) => clamp(v.reduce((t, q) => t + q[k], 0) / ms, -2.6, 2.6), a = sp(1), b = sp(2); if (Math.hypot(a, b) > 0.15) glide(a, b); }
 }
-stage.addEventListener('wheel', (e) => { e.preventDefault(); if (e.ctrlKey) { zoomTo(zoom * Math.exp(-e.deltaY / 120), e.clientX, e.clientY); sharpen(); } else if (zoom > 1) { ox -= e.deltaX; oy -= e.deltaY; place(); } }, { passive: false });
+let tapTimer = 0, tapAt = [0, 0];
+stage.addEventListener('wheel', (e) => { e.preventDefault(); if (e.ctrlKey) { zoomTo(zoom * Math.exp(-e.deltaY / 120), e.clientX, e.clientY); keepZoom(); sharpen(); } else if (tall() || wide()) { ox -= e.deltaX; oy -= e.deltaY; place(); } }, { passive: false });
 let returnTo = 0;
 async function follow(to) {
   const c = bk.layout.links[to]; if (typeof c !== 'number') return;
   returnTo = left; await go(bk.layout.page(c, await bk.layout.find(c, { aid: to }))); $('#returnPill').textContent = `Back to page ${returnTo}`; $('#returnPill').hidden = returnTo === left;
 }
 $('#returnPill').onclick = () => { $('#returnPill').hidden = true; go(returnTo); };
-function bare(on, again) { $('#reader').classList.toggle('bare', on); if (again) go(left, true); }
+function bare(on) { $('#reader').classList.toggle('bare', on); refit(); }
+function refit() { if (bk) fitBook(); else go(left, true, true); }
 
 /* ---------- toolbar ---------- */
 function dots(box, set, chosen, pick) {
@@ -637,7 +747,7 @@ $('#redo').onclick = () => step(redo, undo, 1);
 $('#back').onclick = closeDoc; $('#prev').onclick = () => turn(-1); $('#next').onclick = () => turn(1);
 $('#seek').oninput = (e) => ($('#where').textContent = `${e.target.value} of ${meta.pages}`);
 $('#seek').onchange = (e) => go(+e.target.value);
-$('#spread').onclick = () => { prefs.two = !prefs.two; savePrefs(); drawTools(); if (prefs.two && innerWidth <= innerHeight) toast('Turn the iPad sideways to see two pages'); go(left, true); };
+$('#spread').onclick = () => { prefs.two = !prefs.two; savePrefs(); drawTools(); if (prefs.two && innerWidth <= innerHeight) toast('Turn the iPad sideways to see two pages'); refit(); };
 
 function setPaper(name) { prefs.paper = name; savePrefs(); applyPaper(); drawPapers(); drawTools(); go(left, true); }
 function drawPapers() {
@@ -695,7 +805,7 @@ function drawList() {
   $('#side footer').hidden = false;
   const rows = [...sorted().map((h) => ({ page: h.page, h })), ...inkPages().map((page) => ({ page }))].sort((a, b) => a.page - b.page || !a.h - !b.h);
   $('#list').replaceChildren(...rows.map(({ page, h }) => {
-    const b = el('button', { onclick: async () => { $('#side').hidden = true; if (!visible().includes(page)) await go(page); if (h) openNote(items.find((i) => i.id === h.id)); } }, el('span', { className: 'p', textContent: `Page ${page}` }));
+    const b = el('button', { onclick: async () => { $('#side').hidden = true; if (!visible().includes(page)) await go(page); const i = h || items.find((k) => k.type !== 'hl' && k.page === page); if (i) reveal(page, i.rects ? i.rects[0][1] : i.pts[1]); if (h) openNote(items.find((i) => i.id === h.id)); } }, el('span', { className: 'p', textContent: `Page ${page}` }));
     if (h) { const q = el('span', { className: 'q', textContent: h.text }); q.style.setProperty('--c', tone(HLS[h.c])); b.append(q); if (h.note) b.append(el('span', { className: 'n', textContent: h.note })); }
     else b.append(el('span', { textContent: 'Handwriting' }));
     return b;
@@ -811,10 +921,10 @@ addEventListener('drop', (e) => { e.preventDefault(); const f = [...e.dataTransf
 addEventListener('keydown', (e) => {
   if (!meta || e.target.matches('textarea, input')) return;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return e.shiftKey ? step(redo, undo, 1) : step(undo, redo, -1); }
-  if (e.key === 'ArrowRight' || e.key === ' ') turn(1); else if (e.key === 'ArrowLeft') turn(-1); else if (e.key === 'Escape') { closePops(); $('#side').hidden = true; }
+  if (e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); advance(1); } else if (e.key === 'ArrowUp') advance(-1); else if (e.key === 'ArrowRight') turn(1); else if (e.key === 'ArrowLeft') turn(-1); else if (e.key === 'Escape') { closePops(); $('#side').hidden = true; }
 });
 let sizeTimer, lastW = innerWidth;
-addEventListener('resize', () => { if (!meta || (innerWidth === lastW && document.activeElement?.matches('textarea'))) return; lastW = innerWidth; clearTimeout(sizeTimer); sizeTimer = setTimeout(() => { if (meta) { zoom = 1; ox = oy = 0; dropUnused(); go(left, true); } }, 150); });
+addEventListener('resize', () => { if (!meta || (innerWidth === lastW && document.activeElement?.matches('textarea'))) return; lastW = innerWidth; clearTimeout(sizeTimer); sizeTimer = setTimeout(() => { if (meta) { dropUnused(); refit(); } }, 200); });
 function dropUnused() { for (const [k, c] of rendered) if (!c.isConnected) { c.width = c.height = 0; rendered.delete(k); } }
 
 applyPaper();

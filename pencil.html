@@ -63,17 +63,17 @@
     .thumb { width: 44px; height: 64px; flex: none; background: var(--line); border-radius: 3px; overflow: hidden; } .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .words { min-width: 0; } .name { font: 600 19px/1.3 var(--serif); display: block; overflow-wrap: anywhere; } .meta { color: var(--dim); font-size: 14px; }
 
-    /* a book page: 600 by 800 units, scaled to the screen. Keep in step with PAGE in pencil-book.js */
-    #measure { position: absolute; left: 0; top: 0; width: 600px; height: 800px; overflow: hidden; visibility: hidden; pointer-events: none; z-index: -1; }
-    .leaf { position: absolute; left: 0; top: 0; width: 600px; height: 800px; overflow: hidden; transform-origin: 0 0; }
-    .flow { position: absolute; left: 78px; top: 56px; width: 444px; column-width: 444px; column-gap: 156px; column-fill: auto; font-family: "Steep Devanagari Serif", var(--serif); color: var(--fg); text-align: justify; -webkit-hyphens: auto; hyphens: auto; overflow-wrap: break-word; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; widows: 1; orphans: 1; }
+    /* a book page, in units scaled to the screen. shape() in pencil-book.js sets these sizes */
+    #measure { position: absolute; left: 0; top: 0; width: var(--pw); height: var(--ph); overflow: hidden; visibility: hidden; pointer-events: none; z-index: -1; }
+    .leaf { position: absolute; left: 0; top: 0; width: var(--pw); height: var(--ph); overflow: hidden; transform-origin: 0 0; }
+    .flow { position: absolute; left: var(--px); top: var(--py); width: var(--col); column-width: var(--col); column-gap: var(--gap); column-fill: auto; font-family: "Steep Devanagari Serif", var(--serif); color: var(--fg); text-align: justify; -webkit-hyphens: auto; hyphens: auto; overflow-wrap: break-word; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; widows: 1; orphans: 1; }
     .flow p { margin: 0 0 .35em; text-indent: 1.4em; }
     .flow p:first-child, .flow :is(h1,h2,h3,h4,h5,h6,hr,figure,blockquote) + p, .flow :is(blockquote,li,td,th,figure,.bk-center,.bk-verse) p, .flow p:is(.bk-center,.bk-verse) { text-indent: 0; }
     .flow :is(h1,h2,h3,h4,h5,h6) { font-size: 1.15em; line-height: 1.3; margin: 1.1em 0 .9em; text-align: left; hyphens: none; -webkit-hyphens: none; break-after: avoid; break-inside: avoid; }
     .flow :is(h1,h2) { font-size: 1.5em; } .flow > :first-child { margin-top: 0; }
     .flow .bk-center { text-align: center; } .flow .bk-verse { text-align: left; }
     .flow :is(blockquote,ul,ol,figure) { margin: .9em 0 .9em 1.4em; padding: 0; } .flow figure { margin-left: 0; }
-    .flow img { max-width: 100%; max-height: 640px; width: auto; height: auto; break-inside: avoid; } .dark .flow .bk-ink { filter: invert(.85); }
+    .flow img { max-width: 100%; max-height: calc(var(--room) - 4em); width: auto; height: auto; break-inside: avoid; } .dark .flow .bk-ink { filter: invert(.85); }
     .flow a { color: inherit; } .flow a:not([href]) { text-decoration: none; }
     .flow :is(sup,sub) { font-size: .7em; line-height: 0; position: relative; vertical-align: baseline; } .flow sup { top: -.45em; } .flow sub { bottom: -.2em; }
     .flow a.bk-noteref { font-size: .7em; line-height: 0; position: relative; top: -.42em; text-decoration: none; }
@@ -128,6 +128,9 @@
     #side footer { padding: 12px 18px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     #side footer .wide { grid-column: 1 / -1; }
     #toast { position: fixed; left: 50%; bottom: calc(66px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 18px; border-radius: 22px; font-size: 15px; z-index: 30; max-width: calc(100vw - 32px); width: max-content; }
+    .isBook #stage { background: var(--bg); } .isBook .paper { box-shadow: none; } .isBook .paper + .paper { box-shadow: -4px 0 0 -3px var(--line); }
+    /* in a short window every line of text counts */
+    @media (max-height: 850px) { #top { min-height: 46px; } #bottom { min-height: 34px; } #bottom .icon, #seek { height: 34px; } #bottom svg { width: 19px; height: 19px; } #where { font-size: 13px; } }
     @media (max-width: 700px) {
       #top { flex-wrap: wrap; } #title { order: -1; } #back { order: -2; } #paperBtn { order: -1; } #sideBtn { order: -1; }
       #top::after { content: ""; order: 0; flex-basis: 100%; height: 0; } #top > .tool { order: 1; } #spread { display: none; }
