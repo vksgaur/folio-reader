@@ -727,6 +727,10 @@
     .passage-meta span:empty { display: none; }
     .passage-meta button, .passage-tip button { color: var(--accent); }
     .passage-meta button:hover, .passage-tip button:hover { text-decoration: underline; }
+    .share-row { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-color); cursor: pointer; }
+    .share-row input { flex: none; width: 17px; height: 17px; margin-top: 3px; accent-color: var(--accent); }
+    .share-row.off .share-text { opacity: 0.45; }
+    .passage-send { display: flex; align-items: center; justify-content: center; width: 100%; margin-bottom: 2em; }
     .passage-tip { font: 14px/1.6 "Steep Devanagari Sans", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--text-secondary); background-color: var(--bg-subtle); border-radius: 10px; padding: 12px 14px; margin-bottom: 2em; text-align: left; }
     .passage-tip button { font-weight: 600; }
 
@@ -1144,6 +1148,32 @@
 
   <div id="pickHint" class="hidden" role="status">Hold here to continue on the next page</div>
   <button id="bookBackPill" type="button" class="hidden popover-panel fixed bottom-6 left-1/2 -translate-x-1/2 z-40 h-10 px-4 rounded-full text-sm font-medium text-main">← Back to where you were</button>
+
+  <!-- ================= SEND A BOOK'S HIGHLIGHTS TO CORNER ================= -->
+  <div id="shareModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background-color: rgba(0, 0, 0, 0.48);" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
+    <div class="surface border rounded-2xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 border-b border-theme flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h2 id="shareModalTitle" class="text-base font-semibold text-main">Send highlights to Corner</h2>
+          <p id="shareModalBook" class="text-xs text-sub truncate"></p>
+        </div>
+        <button type="button" data-close-share class="icon-btn w-8 h-8 shrink-0 rounded-lg flex items-center justify-center" aria-label="Close">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="px-5 py-3 border-b border-theme flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-sub">
+        <button type="button" data-share-pick="all" class="underline underline-offset-2 hover:text-main">Select all</button>
+        <button type="button" data-share-pick="none" class="underline underline-offset-2 hover:text-main">Clear</button>
+        <span id="shareColors" class="flex items-center gap-1.5"></span>
+        <label id="shareNotesRow" class="flex items-center gap-2 ml-auto cursor-pointer text-main"><input id="shareNotes" type="checkbox" class="w-4 h-4" style="accent-color: var(--accent);" checked /> Include my notes</label>
+      </div>
+      <div id="shareList" class="px-5 py-2 overflow-y-auto flex-1"></div>
+      <div class="px-5 py-4 border-t border-theme">
+        <button id="shareSendBtn" type="button" class="btn-accent w-full h-10 rounded-lg text-sm font-medium"></button>
+        <p class="text-xs text-sub mt-2 text-center">Opens as one note in your Corner editor. Nothing is published until you press Publish there.</p>
+      </div>
+    </div>
+  </div>
 
   <!-- ================= ADD BOOKS MODAL ================= -->
   <div id="bookModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background-color: rgba(0, 0, 0, 0.48);" role="dialog" aria-modal="true" aria-labelledby="bookModalTitle">
@@ -2807,7 +2837,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         highlightsPopoverTitle.textContent = list.length ? 'Highlights (' + list.length + ')' : 'Highlights';
         copyAllHighlightsBtn.classList.toggle('hidden', list.length === 0);
         sendAllToCornerBtn.classList.toggle('hidden', list.length < 2);
-        sendAllToCornerLabel.textContent = 'Send all ' + list.length + ' to Corner as one note';
+        sendAllToCornerLabel.textContent = article.kind === 'book' ? 'Send highlights to Corner' : 'Send all ' + list.length + ' to Corner as one note';
 
         if (list.length === 0) {
           highlightsList.innerHTML = '<p class="text-sm text-sub leading-relaxed">Select any text in the article and pick a color to highlight it.</p>';
@@ -2871,9 +2901,9 @@ Everything else can wait until you actually miss it. Starting with the basics en
       }
 
       // Opens the Corner site's editor pre-filled with the given body and this article as the source
-      function openCornerCompose(article, body, place = '') {
+      function openCornerCompose(article, body, place = '', title = '') {
         const payload = {
-          title: '',
+          title,
           category: 'reading',
           steepId: article.id, // lets the Corner site find the note this article went to before
           body,
@@ -2904,10 +2934,11 @@ Everything else can wait until you actually miss it. Starting with the basics en
         if (!article) return;
         const list = getOrderedHighlights(article);
         if (list.length === 0) return;
-        openCornerCompose(article, list.map((h) => {
-          const text = h.bare ? h.note : highlightToCornerMarkdown(h);
-          return article.kind === 'book' && bookPlace(h) ? text + '\n\n*' + bookPlace(h) + '*' : text;
-        }).join('\n\n---\n\n'));
+        if (article.kind === 'book') {
+          openShareModal(article);
+          return;
+        }
+        openCornerCompose(article, list.map(highlightToCornerMarkdown).join('\n\n---\n\n'));
       }
 
       function buildHighlightsMarkdown(article) {
@@ -5162,6 +5193,10 @@ Everything else can wait until you actually miss it. Starting with the basics en
             closeDeleteModal();
             return;
           }
+          if (!shareModal.classList.contains('hidden')) {
+            closeShareModal();
+            return;
+          }
           if (!bookModal.classList.contains('hidden')) {
             if (!bookBusy) closeBookModal();
             return;
@@ -6766,6 +6801,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
             ? 'The text of this book could not be loaded on this device just now, so here are your highlights.'
             : 'These are your highlights. To read the book itself here, add its EPUB' + (Books.CLASSICS.some((c) => Books.titleKey(c.title) === Books.titleKey(book.title)) ? ' or get the free edition' : '') + ', and passages with the same wording will be marked in the text.'}
             <button type="button" data-add-text>${book.file ? 'Add the EPUB' : 'Add the book'}</button></div>`) +
+          (list.length > 1 ? '<button type="button" data-share-book class="passage-send btn-accent h-10 rounded-lg text-sm font-medium" style="font-family: Inter, -apple-system, sans-serif;">Send highlights to Corner</button>' : '') +
           (list.length ? list.map((h) => {
             const place = bookPlace(h);
             const heading = h.chapterTitle || h.section || '';
@@ -7008,6 +7044,119 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const n = Math.max(1, Math.round(bookText.chapters[bookChapter].len * (1 - done) / 5.8 / 220));
         return n + ' min left';
       }
+
+      /* ----- A book's highlights as one Corner post ----- */
+      const shareModal = document.getElementById('shareModal');
+      const shareList = document.getElementById('shareList');
+      const shareNotes = document.getElementById('shareNotes');
+      let shareBook = null;
+      let shareOff = new Set(); // highlights left out this time
+
+      const shareItems = () => getOrderedHighlights(shareBook).filter((h) => !h.bare || shareNotes.checked);
+      const chapterOf = (h) => h.chapterTitle || h.section || '';
+
+      function openShareModal(book) {
+        closeHighlightsPopover();
+        shareBook = book;
+        shareOff = new Set();
+        shareNotes.checked = true;
+        document.getElementById('shareModalBook').textContent = [book.title, book.author].filter(Boolean).join(' · ');
+        document.getElementById('shareNotesRow').classList.toggle('hidden', !book.highlights.some((h) => h.note));
+        const used = HIGHLIGHT_COLORS.filter((c) => book.highlights.some((h) => h.color === c));
+        document.getElementById('shareColors').innerHTML = used.length > 1 ? '<span>Only</span>' + used.map((c) =>
+          `<button type="button" class="hl-swatch" data-share-color="${c}" title="Only ${c} highlights" aria-label="Only ${c} highlights"></button>`).join('') : '';
+        document.querySelectorAll('#shareColors [data-share-color]').forEach((b) => { b.setAttribute('data-hl-color', b.getAttribute('data-share-color')); });
+        renderShareList();
+        shareList.scrollTop = 0;
+        shareModal.classList.remove('hidden');
+      }
+
+      function closeShareModal() {
+        shareModal.classList.add('hidden');
+        shareBook = null;
+      }
+
+      function renderShareList() {
+        let last = '';
+        const y = shareList.scrollTop;
+        shareList.innerHTML = shareItems().map((h) => {
+          const chapter = chapterOf(h);
+          const heading = chapter && chapter !== last ? `<div class="text-xs font-semibold uppercase tracking-wider text-dim pt-4 pb-1">${escapeHtml(chapter)}</div>` : '';
+          last = chapter || last;
+          const on = !shareOff.has(h.id);
+          return heading + `
+            <label class="share-row${on ? '' : ' off'}">
+              <input type="checkbox" data-share-id="${escapeHtml(h.id)}" ${on ? 'checked' : ''} />
+              <span class="share-text min-w-0 flex-1">
+                ${h.bare ? '' : `<span class="block text-sm text-main leading-relaxed font-reading">${escapeHtml(h.text)}</span>`}
+                ${h.note && shareNotes.checked ? `<span class="block text-sm text-sub italic mt-1 font-reading">${escapeHtml(h.note)}</span>` : ''}
+              </span>
+            </label>`;
+        }).join('');
+        shareList.scrollTop = y;
+        updateShareButton();
+      }
+
+      function updateShareButton() {
+        const n = shareItems().filter((h) => !shareOff.has(h.id)).length;
+        const btn = document.getElementById('shareSendBtn');
+        btn.disabled = n === 0;
+        btn.style.opacity = n === 0 ? '0.5' : '';
+        btn.textContent = n === 0 ? 'Choose at least one highlight' : 'Send ' + n + ' highlight' + (n === 1 ? '' : 's') + ' to Corner';
+      }
+
+      // Chapters become headings. A line divides passages, which is also how Corner recognises ones it already has.
+      function bookPostMarkdown(list, withNotes) {
+        let last = '';
+        return list.map((h) => {
+          const chapter = chapterOf(h);
+          const heading = chapter && chapter !== last ? '### ' + chapter.replace(/\s+/g, ' ') + '\n\n' : '';
+          last = chapter || last;
+          const text = h.bare ? h.note.trim() : highlightToCornerMarkdown(withNotes ? h : { text: h.text });
+          return heading + text + (h.page && !h.bare && !h.chapterTitle ? '\n\n*Page ' + h.page + '*' : '');
+        }).join('\n\n---\n\n');
+      }
+
+      function sendShare() {
+        const book = shareBook;
+        const list = shareItems().filter((h) => !shareOff.has(h.id));
+        if (!book || !list.length) return;
+        const body = bookPostMarkdown(list, shareNotes.checked);
+        if (body.length > 400000) {
+          showToast('That is too much for one note. Leave some highlights out and send the rest separately.');
+          return;
+        }
+        const name = book.title.replace(/\s*[([].*$/, '').trim() || book.title;
+        closeShareModal();
+        openCornerCompose(book, body, '', 'Highlights from ' + name + (book.author ? ' by ' + book.author : ''));
+      }
+
+      shareModal.addEventListener('click', (e) => {
+        if (e.target === shareModal || e.target.closest('[data-close-share]')) {
+          closeShareModal();
+          return;
+        }
+        const pickAll = e.target.closest('[data-share-pick]');
+        const color = e.target.closest('[data-share-color]');
+        if (pickAll) {
+          shareOff = new Set(pickAll.getAttribute('data-share-pick') === 'none' ? shareBook.highlights.map((h) => h.id) : []);
+          renderShareList();
+        } else if (color) {
+          shareOff = new Set(shareBook.highlights.filter((h) => h.color !== color.getAttribute('data-share-color')).map((h) => h.id));
+          renderShareList();
+        } else if (e.target.closest('#shareSendBtn')) {
+          sendShare();
+        }
+      });
+      shareList.addEventListener('change', (e) => {
+        const id = e.target.getAttribute('data-share-id');
+        if (!id) return;
+        if (e.target.checked) shareOff.delete(id);
+        else shareOff.add(id);
+        e.target.closest('.share-row').classList.toggle('off', !e.target.checked);
+        updateShareButton();
+      });
+      shareNotes.addEventListener('change', renderShareList);
 
       function deleteBook(id) {
         const book = findBook(id);
@@ -7329,6 +7478,10 @@ Everything else can wait until you actually miss it. Starting with the basics en
           followBookLink(link.getAttribute('data-goto'));
           return;
         }
+        if (e.target.closest('[data-share-book]')) {
+          openShareModal(currentBook);
+          return;
+        }
         const read = e.target.closest('[data-read-at]');
         if (read) {
           const id = read.getAttribute('data-read-at');
@@ -7357,7 +7510,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           openBookFind();
           return;
         }
-        if (!currentBook || bookChapter < 0 || e.metaKey || e.ctrlKey || e.altKey || noteEditorState) return;
+        if (!currentBook || bookChapter < 0 || e.metaKey || e.ctrlKey || e.altKey || noteEditorState || !shareModal.classList.contains('hidden')) return;
         if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) return;
         if (bookPages) {
           const onButton = e.target.closest && e.target.closest('button, a');
