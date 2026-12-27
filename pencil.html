@@ -92,7 +92,7 @@
     .paper canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
     .paper canvas.marks { mix-blend-mode: multiply; }
     .dark .paper canvas.marks { mix-blend-mode: screen; }
-    .bar { position: absolute; left: 0; right: 0; background: var(--bg); display: flex; align-items: center; gap: 2px; z-index: 5; transition: opacity .2s; }
+    .bar { position: absolute; left: 0; right: 0; background: var(--bg); display: flex; align-items: center; gap: 2px; z-index: 5; transition: opacity .3s ease, visibility .3s; }
     #top { top: 0; padding: env(safe-area-inset-top) 8px 0; border-bottom: 1px solid var(--line); min-height: 52px; }
     #bottom { bottom: 0; padding: 0 8px env(safe-area-inset-bottom); border-top: 1px solid var(--line); min-height: 48px; }
     .bare .bar { opacity: 0; pointer-events: none; visibility: hidden; }

@@ -164,10 +164,10 @@ async function fitBook(force) {
     do {
       again = false;
       const l = bk.layout, f = frame(), n = prefs.two && innerWidth > innerHeight ? 2 : 1, size = B.SIZES[prefs.size];
-      const u = clamp(Math.min(screen.width, screen.height) / 600, 1.05, 1.5), w = (f.w - (n - 1) * GAP) / n / u, h = f.h / u, sig = [w, h, size, n].join();
+      const u = clamp(Math.min(screen.width, screen.height) / 600, 1.05, 1.5), w = (f.w - (n - 1) * GAP) / n / u, h = f.h / u, [t, b] = barHeights(), sig = [w, h, size, n, t, b].join();
       if (!force && sig === shapeNow) break;
       force = false; shapeNow = sig;
-      B.shape(w, h, size); l.setSize(size);
+      B.shape(w, h, size, (t + 14) / u, (b + 8) / u); l.setSize(size);
       await l.count((p) => toast(`Setting the pages… ${Math.round(p * 100)}%`));
       if (!bk) return;
       meta.pages = l.pages; $('#seek').max = l.pages; pageInfo.clear(); $('#returnPill').hidden = true;
@@ -399,10 +399,12 @@ const two = () => prefs.two && innerWidth > innerHeight && meta.pages > 1;
 const visible = () => (two() ? [left, left + 1].filter((n) => n <= meta.pages) : [left]);
 const GAP = 4;
 const stacked = () => !bk && !two(); // PDFs scroll on from page to page
+// The area pages are fitted to. It never depends on whether the bars are showing, so hiding them moves nothing.
+// A book page fills the window and keeps its text clear of the bars; a PDF is fitted between them and shows on beneath.
+const barHeights = () => [$('#top').offsetHeight, $('#bottom').offsetHeight];
 function frame() {
-  const on = !$('#reader').classList.contains('bare');
-  const t = on ? $('#top').offsetHeight : 0, b = on ? $('#bottom').offsetHeight : 0;
-  return { y: t, w: innerWidth, h: innerHeight - t - b };
+  const [t, b] = barHeights();
+  return bk ? { y: 0, w: innerWidth, h: innerHeight } : { y: t, w: innerWidth, h: innerHeight - t - b };
 }
 // n: page. keep: swap without a fade and hold the reader's place. refit: the window or bars changed, so work out the zoom again.
 async function go(n, keep, refit) {
@@ -784,7 +786,7 @@ async function follow(to) {
   returnTo = left; await go(bk.layout.page(c, await bk.layout.find(c, { aid: to }))); $('#returnPill').textContent = `Back to page ${returnTo}`; $('#returnPill').hidden = returnTo === left;
 }
 $('#returnPill').onclick = () => { $('#returnPill').hidden = true; go(returnTo); };
-function bare(on) { $('#reader').classList.toggle('bare', on); refit(); }
+const bare = (on) => $('#reader').classList.toggle('bare', on);
 function refit() { if (bk) fitBook(); else go(left, true, true); }
 
 /* ---------- toolbar ---------- */

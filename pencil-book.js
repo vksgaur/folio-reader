@@ -3,9 +3,9 @@
 const Books = window.SteepBooks;
 // The page is the shape of the screen, so this changes with the window. One unit is about 1.35 screen pixels on an iPad.
 export const PAGE = { w: 600, h: 800, x: 78, y: 48, col: 444, room: 710 };
-export function shape(w, h, size) {
-  const x = Math.round(Math.max(Math.min(78, Math.max(26, w * 0.1)), (w - size * 36) / 2)), y = Math.round(Math.min(48, Math.max(14, h * 0.055)));
-  Object.assign(PAGE, { w, h, x, y, col: w - 2 * x, room: h - y - Math.max(10, y * 0.8) });
+export function shape(w, h, size, top, bottom) {
+  const x = Math.round(Math.max(Math.min(78, Math.max(26, w * 0.1)), (w - size * 36) / 2)), y = Math.round(top);
+  Object.assign(PAGE, { w, h, x, y, col: w - 2 * x, room: h - y - bottom });
   const st = document.documentElement.style;
   for (const [k, v] of Object.entries({ pw: w, ph: h, px: x, py: y, col: PAGE.col, gap: 2 * x, room: PAGE.room })) st.setProperty(`--${k}`, `${v}px`);
 }
