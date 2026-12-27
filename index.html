@@ -104,7 +104,24 @@
       --shadow-popover: 0 16px 36px -4px rgba(0, 0, 0, 0.48), 0 4px 12px -2px rgba(0, 0, 0, 0.32);
     }
 
-    /* Dim: soft charcoal with mid-grey text, gentler than Dark for long night reading */
+    /* Dim: the Pencil page's Dim, the same paper and ink (see PAPERS in pencil.js). Keep the two in step. */
+    [data-theme="dusk"] {
+      --bg-page: #2d2d2d;
+      --bg-surface: #353534;
+      --bg-subtle: #3c3c3a;
+      --border-color: #484845;
+      --text-primary: #d2cec6;
+      --text-secondary: #aeaaa2;
+      --text-muted: #96928a;
+      --accent: #e8a15c;
+      --accent-soft: #463a2d;
+      --accent-hover: #f0b478;
+      --quote-border: #5c5a55;
+      --code-bg: #373736;
+      --shadow-popover: 0 16px 36px -4px rgba(0, 0, 0, 0.42), 0 4px 12px -2px rgba(0, 0, 0, 0.28);
+    }
+
+    /* Kobo: charcoal with mid-grey text, after the Kobo app's night page. Called Dim until Dec 2026, so its saved name is still "dim". */
     [data-theme="dim"] {
       --bg-page: #272727;
       --bg-surface: #2d2d2d;
@@ -178,7 +195,7 @@
       color: #161615;
     }
 
-    [data-theme="dim"] .btn-accent {
+    [data-theme="dim"] .btn-accent, [data-theme="dusk"] .btn-accent {
       color: #1f1f1f;
     }
 
@@ -482,6 +499,11 @@
     [data-theme="dim"] mark.hl-green  { background-color: rgba(74, 222, 128, 0.15); }
     [data-theme="dim"] mark.hl-blue   { background-color: rgba(96, 165, 250, 0.18); }
     [data-theme="dim"] mark.hl-pink   { background-color: rgba(244, 114, 182, 0.17); }
+    [data-theme="dusk"] mark.hl { color: #ece8df; }
+    [data-theme="dusk"] mark.hl-yellow { background-color: #6f6230; }
+    [data-theme="dusk"] mark.hl-green  { background-color: #44684a; }
+    [data-theme="dusk"] mark.hl-blue   { background-color: #40607d; }
+    [data-theme="dusk"] mark.hl-pink   { background-color: #7b505c; }
     mark.hl.hl-flash { box-shadow: 0 0 0 3px var(--accent); }
     mark.hl.hl-noted {
       text-decoration: underline dotted var(--accent);
@@ -608,7 +630,7 @@
     .reader-prose .bk-center { text-align: center; }
     .reader-prose .bk-verse { text-align: left; }
     .reader-prose .bk-ink { max-width: 60%; }
-    [data-theme="dark"] .reader-prose .bk-ink, [data-theme="dim"] .reader-prose .bk-ink { filter: invert(0.85); }
+    [data-theme="dark"] .reader-prose .bk-ink, [data-theme="dim"] .reader-prose .bk-ink, [data-theme="dusk"] .reader-prose .bk-ink { filter: invert(0.85); }
     .reader-prose table { max-width: 100%; margin: 0 0 1.35em; border-collapse: collapse; }
     .reader-prose td, .reader-prose th { padding: 0.25em 0.7em 0.25em 0; vertical-align: top; text-align: left; }
     .reader-prose sup, .reader-prose sub { font-size: 0.7em; line-height: 0; position: relative; vertical-align: baseline; }
@@ -708,7 +730,7 @@
       background-image: linear-gradient(to right, rgba(0, 0, 0, 0.07), rgba(0, 0, 0, 0.015) 18%, var(--shine) 55%, rgba(0, 0, 0, 0.03) 84%, rgba(0, 0, 0, 0.09));
       box-shadow: -3px 0 12px rgba(0, 0, 0, 0.07), 6px 0 24px rgba(0, 0, 0, 0.16);
     }
-[data-theme="dark"] .page-sheet-curl, [data-theme="dim"] .page-sheet-curl {
+[data-theme="dark"] .page-sheet-curl, [data-theme="dim"] .page-sheet-curl, [data-theme="dusk"] .page-sheet-curl {
       background-image: linear-gradient(to right, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.12) 20%, rgba(255, 255, 255, 0.3) 56%, rgba(255, 255, 255, 0.14) 84%, rgba(255, 255, 255, 0.07));
       box-shadow: -4px 0 16px rgba(0, 0, 0, 0.45), 8px 0 34px 4px rgba(0, 0, 0, 0.7);
     }
@@ -1035,10 +1057,11 @@
 
             <div class="mb-4">
               <div class="text-xs text-sub mb-2">Theme</div>
-              <div class="grid grid-cols-4 gap-2">
+              <div class="grid gap-1.5" style="grid-template-columns: repeat(5, minmax(0, 1fr));">
                 <button type="button" data-theme-choice="light" class="theme-swatch h-9 rounded-lg text-xs font-medium flex items-center justify-center" style="background-color: #faf9f6; color: #1c1917;">Light</button>
                 <button type="button" data-theme-choice="sepia" class="theme-swatch h-9 rounded-lg text-xs font-medium flex items-center justify-center" style="background-color: #f4ecd8; color: #3b2f21;">Sepia</button>
-                <button type="button" data-theme-choice="dim" class="theme-swatch h-9 rounded-lg text-xs font-medium flex items-center justify-center" style="background-color: #272727; color: #919191;">Dim</button>
+                <button type="button" data-theme-choice="dusk" class="theme-swatch h-9 rounded-lg text-xs font-medium flex items-center justify-center" style="background-color: #2d2d2d; color: #d2cec6;">Dim</button>
+                <button type="button" data-theme-choice="dim" class="theme-swatch h-9 rounded-lg text-xs font-medium flex items-center justify-center" style="background-color: #272727; color: #919191;">Kobo</button>
                 <button type="button" data-theme-choice="dark" class="theme-swatch h-9 rounded-lg text-xs font-medium flex items-center justify-center" style="background-color: #161615; color: #e7e5e0;">Dark</button>
               </div>
             </div>
@@ -4761,11 +4784,11 @@ Everything else can wait until you actually miss it. Starting with the basics en
       });
 
       libraryThemeBtn.addEventListener('click', () => {
-        const order = ['light', 'sepia', 'dim', 'dark'];
+        const order = ['light', 'sepia', 'dusk', 'dim', 'dark'];
         const nextIndex = (order.indexOf(prefs.theme) + 1) % order.length;
         prefs.theme = order[nextIndex];
         applyPreferences(true);
-        showToast('Theme: ' + prefs.theme.charAt(0).toUpperCase() + prefs.theme.slice(1));
+        showToast('Theme: ' + { light: 'Light', sepia: 'Sepia', dusk: 'Dim', dim: 'Kobo', dark: 'Dark' }[prefs.theme]);
       });
 
       openSaveModalBtn.addEventListener('click', () => openSaveModal('url'));
