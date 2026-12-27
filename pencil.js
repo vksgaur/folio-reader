@@ -74,7 +74,7 @@ async function drawShelf() {
   }));
   $('#booksPart').hidden = !books.length; $('#docsPart').hidden = !docs.length;
   $('#docs').replaceChildren(...docs.map((d) => {
-    const n = (by.get(d.id) || []).filter((m) => m.type === 'hl').length;
+    const n = new Set((by.get(d.id) || []).filter((m) => m.type === 'hl').map((m) => m.g || m.id)).size;
     const open = el('button', { className: 'open', onclick: () => openDoc(d.id) },
       el('span', { className: 'name', textContent: d.name }),
       el('span', { className: 'meta', textContent: `Page ${d.page} of ${d.pages}${n ? ` · ${n} highlight${n > 1 ? 's' : ''}` : ''}` }));
@@ -139,7 +139,7 @@ async function openDoc(id) {
 function enter() {
   $('#shelf').hidden = true; $('#reader').hidden = false; $('#toast').hidden = true;
   $('#title').textContent = meta.name; $('#seek').max = meta.pages; $('#pdfOut').hidden = $('#textRow').hidden = false;
-  $(bk ? '#pdfOut' : '#textRow').hidden = true; $('#tabs').hidden = !bk; $('#syncBtn').hidden = !bk; $('#returnPill').hidden = true; tab = 'marks';
+  $(bk ? '#pdfOut' : '#textRow').hidden = true; $('#tabs').hidden = false; $('[data-tab=contents]').hidden = !bk; $('#syncBtn').hidden = !bk; $('#returnPill').hidden = true; tab = 'marks';
   zoom = 1; ox = oy = 0; $('#reader').classList.toggle('isBook', !!bk); $('#reader').classList.remove('bare'); drawTools();
 }
 async function openBook(id) {
@@ -261,6 +261,7 @@ async function bringIn(id) {
   const was = bk.book.pos?.t || 0, book = Object.assign(bk.book, B.merge(bk.book, stored), { syncedAt: stored.syncedAt });
   const mine = new Map(items.filter((i) => i.type === 'hl').map((i) => [i.id, i])); let news = false;
   const hls = book.highlights.map((h) => { const i = mine.get(h.id); mine.delete(h.id); if (i && (i.src === h || (i.src.updatedAt === h.updatedAt && i.src.note === h.note && i.src.color === h.color))) return i; news = true; return fromSteepHl(h); });
+  showBookmarks();
   if (news || mine.size) { items = items.filter((i) => i.type !== 'hl').concat(hls); drawMarksAll(); if (!$('#side').hidden) drawList(); }
   // Go to the newer place only when nothing has been done here yet, never in the middle of reading
   if (!bk.touched && (book.pos?.t || 0) > was && bk.layout.chapters[book.pos.c]) { bk.spot = { ...book.pos }; await fitBook(true); toast('Opened where you stopped on your other device'); }
@@ -406,8 +407,9 @@ function frame() {
   const [t, b] = barHeights();
   return bk ? { y: 0, w: innerWidth, h: innerHeight } : { y: t, w: innerWidth, h: innerHeight - t - b };
 }
+// under: turn the page beneath a highlight that is still being drawn.
 // n: page. keep: swap without a fade and hold the reader's place. refit: the window or bars changed, so work out the zoom again.
-async function go(n, keep, refit) {
+async function go(n, keep, refit, under) {
   const spread = two(), stack = stacked();
   left = clamp(Math.round(n), 1, meta.pages);
   if (spread) left -= (left - 1) % 2;
@@ -449,7 +451,7 @@ async function go(n, keep, refit) {
   const inner = papers.map((p) => (bk ? bk.layout.flow(p.info.c) : render(p.n, p.px)));
   inner.forEach((q) => q.catch(() => {}));
   const canv = await Promise.all(papers.map((p, k) => (p.main ? inner[k] : null)));
-  while (live && my === showing) await new Promise((ok) => setTimeout(ok, 60)); // never swap the page under a stroke
+  while (live && !under && my === showing) await new Promise((ok) => setTimeout(ok, 60)); // never swap the page under a stroke
   if (my !== showing) return;
   papers.forEach((p, k) => {
     if (!bk) { if (p.main) p.append(canv[k]); p.append(p.marks); return; }
@@ -472,6 +474,7 @@ async function go(n, keep, refit) {
     if (moved) rememberPos();
   }
   papers.forEach((p) => { drawMarks(p); p.info.ready.then(() => { if (sheet === next && !live) drawMarks(p); }); });
+  showBookmarks();
   if (old && !keep) {
     next.style.opacity = 0; next.getBoundingClientRect(); next.style.opacity = 1;
     old.style.opacity = 0; setTimeout(() => discard(old), 300);
@@ -583,7 +586,7 @@ function drawMarks(p, preview) {
   for (const s of mine) if (s.type === 'marker') drawStroke(ctx, s, 0, true);
   for (const s of mine) if (s.type === 'ink') drawStroke(ctx, s, 0, true);
 }
-const drawMarksAll = () => sheet?.papers.forEach((p) => drawMarks(p));
+const drawMarksAll = () => { sheet?.papers.forEach((p) => drawMarks(p)); showBookmarks(); };
 const nib = (s, p) => (s.type === 'marker' ? s.w : s.w * (0.4 + 1.1 * p));
 // Points are flat [x, y, pressure, ...]. Drawn as curves through midpoints so fast strokes stay round.
 function drawStroke(ctx, s, from, end) {
@@ -613,6 +616,115 @@ function hits(p, x, y, rad) {
     }
     return false;
   }).map((v) => v.ref || v);
+}
+
+/* ---------- bookmarks ---------- */
+// In a book they are kept with Steep's own record and sync with it. For a PDF they are kept with the PDF on this device.
+const allBookmarks = () => (bk ? B.bookmarksOf(bk.book) : Object.entries(meta.bookmarks || {}).map(([n, m]) => ({ ...m, id: n, page: +n })).sort((a, b) => a.page - b.page));
+function bookmarkOn(p) {
+  if (!bk) return meta.bookmarks?.[p.n] && { id: p.n };
+  const { c, k, words } = p.info, from = k === 0 ? -1 : words[0]?.s;
+  return B.bookmarksOf(bk.book).find((m) => m.c === c && (words.length && m.start >= 0 ? m.start >= from && m.start < words.at(-1).e : m.k === k && m.start < 0));
+}
+function removeBookmark(m) {
+  if (bk) { bk.book.bookmarks = { ...bk.book.bookmarks, [m.id]: { id: m.id, off: 1, u: Date.now() } }; keepBookmarks(); }
+  else { delete meta.bookmarks[m.id]; keepMeta(); showBookmarks(); }
+}
+function keepBookmarks() {
+  bk.touched = true; showBookmarks();
+  B.saveBook(bk.book).then(() => syncSoon(6000), () => toast('The bookmark could not be saved. Free some space on the iPad.'));
+}
+function toggleBookmark(p) {
+  if (!p || busy) return;
+  const m = bookmarkOn(p); if (m) return removeBookmark(m);
+  const now = Date.now(), text = p.info.words.slice(0, 16).map((w) => w.t).join(' ').replace(/[\u0000-\u001f]/g, '');
+  if (!bk) { meta.bookmarks = { ...meta.bookmarks, [p.n]: { u: now, text } }; keepMeta(); return showBookmarks(); }
+  const { c, k, words } = p.info, { b, w, p: part } = bk.layout.position(p.flow, c, k), id = `bm-${now}-${uid().slice(-5)}`;
+  bk.book.bookmarks = { ...bk.book.bookmarks, [id]: { id, c, k, start: words[0]?.s ?? -1, b, w, p: part, text, chapterTitle: bk.layout.chapters[c].label, t: now, u: now } };
+  keepBookmarks();
+}
+const inView = () => (stacked() ? sheet.papers.filter((p) => p.n === left) : sheet.papers);
+function showBookmarks() {
+  if (!sheet || !meta) return;
+  for (const p of sheet.papers) {
+    const on = !!bookmarkOn(p), was = p.querySelector('.ribbon');
+    if (on && !was) p.append(el('div', { className: 'ribbon' })); else if (!on && was) was.remove();
+  }
+  const on = inView().some((p) => bookmarkOn(p)); $('#markBtn').setAttribute('aria-pressed', on); $('#markBtn').setAttribute('aria-label', on ? 'Remove bookmark' : 'Bookmark this page');
+}
+$('#markBtn').onclick = () => { const ps = inView(), on = ps.filter((p) => bookmarkOn(p)); if (on.length) on.forEach(toggleBookmark); else toggleBookmark(ps[0]); if (!$('#side').hidden) drawList(); };
+function drawBookmarkList() {
+  $('#side footer').hidden = true;
+  $('#list').replaceChildren(...allBookmarks().map((m) => {
+    const open = el('button', { onclick: async () => { $('#side').hidden = true; if (bk && !bk.layout.chapters[m.c]) return; go(bk ? bk.layout.page(m.c, m.start >= 0 ? await bk.layout.find(m.c, { off: m.start }) : m.k || 0) : m.page); } },
+      el('span', { className: 'p', textContent: bk ? m.chapterTitle || `Chapter ${m.c + 1}` : `Page ${m.page}` }), el('span', { textContent: m.text ? `${m.text}…` : 'A page without text' }));
+    const del = el('button', { className: 'icon', ariaLabel: 'Remove bookmark', innerHTML: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', onclick: () => { removeBookmark(m); drawList(); } });
+    return el('div', { className: 'bmRow' }, open, del);
+  }));
+  if (!$('#list').childElementCount) $('#list').append(el('p', { className: 'small', textContent: 'Tap the ribbon at the top, or the top right corner of a page, to bookmark it.' }));
+}
+
+/* ---------- carrying a highlight over to the next page ---------- */
+// Holding the Pencil at the bottom right corner turns the page (or scrolls a PDF) beneath it, and the highlight goes on.
+const HOLD = 650;
+function corner(e) {
+  const l = live, last = sheet.papers.at(-1), f = frame(); let near = false, zone = false;
+  if (stacked()) {
+    const more = sheet.box.y1 * zoom + oy > f.y + f.h + 4;
+    near = more && e.clientY > f.y + f.h - 130; zone = more && e.clientY > f.y + f.h - 46;
+  } else if (last.info.words.length && last.n < meta.pages && (!bk || bk.layout.at(last.n + 1).c === l.p.info.c)) {
+    const r = last.getBoundingClientRect(), k = r.height / last.info.h, line = last.info.words.at(-1).r.at(-1), low = r.top + line[3] * k, tall = (line[3] - line[1]) * k;
+    const edge = r.left + (bk ? B.PAGE.x + B.PAGE.col : Math.max(...last.info.words.map((w) => w.r.at(-1)[2]))) * (r.width / last.info.w);
+    near = e.clientX > r.left && e.clientY > low - tall * 1.6;
+    zone = (e.clientY > low + 4 && e.clientX > r.left + r.width / 2) || (e.clientX > edge + 6 && e.clientY > low - tall * 1.4);
+  }
+  if (l.wait) near = zone = false;
+  const h = $('#holdHint'); h.hidden = !near; h.lastElementChild.textContent = stacked() ? 'Hold at the bottom to scroll on' : 'Hold at the corner to continue on the next page ›'; h.classList.toggle('on', zone);
+  if (zone && !l.hold) l.hold = setTimeout(() => { l.hold = 0; if (live === l) carryOn(l, e.clientX, e.clientY); }, HOLD);
+  else if (!zone && l.hold) { clearTimeout(l.hold); l.hold = 0; }
+}
+async function carryOn(l, x, y) {
+  $('#holdHint').hidden = true;
+  l.before = { q: l.q, b: l.b, left, oy }; l.wait = [x, y]; // the Pencil must move again before it chooses words on the new page
+  if (stacked()) {
+    const q = $('#zoomer'); q.style.transition = 'opacity .12s'; q.style.opacity = 0; await new Promise((ok) => setTimeout(ok, 130));
+    if (live === l) { oy -= frame().h * 0.55; place(true); l.box = l.p.getBoundingClientRect(); }
+    q.style.opacity = 1; setTimeout(() => (q.style.transition = ''), 140); return;
+  }
+  l.q = sheet.papers.at(-1); l.b = l.q.info.words.length - 1;
+  await go(l.q.n + 1, false, false, true);
+}
+// Lifted without moving on the new page: the turn was not wanted, so go back and end where the Pencil was
+function undoCarry(l) {
+  if (!l.wait || !l.before) return; l.q = l.before.q; l.b = l.before.b;
+  if (stacked()) { oy = l.before.oy; place(); } else go(l.before.left);
+}
+// The words of a PDF highlight, page by page
+function partsOf(l) {
+  let a = [l.p.n, l.a], b = [l.q.n, l.b]; if (a[0] > b[0] || (a[0] === b[0] && a[1] > b[1])) [a, b] = [b, a];
+  const out = [];
+  for (let n = a[0]; n <= b[0]; n++) { const w = pageInfo.get(n)?.words; if (w?.length) out.push({ page: n, a: n === a[0] ? a[1] : 0, b: n === b[0] ? b[1] : w.length - 1 }); }
+  return out;
+}
+// A PDF highlight over several pages is kept as one piece per page, tied together by "g"
+const kin = (h) => (h.g ? items.filter((i) => i.g === h.g).sort((a, b) => a.page - b.page) : [h]);
+const kinText = (h) => kin(h).map((i) => i.text).join(' ');
+function keepInPdf(l) {
+  const parts = new Map(partsOf(l).map((x) => [x.page, [x.a, x.b]])), merged = new Set();
+  // Joins highlights it touches, whole ones, and keeps their notes
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const i of items) {
+      const r = i.type === 'hl' && !merged.has(i) && parts.get(i.page); if (!r || i.a > r[1] || i.b < r[0]) continue;
+      for (const k of kin(i)) { merged.add(k); const q = parts.get(k.page); parts.set(k.page, q ? [Math.min(q[0], k.a), Math.max(q[1], k.b)] : [k.a, k.b]); }
+      grew = true;
+    }
+  }
+  const pages = [...parts.keys()].sort((a, b) => a - b), g = pages.length > 1 ? uid() : '', note = [...merged].map((m) => m.note).filter(Boolean).join('\n'), at = Date.now();
+  edit(pages.map((page, n) => {
+    const [a, b] = parts.get(page), w = pageInfo.get(page)?.words, old = [...merged].find((m) => m.page === page);
+    return { id: uid(), type: 'hl', page, c: prefs.hl, note: n ? '' : note, at, ...(g && { g }), ...(w?.length ? span(w, a, b) : { a, b, text: old.text, rects: old.rects }) };
+  }), [...merged]);
 }
 
 /* ---------- Pencil and fingers ---------- */
@@ -659,8 +771,8 @@ function addPoint(x, y, pr) {
   q.push(r(x), r(y), r(pr));
 }
 function rub(x, y) {
-  const h = hits(live.p, x, y, 5 / zoom); if (!h.length) return;
-  live.del.push(...h); const ids = new Set(h.map((i) => i.id)); items = items.filter((i) => !ids.has(i.id)); drawMarks(live.p);
+  const h = [...new Set(hits(live.p, x, y, 5 / zoom).flatMap(kin))]; if (!h.length) return;
+  live.del.push(...h); const ids = new Set(h.map((i) => i.id)); items = items.filter((i) => !ids.has(i.id)); drawMarksAll();
 }
 stage.addEventListener('pointermove', (e) => {
   if (e.pointerType === 'touch') return fingerMove(e);
@@ -674,8 +786,10 @@ stage.addEventListener('pointermove', (e) => {
     if (live.s) addPoint(x, y, live.s.type === 'marker' ? 0.5 : ev.pressure || e.pressure || 0.3);
     else if (live.tool === 'erase') rub(x, y);
     else {
-      // In a book a highlight can run on to the facing page
-      const q = bk && paperAt(ev.clientX, ev.clientY), over = q && q !== p && q.info.c === p.info.c && q.info.words.length ? q : p;
+      if (live.wait) { if (Math.hypot(ev.clientX - live.wait[0], ev.clientY - live.wait[1]) < 28) continue; live.wait = null; }
+      // A highlight can run on to the facing page, the next page of a PDF, or a page turned beneath it
+      const ps = sheet.papers, ok = (q) => q && ps.includes(q) && q.info.words.length && (!bk || q.info.c === p.info.c);
+      const over = [paperAt(ev.clientX, ev.clientY), live.q, p, ps[0]].find(ok); if (!over) continue;
       const box = over.getBoundingClientRect();
       live.q = over; live.b = over === p ? wordAt(p.info.words, x, y) : wordAt(over.info.words, ((ev.clientX - box.left) / box.width) * over.info.w, ((ev.clientY - box.top) / box.height) * over.info.h);
     }
@@ -683,27 +797,23 @@ stage.addEventListener('pointermove', (e) => {
   if (live.s) {
     if (live.s.pts.length / 3 > before) { const ctx = p.marks.getContext('2d'); ctx.setTransform(p.unit, 0, 0, p.unit, 0, 0); drawStroke(ctx, live.s, before, false); }
   } else if (live.tool === 'hl' && live.moved && !live.raf) {
-    live.raf = requestAnimationFrame(() => { if (!live) return; live.raf = 0; if (bk) { const t = { id: 'live', type: 'hl', ch: live.p.info.c, c: prefs.hl, L: reach(live) }; sheet.papers.forEach((p2) => drawMarks(p2, t)); return; } drawMarks(live.p, { type: 'hl', c: prefs.hl, ...span(live.p.info.words, Math.min(live.a, live.b), Math.max(live.a, live.b)) }); });
+    live.raf = requestAnimationFrame(() => { if (!live) return; live.raf = 0; if (bk) { const t = { id: 'live', type: 'hl', ch: live.p.info.c, c: prefs.hl, L: reach(live) }; sheet.papers.forEach((p2) => drawMarks(p2, t)); return; } const parts = partsOf(live); sheet.papers.forEach((p2) => { const t = parts.find((x) => x.page === p2.n); drawMarks(p2, t && { type: 'hl', c: prefs.hl, ...span(p2.info.words, t.a, t.b) }); }); });
   }
+  if (live.q && live.moved) corner(e);
 });
 const reach = (l) => { const a = l.p.info.words[l.a], b = l.q.info.words[l.b]; return { start: Math.min(a.s, b.s), end: Math.max(a.e, b.e) }; };
 let lastInk = null;
 function penUp(e) {
   if (!live || e.pointerId !== live.id) return;
   penAt = performance.now();
-  const l = live; live = null; cancelAnimationFrame(l.raf);
+  const l = live; live = null; cancelAnimationFrame(l.raf); clearTimeout(l.hold); $('#holdHint').hidden = true; undoCarry(l);
   if (l.s) { if (bk) anchor(l); return edit([l.s], []); }
   if (l.tool === 'erase') { if (l.del.length) { undo.push({ add: [], del: l.del }); redo = []; if (bk) toSteep([], l.del); changed(); } return; }
   const r = l.p.getBoundingClientRect(), x = ((l.x0 - r.left) / r.width) * l.p.info.w, y = ((l.y0 - r.top) / r.height) * l.p.info.h;
   const on = !l.moved && hits(l.p, x, y, 0).find((i) => i.type === 'hl');
   if (on) { openNote(on); return; }
   if (bk) return keepInBook(l);
-  // A new highlight that touches an old one grows it, and keeps its note.
-  let a = Math.min(l.a, l.b), b = Math.max(l.a, l.b);
-  const merged = items.filter((i) => i.type === 'hl' && i.page === l.p.n && i.a <= b && i.b >= a);
-  merged.forEach((m) => { a = Math.min(a, m.a); b = Math.max(b, m.b); });
-  const note = merged.map((m) => m.note).filter(Boolean).join('\n');
-  edit([{ id: uid(), type: 'hl', page: l.p.n, c: prefs.hl, note, at: Date.now(), ...span(l.p.info.words, a, b) }], merged);
+  keepInPdf(l);
 }
 // Handwriting in a book is tied to the nearest word. Strokes written together share one word, so letters never drift apart.
 function anchor(l) {
@@ -718,7 +828,7 @@ function anchor(l) {
 }
 function keepInBook(l) {
   let { start, end } = reach(l); const { c, full } = l.p.info, now = Date.now();
-  const first = sheet.papers.some((p) => p.info.c === c && p.info.words[0]?.s === start), last = sheet.papers.some((p) => p.info.c === c && p.info.words.at(-1)?.e === end);
+  const near = [...sheet.papers, l.p, l.q], first = near.some((p) => p.info.c === c && p.info.words[0]?.s === start), last = near.some((p) => p.info.c === c && p.info.words.at(-1)?.e === end);
   const blank = (a, b) => a <= b && !full.slice(a, b).trim();
   // Joins highlights it touches, and one that stopped at the page edge just before or after it
   const merged = items.filter((i) => { if (i.type !== 'hl' || i.ch !== c) return false; const L = (i.L ||= B.locate(full, i.src) || { start: -1, end: -1 }); return L.start >= 0 && ((L.start < end && L.end > start) || (first && blank(L.end, start)) || (last && blank(end, L.start))); });
@@ -769,6 +879,7 @@ function fingerUp(e, cancelled) {
     if (p) { const [x, y] = local(p, { clientX: f.x, clientY: f.y }), h = hits(p, x, y, 0).find((i) => i.type === 'hl'); if (h) return openNote(h); }
     const link = bk && document.elementsFromPoint(f.x, f.y).find((n) => n.closest?.('.flow'))?.closest('a');
     if (link?.dataset.goto) return follow(link.dataset.goto); if (link?.href) { window.open(link.href, '_blank', 'noopener'); return; }
+    if (f.x > innerWidth - 84 && f.y < 84 + ($('#reader').classList.contains('bare') ? 0 : $('#top').offsetHeight)) return toggleBookmark(p || inView().at(-1));
     if (f.x < innerWidth * 0.1) advance(-1); else if (f.x > innerWidth * 0.9) advance(1);
     else { tapAt = [f.x, f.y]; tapTimer = setTimeout(() => { tapTimer = 0; if (meta) bare(!$('#reader').classList.contains('bare')); }, 280); }
     return;
@@ -821,8 +932,8 @@ $('#paperBtn').onclick = () => { const o = $('#papers').hidden; closePops(); $('
 /* ---------- notes ---------- */
 let noted = null;
 function openNote(h) {
-  closePops(); noted = h;
-  $('#noteBox blockquote').textContent = h.text; $('#noteBox textarea').value = h.note || '';
+  closePops(); h = kin(h)[0]; noted = h;
+  $('#noteBox blockquote').textContent = kinText(h); $('#noteBox textarea').value = h.note || '';
   dots($('#noteColours'), HLS, h.c, (c) => { const n = keepNote({ c }); if (n) openNote(n); });
   $('#noteBox').hidden = false;
 }
@@ -830,13 +941,14 @@ function keepNote(more = {}) {
   if (!noted) return null;
   const n = { ...noted, note: $('#noteBox textarea').value.trim(), ...more }, old = noted; noted = null;
   if (n.note === (old.note || '') && n.c === old.c) return old;
-  edit([n], [old]); return n;
+  const rest = kin(old).filter((i) => i.id !== old.id);
+  edit([n, ...rest.map((i) => ({ ...i, c: n.c }))], [old, ...rest]); return n;
 }
 function closePops() { keepNote(); $('#noteBox').hidden = true; $('#papers').hidden = true; document.activeElement?.blur?.(); }
 $('#noteDone').onclick = closePops;
-$('#noteDelete').onclick = () => { const h = noted; noted = null; closePops(); edit([], [h]); };
+$('#noteDelete').onclick = () => { const h = noted; const all = kin(h); noted = null; closePops(); edit([], all); };
 
-const sorted = () => items.filter((i) => i.type === 'hl').sort(bk ? (a, b) => (a.ch ?? 1e9) - (b.ch ?? 1e9) || (a.src.start || 0) - (b.src.start || 0) : (a, b) => a.page - b.page || a.a - b.a);
+const sorted = () => items.filter((i) => i.type === 'hl').sort(bk ? (a, b) => (a.ch ?? 1e9) - (b.ch ?? 1e9) || (a.src.start || 0) - (b.src.start || 0) : (a, b) => a.page - b.page || a.a - b.a).filter((h) => kin(h)[0].id === h.id);
 let tab = 'marks';
 document.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { tab = b.dataset.tab; drawList(); }));
 $('#smaller').onclick = () => resize(-1); $('#larger').onclick = () => resize(1);
@@ -844,7 +956,7 @@ const inkPages = () => [...new Set(items.filter((i) => i.type !== 'hl').map((i) 
 const jump = async (i) => { if (typeof i.ch !== 'number') return toast('These words were not found in this copy of the book'); $('#side').hidden = true; const p = await pageOf(i); if (!visible().includes(p)) await go(p); if (i.type === 'hl') { const now = items.find((x) => x.id === i.id); if (now) openNote(now); } };
 function drawBookList() {
   const l = bk.layout, contents = tab === 'contents', here = sheet?.papers[0]?.info.c;
-  document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tab === tab)); $('#side footer').hidden = contents;
+  $('#side footer').hidden = contents;
   if (contents) {
     $('#list').replaceChildren(...l.contents.map((t) => { const b = el('button', { textContent: t.title, onclick: async () => { $('#side').hidden = true; go(l.page(t.c, t.aid ? await l.find(t.c, { aid: t.aid }) : 0)); } }); b.style.paddingLeft = `${Math.min(t.depth, 4) * 18}px`; if (t.c === here) b.style.fontWeight = 600; return b; }));
     return;
@@ -859,20 +971,22 @@ function drawBookList() {
     return b;
   }));
   if (!rows.length) $('#list').append(el('p', { className: 'small', textContent: 'Choose the highlighter and draw across a line. Highlights made in Steep appear here too.' }));
-  $('#mdShare').disabled = $('#mdCopy').disabled = !rows.length;
+  $('#mdShare').disabled = $('#mdCopy').disabled = !rows.length && !allBookmarks().length;
 }
 function drawList() {
+  document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tab === tab));
+  if (tab === 'bookmarks') return drawBookmarkList();
   if (bk) return drawBookList();
   $('#side footer').hidden = false;
   const rows = [...sorted().map((h) => ({ page: h.page, h })), ...inkPages().map((page) => ({ page }))].sort((a, b) => a.page - b.page || !a.h - !b.h);
   $('#list').replaceChildren(...rows.map(({ page, h }) => {
     const b = el('button', { onclick: async () => { $('#side').hidden = true; if (!visible().includes(page)) await go(page); const i = h || items.find((k) => k.type !== 'hl' && k.page === page); if (i) reveal(page, i.rects ? i.rects[0][1] : i.pts[1]); if (h) openNote(items.find((i) => i.id === h.id)); } }, el('span', { className: 'p', textContent: `Page ${page}` }));
-    if (h) { const q = el('span', { className: 'q', textContent: h.text }); q.style.setProperty('--c', tone(HLS[h.c])); b.append(q); if (h.note) b.append(el('span', { className: 'n', textContent: h.note })); }
+    if (h) { const q = el('span', { className: 'q', textContent: kinText(h) }); q.style.setProperty('--c', tone(HLS[h.c])); b.append(q); if (h.note) b.append(el('span', { className: 'n', textContent: h.note })); }
     else b.append(el('span', { textContent: 'Handwriting' }));
     return b;
   }));
   if (!rows.length) $('#list').append(el('p', { className: 'small', textContent: 'Choose the highlighter and draw across a line. The words appear here, ready to export.' }));
-  $('#mdShare').disabled = $('#mdCopy').disabled = $('#pdfOut').disabled = !rows.length;
+  $('#mdShare').disabled = $('#mdCopy').disabled = !rows.length && !allBookmarks().length; $('#pdfOut').disabled = !rows.length;
 }
 $('#sideBtn').onclick = () => { const o = $('#side').hidden; closePops(); $('#side').hidden = !o; if (o) drawList(); };
 $('#sideClose').onclick = () => ($('#side').hidden = true);
@@ -887,15 +1001,19 @@ function markdown() {
       for (const h of all.filter((i) => (i.ch ?? 1e9) === ch)) { out.push(h.text.trim().split(/\n+/).map((t) => `> ${t.trim()}`).join('\n'), ''); if (h.note) out.push(h.note, ''); }
       if (inks.has(ch)) out.push('*Handwriting in this chapter.*', '');
     }
-    return out.join('\n');
+    return out.concat(savedPages()).join('\n');
   }
   const out = [`# ${meta.name}`, ''], inks = new Set(inkPages());
-  for (const p of [...new Set([...items.map((i) => i.page)])].sort((a, b) => a - b)) {
+  for (const p of [...new Set([...sorted().map((i) => i.page), ...inks])].sort((a, b) => a - b)) {
     out.push(`## Page ${p}`, '');
-    for (const h of sorted().filter((i) => i.page === p)) { out.push(`> ${h.text}`, ''); if (h.note) out.push(h.note, ''); }
+    for (const h of sorted().filter((i) => i.page === p)) { out.push(`> ${kinText(h)}`, ''); if (h.note) out.push(h.note, ''); }
     if (inks.has(p)) out.push('*Handwriting on this page (see the marked PDF).*', '');
   }
-  return out.join('\n');
+  return out.concat(savedPages()).join('\n');
+}
+function savedPages() {
+  const all = allBookmarks(); if (!all.length) return [];
+  return ['## Bookmarks', '', ...all.map((m) => `- **${bk ? m.chapterTitle || `Chapter ${m.c + 1}` : `Page ${m.page}`}**: ${m.text || 'a page without text'}…`), ''];
 }
 const fileName = (s) => s.replace(/[\\/:*?"<>|#^[\]]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Untitled';
 async function hand(file) {

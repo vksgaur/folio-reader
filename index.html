@@ -962,6 +962,10 @@
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
           </button>
 
+          <button id="bookMarkBtn" type="button" class="hidden icon-btn w-9 h-9 rounded-lg flex items-center justify-center" title="Bookmark this page" aria-label="Bookmark this page" aria-pressed="false">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10v18l-5-4-5 4z"/></svg>
+          </button>
+
           <button id="bookPencilBtn" type="button" class="hidden icon-btn w-9 h-9 rounded-lg flex items-center justify-center" title="Read with a pencil" aria-label="Read with a pencil">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.2-4.6L16.6 4a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z"/><path d="M14.5 6.1l3.4 3.4"/></svg>
           </button>
@@ -5828,6 +5832,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         bookContentsBtn.classList.toggle('hidden', !isBook);
         bookFindBtn.classList.add('hidden');
         bookPencilBtn.classList.add('hidden');
+        bookMarkBtn.classList.add('hidden');
         closeBookFind();
         // On a phone the arrow alone leaves room for the time left in the chapter
         backToLibraryBtn.querySelector('span').className = isBook ? 'hidden sm:inline' : '';
@@ -5928,6 +5933,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         renderBookNav();
         bookFindBtn.classList.remove('hidden');
         bookPencilBtn.classList.toggle('hidden', onPhone());
+        bookMarkBtn.classList.toggle('hidden', onPhone()); // on a phone it is in the contents menu
 
         layoutBookPages();
         if (bookPages) slideToSpread(0, false);
@@ -6770,6 +6776,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         }
         const p = bookFraction(chapterPart);
         currentBook.pos = { c: bookChapter, b, w: Math.round(w * 1000) / 1000, p: Math.round(p * 10000) / 10000, t: Date.now() };
+        showBookmarkState();
         if (bookPosTimer) clearTimeout(bookPosTimer);
         const book = currentBook;
         bookPosTimer = setTimeout(() => { bookPosTimer = null; saveBook(book, 45000); }, 700);
@@ -6791,6 +6798,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         bookChapter = -1;
         bookFindBtn.classList.add('hidden');
         bookPencilBtn.classList.add('hidden');
+        bookMarkBtn.classList.add('hidden');
         layoutBookPages();
         bookNav.classList.add('hidden');
         bookBackPill.classList.add('hidden');
@@ -6830,6 +6838,73 @@ Everything else can wait until you actually miss it. Starting with the basics en
         updateScrollProgress();
       }
 
+      /* ----- Bookmarks ----- */
+      // Shared with pencil.html. "start" is the page's first character in the chapter, "b" and "w" the same place as a reading position.
+      function bookmarksHere() {
+        const pos = currentBook && currentBook.pos;
+        if (!pos || bookChapter < 0 || !bookText) return [];
+        const blocks = bookBlocks();
+        return Books.bookmarksOf(currentBook).filter((m) => m.c === bookChapter &&
+          (bookPages && blocks[m.b] ? spreadOf(blocks[m.b], m.w || 0) === bookPages.at : m.b === pos.b && Math.abs((m.w || 0) - pos.w) < 0.05));
+      }
+
+      function showBookmarkState() {
+        const on = bookmarksHere().length > 0;
+        bookMarkBtn.setAttribute('aria-pressed', String(on));
+        bookMarkBtn.title = on ? 'Remove bookmark' : 'Bookmark this page';
+        bookMarkBtn.setAttribute('aria-label', bookMarkBtn.title);
+        bookMarkBtn.style.color = on ? 'var(--accent)' : '';
+        bookMarkBtn.querySelector('path').setAttribute('fill', on ? 'currentColor' : 'none');
+      }
+
+      function toggleBookmark() {
+        if (!currentBook || !currentBook.pos || bookChapter < 0) return;
+        const now = Date.now();
+        const here = bookmarksHere();
+        const marks = Object.assign({}, currentBook.bookmarks);
+        if (here.length) {
+          here.forEach((m) => { marks[m.id] = { id: m.id, off: 1, u: now }; });
+        } else {
+          const pos = currentBook.pos;
+          const block = bookBlocks()[pos.b];
+          const before = document.createRange();
+          before.selectNodeContents(readerBody);
+          if (block) before.setEndBefore(block);
+          const base = block ? before.toString().length : 0;
+          const text = block ? block.textContent : '';
+          // The first character of this block that is on the page in view
+          const walker = document.createTreeWalker(block || readerBody, NodeFilter.SHOW_TEXT);
+          const nodes = [];
+          for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n);
+          const body = readerBody.getBoundingClientRect();
+          const shown = (at) => {
+            let left = at;
+            for (const n of nodes) {
+              if (left < n.length) {
+                const r = document.createRange();
+                r.setStart(n, left);
+                r.setEnd(n, left + 1);
+                const box = r.getClientRects()[0];
+                if (!box) return false;
+                return bookPages ? Math.floor((box.left - body.left + 1) / bookPages.step) >= bookPages.at * bookPages.per : box.bottom > 72;
+              }
+              left -= n.length;
+            }
+            return true;
+          };
+          let lo = 0, hi = text.length;
+          while (lo < hi) { const mid = (lo + hi) >> 1; if (shown(mid)) hi = mid; else lo = mid + 1; }
+          while (lo < text.length && !text[lo].trim()) lo++;
+          const id = 'bm-' + now + '-' + Math.random().toString(36).slice(2, 7);
+          const all = getBodyText();
+          marks[id] = { id, c: bookChapter, k: 0, start: base + lo, b: pos.b, w: pos.w, p: pos.p, text: all.slice(base + lo, base + lo + 400).trim().split(/\s+/).slice(0, 16).join(' '), chapterTitle: bookText.chapters[bookChapter].label, t: now, u: now };
+        }
+        currentBook.bookmarks = marks;
+        saveBook(currentBook);
+        showBookmarkState();
+        showToast(here.length ? 'Bookmark removed' : 'Page bookmarked');
+      }
+
       /* ----- Contents ----- */
       function closeBookContents() {
         bookContents.classList.add('hidden');
@@ -6849,6 +6924,9 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const n = (currentBook.highlights || []).length;
         bookContents.innerHTML = `
           <button type="button" class="contents-row${bookChapter < 0 ? ' active' : ''}" data-chapter="-1">All highlights <span class="text-dim">${n}</span></button>` +
+          (bookText && bookChapter >= 0 && onPhone() ? `<button type="button" class="contents-row" data-mark-here>${bookmarksHere().length ? 'Remove bookmark from this page' : 'Bookmark this page'}</button>` : '') +
+          (bookText && Books.bookmarksOf(currentBook).length ? '<div class="border-t border-theme my-2"></div><div class="px-2.5 pb-1 text-xs text-dim">Bookmarks</div>' + Books.bookmarksOf(currentBook).map((m) =>
+            `<button type="button" class="contents-row" data-mark="${escapeHtml(m.id)}">${escapeHtml(m.text ? m.text + '…' : 'A page without text')} <span class="text-dim">${escapeHtml(m.chapterTitle || '')}</span></button>`).join('') : '') +
           (bookText ? '<div class="border-t border-theme my-2"></div>' + bookText.contents.map((e, i) =>
             `<button type="button" class="contents-row${e.c === bookChapter ? ' active' : ''}" style="padding-left: ${10 + Math.min(e.depth, 4) * 14}px;" data-chapter="${e.c}" data-entry="${i}">${escapeHtml(e.title)}</button>`).join('') : '');
         bookContents.classList.remove('hidden');
@@ -6886,6 +6964,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
       const bookFind = document.getElementById('bookFind');
       const bookFindBtn = document.getElementById('bookFindBtn');
       // pencil.html opens the same book from the same storage, so save the place first
+      const bookMarkBtn = document.getElementById('bookMarkBtn');
       const bookPencilBtn = document.getElementById('bookPencilBtn');
       bookPencilBtn.addEventListener('click', async () => {
         const book = currentBook;
@@ -7439,8 +7518,13 @@ Everything else can wait until you actually miss it. Starting with the basics en
         e.stopPropagation();
         toggleBookContents();
       });
+      bookMarkBtn.addEventListener('click', toggleBookmark);
       bookContents.addEventListener('click', (e) => {
         e.stopPropagation();
+        if (e.target.closest('[data-mark-here]')) { closeBookContents(); toggleBookmark(); return; }
+        const mark = e.target.closest('[data-mark]');
+        const m = mark && (currentBook.bookmarks || {})[mark.getAttribute('data-mark')];
+        if (m) { closeBookContents(); showChapter(m.c, { block: m.b, within: m.w }); return; }
         const row = e.target.closest('[data-chapter]');
         if (row) goToChapter(row);
       });

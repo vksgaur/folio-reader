@@ -47,6 +47,7 @@ export async function afterSync(joined, u, sentAt) {
   });
 }
 export const merge = Books.mergeBooks;
+export const bookmarksOf = Books.bookmarksOf;
 async function smallCover(cover) {
   if (!cover) return '';
   const url = URL.createObjectURL(new Blob([cover.bytes], { type: cover.type }));

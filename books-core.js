@@ -753,6 +753,11 @@
     }));
     out.highlights = Array.from(all.values()).filter((h) => !out.removed[h.id]);
     out.pos = ((older.pos || {}).t || 0) > ((newer.pos || {}).t || 0) ? older.pos : newer.pos || older.pos;
+    // Bookmarks: each keeps its latest state, so one removed on either device stays removed
+    if (older.bookmarks || newer.bookmarks) {
+      out.bookmarks = Object.assign({}, older.bookmarks);
+      Object.entries(newer.bookmarks || {}).forEach(([id, m]) => { if (!out.bookmarks[id] || (m.u || 0) >= (out.bookmarks[id].u || 0)) out.bookmarks[id] = m; });
+    }
     out.cover = newer.cover || older.cover || '';
     out.coverUrl = newer.coverUrl || older.coverUrl || '';
     out.file = newer.file || older.file || null;
@@ -760,5 +765,7 @@
     return out;
   }
 
-  window.SteepBooks = { hash, titleKey, sameAuthor, lettersOnly, openEpub, readImages, placeHighlights, parseKindle, parseCollected, kindleBookmark, CLASSICS, searchClassics, fetchClassic, mergeBooks };
+  const bookmarksOf = (book) => Object.values(book.bookmarks || {}).filter((m) => !m.off).sort((a, b) => a.c - b.c || a.start - b.start);
+
+  window.SteepBooks = { bookmarksOf, hash, titleKey, sameAuthor, lettersOnly, openEpub, readImages, placeHighlights, parseKindle, parseCollected, kindleBookmark, CLASSICS, searchClassics, fetchClassic, mergeBooks };
 })();
