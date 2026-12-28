@@ -89,7 +89,7 @@
     .bmRow { display: flex; align-items: center; border-bottom: 1px solid var(--line); } #list .bmRow button { border: 0; } #list .bmRow .icon { width: 44px; display: inline-flex; color: var(--dim); padding: 0; }
     #tabs button { padding: 0 5px; font-size: 14px; white-space: nowrap; }
     #list .note { display: block; white-space: pre-wrap; font: 600 17px/1.45 var(--serif); margin: 2px 0 8px; }
-    #list .ctx { display: block; font: 15px/1.5 var(--serif); color: var(--dim); padding-left: 12px; border-left: 4px solid var(--c); } #list .ctx mark { background: color-mix(in srgb, var(--c) 45%, transparent); color: var(--fg); border-radius: 2px; }
+    #list .ctx { display: block; font: 15px/1.5 var(--serif); color: var(--dim); padding-left: 12px; border-left: 4px solid var(--c); } #list .ctx[hidden] { display: none; } #list .ctx mark { background: color-mix(in srgb, var(--c) 45%, transparent); color: var(--fg); border-radius: 2px; }
     #tabs { display: flex; gap: 6px; padding: 4px 18px 10px; } #tabs button { flex: 1 1 auto; min-height: 44px; border: 1px solid var(--line); } #tabs button[aria-pressed="true"] { background: var(--soft); font-weight: 600; }
     #textRow { display: flex; align-items: center; gap: 8px; margin-top: 12px; } #textRow .plain { width: 56px; font-family: var(--serif); }
     #returnPill { position: absolute; z-index: 6; left: 50%; transform: translateX(-50%); bottom: calc(60px + env(safe-area-inset-bottom)); background: var(--fg); color: var(--bg); border-radius: 24px; padding: 12px 20px; }

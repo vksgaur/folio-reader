@@ -541,6 +541,7 @@
     .margin-note.hl-border-blue   { border-left-color: #60a5fa; }
     .margin-note.hl-border-pink   { border-left-color: #f472b6; }
 
+    .hl-view[aria-pressed="true"] { background-color: var(--accent-soft, rgba(128, 128, 128, 0.16)); color: var(--text-primary); font-weight: 600; }
     .note-pin {
       position: absolute;
       width: 22px;
@@ -1047,6 +1048,10 @@
             <div class="flex items-center justify-between mb-3">
               <span id="highlightsPopoverTitle" class="text-xs font-semibold uppercase tracking-wider text-dim">Highlights</span>
               <button id="copyAllHighlightsBtn" type="button" class="text-xs text-sub hover:text-main underline underline-offset-2">Copy all</button>
+            </div>
+            <div id="hlViews" class="hidden grid grid-cols-2 gap-1.5 mb-3">
+              <button type="button" data-hl-view="all" class="hl-view h-9 rounded-lg text-xs font-medium border border-theme text-sub"></button>
+              <button type="button" data-hl-view="notes" class="hl-view h-9 rounded-lg text-xs font-medium border border-theme text-sub"></button>
             </div>
             <button id="sendAllToCornerBtn" type="button" class="hidden w-full h-9 mb-3 px-3 rounded-lg text-xs font-medium border border-theme text-sub hover:text-main flex items-center justify-center gap-1.5 transition-colors" title="Send every highlight from this article to your Corner site as one note">
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
@@ -2900,6 +2905,77 @@ Everything else can wait until you actually miss it. Starting with the basics en
         });
       }
 
+      // Notes on their own: what you wrote first, then the passage with the text around it
+      let notesOnly = false;
+      const notedHighlights = (article) => getOrderedHighlights(article).filter((h) => (h.note || '').trim());
+
+      function wordsForNote(article, h, kept) {
+        const c = article.kind === 'book' ? h.chapter : 'body';
+        if (article.kind === 'book' && (!bookText || typeof c !== 'number' || !bookText.chapters[c])) return null;
+        const store = article.kind === 'book' ? (bookText.noteWords = bookText.noteWords || {}) : kept;
+        if (!store[c]) {
+          const box = document.createElement('template');
+          if (c !== 'body') box.innerHTML = bookText.chapters[c].html;
+          store[c] = window.SteepBooks.wordsIn(c === 'body' ? readerBody : box.content);
+        }
+        return store[c];
+      }
+
+      function noteContext(article, h, kept) {
+        const none = { before: '', after: '' };
+        const t = h.bare ? null : wordsForNote(article, h, kept);
+        const spot = t && locateHighlight(t.text, h);
+        if (!spot) return none;
+        const a = t.words.findIndex((w) => w.e > spot.start);
+        let b = t.words.length - 1;
+        while (b >= 0 && t.words[b].s >= spot.end) b--;
+        return a >= 0 && b >= a ? window.SteepBooks.around(t.words, a, b) : none;
+      }
+
+      function noteRows(article) {
+        const kept = {};
+        return notedHighlights(article).map((h) => {
+          const missing = orphanHighlightIds.has(h.id) && article.kind !== 'book';
+          const x = noteContext(article, h, kept);
+          const place = article.kind === 'book' ? bookPlace(h) : '';
+          return `
+              <div class="flex gap-2 rounded-lg p-2 subtle-bg">
+                <button type="button" class="flex-1 min-w-0 text-left" data-jump-hl="${escapeHtml(h.id)}" ${missing ? 'disabled' : ''}>
+                  ${place ? `<span class="block text-[11px] text-dim mb-1">${escapeHtml(place)}</span>` : ''}
+                  <span class="block text-[15px] text-main font-semibold leading-snug whitespace-pre-line" style="font-family: var(--reader-font);">${escapeHtml(h.note.trim())}</span>
+                  ${h.bare ? '' : `<span class="block text-[13px] text-sub leading-relaxed mt-1.5 pl-2" style="border-left: 2px solid var(--quote-border); font-family: var(--reader-font);">${escapeHtml(x.before)} <mark class="hl hl-${HIGHLIGHT_COLORS.includes(h.color) ? h.color : 'yellow'}">${escapeHtml(h.text)}</mark> ${escapeHtml(x.after)}</span>`}
+                  ${missing ? '<span class="block text-[11px] text-dim mt-1">This text is no longer in the article</span>' : ''}
+                </button>
+                <button type="button" class="icon-btn w-7 h-7 rounded-md flex items-center justify-center shrink-0" data-corner-hl="${escapeHtml(h.id)}" title="Send to Corner" aria-label="Send this note to Corner">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+                </button>
+              </div>`;
+        }).join('');
+      }
+
+      function buildNotesMarkdown(article) {
+        const kept = {};
+        let place = '';
+        return ['# Notes: ' + (article.title || 'Untitled'), [article.author, article.url].filter(Boolean).join(' · ')].filter(Boolean).join('\n') + '\n\n' +
+          notedHighlights(article).map((h) => {
+            const x = noteContext(article, h, kept);
+            const at = article.kind === 'book' ? bookPlace(h) : '';
+            const heading = at && at !== place ? '## ' + (place = at) + '\n\n' : '';
+            return heading + h.note.trim() + (h.bare ? '' : '\n\n> ' + [x.before, '**' + h.text.trim().replace(/\s+/g, ' ') + '**', x.after].filter(Boolean).join(' '));
+          }).join('\n\n') + '\n';
+      }
+
+      // Going to a passage from the list: a way back to the page you were reading
+      function openFromList(id) {
+        const seen = getMarksFor(id).some((m) => { const r = m.getBoundingClientRect(); return r.right > 0 && r.left < window.innerWidth && r.bottom > 0 && r.top < window.innerHeight; });
+        const away = currentBook && bookText && bookChapter >= 0 && !seen;
+        if (away) rememberReturn();
+        Promise.resolve(jumpToHighlight(id)).then(() => {
+          if (!away || !bookReturn) return;
+          if (bookChapter >= 0) bookBackPill.classList.remove('hidden'); else forgetReturn();
+        });
+      }
+
       function renderHighlightsList() {
         const article = getCurrentArticle();
         if (!article) return;
@@ -2908,6 +2984,23 @@ Everything else can wait until you actually miss it. Starting with the basics en
         copyAllHighlightsBtn.classList.toggle('hidden', list.length === 0);
         sendAllToCornerBtn.classList.toggle('hidden', list.length < 2);
         sendAllToCornerLabel.textContent = article.kind === 'book' ? 'Send highlights to Corner' : 'Send all ' + list.length + ' to Corner as one note';
+
+        const noted = notedHighlights(article).length;
+        const views = document.getElementById('hlViews');
+        const onNotes = notesOnly && noted > 0;
+        views.classList.toggle('hidden', !noted);
+        views.querySelectorAll('button').forEach((b) => {
+          const notes = b.getAttribute('data-hl-view') === 'notes';
+          b.textContent = notes ? 'Notes (' + noted + ')' : 'All (' + list.length + ')';
+          b.setAttribute('aria-pressed', String(notes === onNotes));
+        });
+        copyAllHighlightsBtn.textContent = onNotes ? 'Copy notes' : 'Copy all';
+        if (onNotes) {
+          highlightsPopoverTitle.textContent = 'Notes (' + noted + ')';
+          sendAllToCornerBtn.classList.add('hidden');
+          highlightsList.innerHTML = noteRows(article);
+          return;
+        }
 
         if (list.length === 0) {
           highlightsList.innerHTML = '<p class="text-sm text-sub leading-relaxed">Select any text in the article and pick a color to highlight it.</p>';
@@ -2946,8 +3039,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           if (!h) return;
           const here = bookText && typeof h.chapter === 'number' && h.chapter !== bookChapter;
           if (!here && bookChapter < 0) return;
-          Promise.resolve(here ? showChapter(h.chapter) : showPassages()).then(() => { if (getMarksFor(id).length) jumpToHighlight(id); });
-          return;
+          return Promise.resolve(here ? showChapter(h.chapter) : showPassages()).then(() => { if (getMarksFor(id).length) return jumpToHighlight(id); });
         }
         if (!marks.length) return;
         closeHighlightsPopover();
@@ -5176,6 +5268,13 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
       highlightsPopover.addEventListener('click', (e) => {
         e.stopPropagation();
+        const view = e.target.closest('[data-hl-view]');
+        if (view) {
+          notesOnly = view.getAttribute('data-hl-view') === 'notes';
+          renderHighlightsList();
+          highlightsPopover.scrollTop = 0;
+          return;
+        }
         const toCorner = e.target.closest('[data-corner-hl]');
         if (toCorner) {
           sendHighlightToCorner(toCorner.getAttribute('data-corner-hl'));
@@ -5187,7 +5286,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           return;
         }
         const jump = e.target.closest('[data-jump-hl]');
-        if (jump && !jump.disabled) jumpToHighlight(jump.getAttribute('data-jump-hl'));
+        if (jump && !jump.disabled) openFromList(jump.getAttribute('data-jump-hl'));
       });
 
       sendAllToCornerBtn.addEventListener('click', (e) => {
@@ -5198,7 +5297,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
       copyAllHighlightsBtn.addEventListener('click', () => {
         const article = getCurrentArticle();
         if (!article || !(article.highlights || []).length) return;
-        copyText(buildHighlightsMarkdown(article)).then((ok) => showToast(ok ? 'All highlights copied as Markdown' : 'Could not copy'));
+        const notes = notesOnly && notedHighlights(article).length > 0;
+        copyText(notes ? buildNotesMarkdown(article) : buildHighlightsMarkdown(article)).then((ok) => showToast(ok ? (notes ? 'Notes copied as Markdown' : 'All highlights copied as Markdown') : 'Could not copy'));
       });
 
       closeSaveModalBtn.addEventListener('click', closeSaveModal);

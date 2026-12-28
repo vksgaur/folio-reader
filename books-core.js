@@ -787,5 +787,35 @@
     return id;
   }
 
-  window.SteepBooks = { wordsOf, keepWord, bookmarksOf, hash, titleKey, sameAuthor, lettersOnly, openEpub, readImages, placeHighlights, parseKindle, parseCollected, kindleBookmark, CLASSICS, searchClassics, fetchClassic, mergeBooks };
+  /* ----- The text around a note, shown in both readers' Notes ----- */
+  // Every word under root with its place in the text; "first" marks the start of a paragraph
+  function wordsIn(root) {
+    const words = [], walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let text = '', cur = null, box = null, first = true, n;
+    const close = () => { if (cur) words.push(cur); cur = null; };
+    while ((n = walk.nextNode())) {
+      const b = n.parentElement && n.parentElement.closest('p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,pre,div,table,ul,ol');
+      if (b !== box || (n.previousSibling && n.previousSibling.nodeName === 'BR')) { close(); first = true; }
+      box = b;
+      for (const m of n.nodeValue.matchAll(/\s+|\S+/g)) {
+        if (!m[0].trim()) { close(); continue; }
+        const s = text.length + m.index;
+        if (cur) { cur.t += m[0]; cur.e = s + m[0].length; } else { cur = { t: m[0], s, e: s + m[0].length }; if (first) cur.first = 1; first = false; }
+      }
+      text += n.nodeValue;
+    }
+    close();
+    return { text, words };
+  }
+  const ends = (w) => /[.!?।]["”’')\]]*$/.test(w.t) && !/^["“‘(]*(Mr|Mrs|Ms|Dr|St|Prof|No|vs|[A-Z])\.$/.test(w.t);
+  // What stands around words a to b in their paragraph: the rest of their sentences and one more on each side
+  function around(words, a, b, most = 30) {
+    let i = a, j = b, full = 0;
+    while (i > 0 && a - i < most && !words[i].first && !(ends(words[i - 1]) && full++)) i--;
+    full = 0;
+    while (j < words.length - 1 && j - b < most && !words[j + 1].first && !(ends(words[j]) && full++)) j++;
+    const text = (x, y) => words.slice(x, y).map((w) => w.t).join(' ');
+    return { before: (i > 0 && i < a && !words[i].first && !ends(words[i - 1]) ? '…' : '') + text(i, a), after: text(b + 1, j + 1) + (j > b && j < words.length - 1 && !words[j + 1].first && !ends(words[j]) ? '…' : '') };
+  }
+
+  window.SteepBooks = { wordsIn, ends, around, wordsOf, keepWord, bookmarksOf, hash, titleKey, sameAuthor, lettersOnly, openEpub, readImages, placeHighlights, parseKindle, parseCollected, kindleBookmark, CLASSICS, searchClassics, fetchClassic, mergeBooks };
 })();

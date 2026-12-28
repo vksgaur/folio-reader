@@ -1085,7 +1085,7 @@ async function drawNotes() {
   const ticket = ++notesTicket, rows = withNotes(), book = meta.id;
   $('#side footer').hidden = !rows.length; $('#mdShare').disabled = $('#mdCopy').disabled = false;
   const slots = rows.map((h) => {
-    const q = el('span', { className: 'ctx' }, el('mark', { textContent: kinText(h) })); q.style.setProperty('--c', tone(HLS[h.c]));
+    const q = el('span', { className: 'ctx', hidden: !!h.src?.bare }, el('mark', { textContent: kinText(h) })); q.style.setProperty('--c', tone(HLS[h.c]));
     return { h, q, b: el('button', { onclick: () => openMark(h) }, el('span', { className: 'p', textContent: bk ? bk.layout.chapters[h.ch]?.label || 'From Kindle' : `Page ${h.page}` }), el('span', { className: 'note', textContent: h.note }), q) };
   });
   $('#list').replaceChildren(...slots.map((s) => s.b));
@@ -1100,7 +1100,7 @@ async function notesText() {
   for (const h of withNotes()) {
     const x = await contextOf(h).catch(() => null), at = bk ? bk.layout.chapters[h.ch]?.label || 'From Kindle' : `Page ${h.page}`;
     if (at !== place) out.push(`## ${place = at}`, '');
-    out.push(h.note, '', `> ${[x?.before, `**${kinText(h).trim().replace(/\s+/g, ' ')}**`, x?.after].filter(Boolean).join(' ')}`, '');
+    out.push(h.note, ''); if (!h.src?.bare) out.push(`> ${[x?.before, `**${kinText(h).trim().replace(/\s+/g, ' ')}**`, x?.after].filter(Boolean).join(' ')}`, '');
   }
   return out.join('\n');
 }
