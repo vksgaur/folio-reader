@@ -3,9 +3,19 @@
 const Books = window.SteepBooks, DAY = 864e5, GAPS = [1, 3, 7, 16, 35, 90];
 const $ = (s) => document.querySelector(s);
 
+const ends = (w) => /[.!?।]["”’')\]]*$/.test(w.t) && !/^["“‘(]*(Mr|Mrs|Ms|Dr|St|Prof|No|vs|[A-Z])\.$/.test(w.t);
+// What stands around words a to b in their paragraph: the rest of their sentences and one more on each side
+export function around(words, a, b, most = 30) {
+  let i = a, j = b, full = 0;
+  while (i > 0 && a - i < most && !words[i].first && !(ends(words[i - 1]) && full++)) i--;
+  full = 0;
+  while (j < words.length - 1 && j - b < most && !words[j + 1].first && !(ends(words[j]) && full++)) j++;
+  const text = (x, y) => words.slice(x, y).map((w) => w.t).join(' ');
+  return { before: (i > 0 && i < a && !words[i].first && !ends(words[i - 1]) ? '…' : '') + text(i, a), after: text(b + 1, j + 1) + (j > b && j < words.length - 1 && !words[j + 1].first && !ends(words[j]) ? '…' : '') };
+}
+
 // The sentence around word i, stopping at full stops and at the start of a paragraph
 export function sentence(words, i) {
-  const ends = (w) => /[.!?।]["”’')\]]*$/.test(w.t) && !/^["“‘(]*(Mr|Mrs|Ms|Dr|St|Prof|No|vs|[A-Z])\.$/.test(w.t);
   let a = i, b = i;
   while (a > 0 && i - a < 40 && !words[a].first && !ends(words[a - 1])) a--;
   while (b < words.length - 1 && b - i < 40 && !ends(words[b]) && !words[b + 1].first) b++;

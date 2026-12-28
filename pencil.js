@@ -3,7 +3,7 @@
 import * as pdfjs from './vendor/pdfjs/pdf.min.mjs';
 import * as B from './pencil-book.js';
 import { lookupWord, isName, findMeaning } from './pencil-words.js';
-import { setup as setupWords, sentence } from './pencil-mywords.js';
+import { setup as setupWords, sentence, around } from './pencil-mywords.js';
 import { sync, config as syncConfig } from './pencil-sync.js';
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
@@ -141,7 +141,7 @@ async function openDoc(id) {
 function enter() {
   $('#shelf').hidden = true; $('#words').hidden = true; $('#reader').hidden = false; $('#toast').hidden = true;
   $('#title').textContent = meta.name; $('#seek').max = meta.pages; $('#pdfOut').hidden = $('#textRow').hidden = false;
-  $(bk ? '#pdfOut' : '#textRow').hidden = true; $('#tabs').hidden = false; $('[data-tab=contents]').hidden = !bk; $('#syncBtn').hidden = !bk; $('#returnPill').hidden = true; tab = 'marks';
+  $(bk ? '#pdfOut' : '#textRow').hidden = true; $('#tabs').hidden = false; $('[data-tab=contents]').hidden = !bk; $('#syncBtn').hidden = !bk; $('#returnPill').hidden = true; tab = 'marks'; contexts.clear();
   zoom = 1; ox = oy = 0; $('#reader').classList.toggle('isBook', !!bk); $('#reader').classList.remove('bare'); drawTools();
 }
 async function openBook(id) {
@@ -1057,6 +1057,53 @@ document.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { tab 
 $('#smaller').onclick = () => resize(-1); $('#larger').onclick = () => resize(1);
 const inkPages = () => [...new Set(items.filter((i) => i.type !== 'hl').map((i) => i.page))].sort((a, b) => a - b);
 const jump = async (i) => { if (typeof i.ch !== 'number') return toast('These words were not found in this copy of the book'); $('#side').hidden = true; const p = await pageOf(i); if (!visible().includes(p)) await go(p); if (i.type === 'hl') { const now = items.find((x) => x.id === i.id); if (now) openNote(now); } };
+/* Notes on their own: what you wrote first, then the passage it was written on, with the text around it */
+const withNotes = () => sorted().filter((h) => h.note);
+const contexts = new Map(); let notesTicket = 0;
+async function contextOf(h) {
+  const had = contexts.get(h.id); if (had?.text === h.text) return had;
+  const parts = kin(h), last = parts.at(-1); let out = { before: '', after: '' };
+  if (!bk) {
+    const [p, q] = await Promise.all([info(h.page), info(last.page)]); await Promise.all([p.ready, q.ready]);
+    if (p.words[h.a] && q.words[last.b]) out = { before: around(p.words, h.a, h.a).before, after: around(q.words, last.b, last.b).after };
+  } else if (typeof h.ch === 'number') {
+    const { text, words } = await bk.layout.prepare(h.ch), L = B.locate(text, h.src);
+    const a = L ? words.findIndex((w) => w.e > L.start) : -1; let b = words.length - 1; while (L && b >= 0 && words[b].s >= L.end) b--;
+    if (a >= 0 && b >= a) out = around(words, a, b);
+  }
+  out.text = h.text; contexts.set(h.id, out); return out;
+}
+let landed = 0;
+async function openMark(h) {
+  const from = left, chained = !$('#returnPill').hidden && landed === left;
+  if (bk) await jump(h); else { $('#side').hidden = true; if (!visible().includes(h.page)) await go(h.page); reveal(h.page, h.rects[0][1]); openNote(items.find((i) => i.id === h.id)); }
+  if (left === from) return;
+  if (!chained) returnTo = from; landed = left;
+  $('#returnPill').textContent = `Back to page ${returnTo}`; $('#returnPill').hidden = returnTo === left;
+}
+async function drawNotes() {
+  const ticket = ++notesTicket, rows = withNotes(), book = meta.id;
+  $('#side footer').hidden = !rows.length; $('#mdShare').disabled = $('#mdCopy').disabled = false;
+  const slots = rows.map((h) => {
+    const q = el('span', { className: 'ctx' }, el('mark', { textContent: kinText(h) })); q.style.setProperty('--c', tone(HLS[h.c]));
+    return { h, q, b: el('button', { onclick: () => openMark(h) }, el('span', { className: 'p', textContent: bk ? bk.layout.chapters[h.ch]?.label || 'From Kindle' : `Page ${h.page}` }), el('span', { className: 'note', textContent: h.note }), q) };
+  });
+  $('#list').replaceChildren(...slots.map((s) => s.b));
+  if (!rows.length) $('#list').append(el('p', { className: 'small', textContent: 'No notes yet. Tap a highlight and write one. It will be listed here with its passage.' }));
+  for (const { h, q } of slots) {
+    const x = await contextOf(h).catch(() => null); if (ticket !== notesTicket || meta?.id !== book) return;
+    if (x?.before) q.prepend(x.before + ' '); if (x?.after) q.append(' ' + x.after);
+  }
+}
+async function notesText() {
+  const out = [`# Notes: ${meta.name}`, '']; if (bk?.book.author) out.push(bk.book.author, ''); let place = '';
+  for (const h of withNotes()) {
+    const x = await contextOf(h).catch(() => null), at = bk ? bk.layout.chapters[h.ch]?.label || 'From Kindle' : `Page ${h.page}`;
+    if (at !== place) out.push(`## ${place = at}`, '');
+    out.push(h.note, '', `> ${[x?.before, `**${kinText(h).trim().replace(/\s+/g, ' ')}**`, x?.after].filter(Boolean).join(' ')}`, '');
+  }
+  return out.join('\n');
+}
 function drawBookList() {
   const l = bk.layout, contents = tab === 'contents', here = sheet?.papers[0]?.info.c;
   $('#side footer').hidden = contents;
@@ -1078,6 +1125,9 @@ function drawBookList() {
 }
 function drawList() {
   document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tab === tab));
+  const n = withNotes().length, onNotes = tab === 'notes'; notesTicket++;
+  $('[data-tab=notes]').textContent = n ? `Notes ${n}` : 'Notes'; $('#mdShare').textContent = onNotes ? 'Export notes (.md)' : 'Export highlights (.md)'; if (!bk) $('#pdfOut').hidden = onNotes;
+  if (onNotes) return drawNotes();
   if (tab === 'bookmarks') return drawBookmarkList();
   if (bk) return drawBookList();
   $('#side footer').hidden = false;
@@ -1126,8 +1176,9 @@ async function hand(file) {
   const a = el('a', { href: URL.createObjectURL(file), download: file.name }); document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
-$('#mdShare').onclick = () => hand(new File([markdown()], `${fileName(meta.name)}.md`, { type: 'text/markdown' }));
-$('#mdCopy').onclick = async () => { try { await navigator.clipboard.writeText(markdown()); toast('Copied. Paste it into your notes.'); } catch { toast('Copying was blocked. Use Export instead.'); } };
+const exported = () => (tab === 'notes' ? notesText() : markdown());
+$('#mdShare').onclick = async () => hand(new File([await exported()], `${fileName(meta.name)}${tab === 'notes' ? ' - notes' : ''}.md`, { type: 'text/markdown' }));
+$('#mdCopy').onclick = async () => { try { await navigator.clipboard.writeText(await exported()); toast('Copied. Paste it into your notes.'); } catch { toast('Copying was blocked. Use Export instead.'); } };
 const script = (src, name) => (window[name] ? Promise.resolve() : new Promise((ok, no) => document.head.append(el('script', { src, onload: ok, onerror: no }))));
 
 async function markedPdf() {
