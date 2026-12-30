@@ -2,9 +2,11 @@
 Steep for KOReader.
 
 Articles: unread articles in Steep become EPUBs on this device.
+Finished: an article marked as finished in KOReader is archived by Steep.
 Highlights: passages marked in KOReader go to the "koreader" folder of the repository Steep syncs with.
 Only this plugin writes in that folder, and it writes nowhere else. Steep picks the passages up from
 there and adds them to its own articles and books, so the two never overwrite each other's work.
+By itself it syncs when Wi-Fi is already on. It never turns Wi-Fi on.
 
 @module koplugin.steep
 --]]--
@@ -36,6 +38,11 @@ local Text = require("steep_text")
 
 local IMAGE_LIMIT = 4 * 1024 * 1024
 local INDEX = "koreader/index.json"
+local EVERY = 30 * 60 -- seconds between automatic syncs
+local AFTER_FAILURE = 5 * 60
+
+-- KOReader makes a new copy of the plugin whenever a book is opened or closed. This is shared by all of them.
+local Auto = { running = false, told = {} }
 
 local Steep = WidgetContainer:extend{
     name = "steep",
@@ -63,6 +70,13 @@ function Steep:init()
     Dispatcher:registerAction("steep_sync", { category = "none", event = "SteepSync", title = _("Steep: sync"), general = true })
     Dispatcher:registerAction("steep_open", { category = "none", event = "SteepOpen", title = _("Steep: open articles"), general = true })
     self.ui.menu:registerToMainMenu(self)
+    Auto.instance = self
+    -- Back in the file list, for instance because a book was just closed
+    if not self.ui.document then self:syncSoon(3) end
+end
+
+function Steep:onCloseWidget()
+    if Auto.instance == self then Auto.instance = nil end
 end
 
 function Steep:option(name, default)
@@ -76,8 +90,8 @@ function Steep:setOption(name, value)
     self.store:flush()
 end
 
-function Steep:say(text)
-    UIManager:show(InfoMessage:new{ text = text })
+function Steep:say(text, seconds)
+    UIManager:show(InfoMessage:new{ text = text, timeout = seconds })
 end
 
 --[[ ---------- Connection ---------- ]]
@@ -184,19 +198,27 @@ function Steep:titleAndAuthor(file, props)
     return title, (clean(props.authors):gsub("%s*\n%s*", ", "))
 end
 
---- Everything highlighted on this device, one entry per article or book.
-function Steep:collect()
+--- Everything highlighted or finished on this device, one entry per article or book.
+-- With "only", just the files it names. The second result tells which articles are finished.
+function Steep:collect(only)
+    local files = self:option("files", {})
     local by_path = {}
-    for id, f in pairs(self:option("files", {})) do by_path[f.path] = id end
+    for id, f in pairs(files) do by_path[f.path] = id end
     local everything = self:option("all_books", true)
     local current = self.ui.document and self.ui.document.file
 
-    local docs, seen = {}, {}
-    local function add(file, annotations, props)
+    local docs, seen, finished = {}, {}, {}
+    local function add(file, annotations, props, summary)
         local list = self:passages(annotations)
-        if #list == 0 then return end
         local article = by_path[file]
-        local doc = { v = 1, highlights = list }
+        local done
+        if article and type(summary) == "table" and summary.status == "complete" and self:option("archive_finished", true) then
+            -- Differs each time an article is brought here and finished, so Steep acts on each only once
+            done = str(summary.modified) .. "/" .. num(files[article].at)
+            finished[article] = true
+        end
+        if #list == 0 and not done then return end
+        local doc = { v = 1, highlights = list, finished = done }
         doc.title, doc.author = self:titleAndAuthor(file, props)
         if article then
             doc.kind, doc.article, doc.id = "article", article, "a-" .. article:gsub("[^%w%-_]", "_")
@@ -211,17 +233,24 @@ function Steep:collect()
         if not everything and not by_path[file] then return end
         if file == current and self.ui.annotation then
             -- The open book's latest highlights may not be on disk yet
-            add(file, self.ui.annotation.annotations, self.ui.doc_props)
+            add(file, self.ui.annotation.annotations, self.ui.doc_props,
+                self.ui.doc_settings and self.ui.doc_settings:readSetting("summary"))
         elseif BookList.hasBookBeenOpened(file) then
             local ok, settings = pcall(BookList.getDocSettings, file)
-            if ok and settings then add(file, settings:readSetting("annotations"), settings:readSetting("doc_props")) end
+            if ok and settings then
+                add(file, settings:readSetting("annotations"), settings:readSetting("doc_props"), settings:readSetting("summary"))
+            end
         end
+    end
+    if only then
+        for file in pairs(only) do visit(file) end
+        return docs, finished
     end
     visit(current)
     for _, item in ipairs(ReadHistory.hist) do visit(item.file) end
     -- An article cleared from the history still counts
     for file in pairs(by_path) do visit(file) end
-    return docs
+    return docs, finished
 end
 
 -- Changes whenever anything in the entry does
@@ -230,12 +259,33 @@ local function fingerprint(doc)
     for _, h in ipairs(doc.highlights) do
         all[#all + 1] = table.concat({ h.k, h.text, h.note or "", h.color or "", h.chapter or "" }, "\30")
     end
+    if doc.finished then all[#all + 1] = "finished " .. doc.finished end
     return md5(table.concat(all, "\31"))
 end
 
---- Returns how many articles and books had something new, or nil and why.
-function Steep:sendHighlights(cfg)
-    local docs = self:collect()
+-- What GitHub is known to have, so that closing a book can tell without asking whether there is anything to send
+function Steep:remember(docs, only)
+    local sent, dirty = self:option("sent", {}), self:option("dirty", {})
+    for _, doc in ipairs(docs) do sent[doc.id] = fingerprint(doc) end
+    if only then
+        for file in pairs(only) do dirty[file] = nil end
+    else
+        dirty = {}
+    end
+    self.store:saveSetting("sent", sent)
+    self:setOption("dirty", dirty)
+end
+
+--- Returns how many articles and books had something new, or nil and why. Then which articles are finished.
+function Steep:sendHighlights(cfg, only)
+    local docs, finished = self:collect(only)
+    local count, why, code = self:sendDocs(cfg, docs)
+    if not count then return nil, why, code end
+    self:remember(docs, only)
+    return count, finished
+end
+
+function Steep:sendDocs(cfg, docs)
     if #docs == 0 then return 0 end
     local index, why, code = Api.read(cfg, INDEX)
     if not index then
@@ -255,7 +305,7 @@ function Steep:sendHighlights(cfg)
 
     local sent, failed_why, failed_code = 0, nil, nil
     for i, w in ipairs(waiting) do
-        if not Trapper:info(T(_("Sending highlights to Steep: %1 of %2\n\n%3"), i, #waiting, w.doc.title)) then
+        if not self.quiet and not Trapper:info(T(_("Sending highlights to Steep: %1 of %2\n\n%3"), i, #waiting, w.doc.title)) then
             failed_why = "stopped"
             break
         end
@@ -324,8 +374,8 @@ function Steep:makeBook(article, path, message)
     return false
 end
 
---- Brings in new articles and clears away archived ones.
-function Steep:fetchArticles(cfg, library)
+--- Brings in new articles and clears away archived and finished ones.
+function Steep:fetchArticles(cfg, library, finished)
     local files = self:option("files", {})
     local current = self.ui.document and self.ui.document.file
     local items, by_id = {}, {}
@@ -348,13 +398,16 @@ function Steep:fetchArticles(cfg, library)
         local f = files[id]
         local exists = lfs.attributes(f.path, "mode") == "file"
         local item = by_id[id]
-        if not item or item.archived == true then
+        local archived = not item or item.archived == true
+        -- Finished here and told to Steep, which archives it when it next opens. Until then it is kept
+        -- in the list as gone, so that it is not fetched again.
+        if archived or (finished[id] and exists) then
             if not exists then
                 files[id] = nil
             elseif f.path ~= current and next(by_id) and self:option("remove_archived", true) then
                 FileManager:deleteFile(f.path, true)
                 if not lfs.attributes(f.path, "mode") then
-                    files[id] = nil
+                    if archived then files[id] = nil else f.gone = true end
                     removed = removed + 1
                 end
             end
@@ -392,7 +445,7 @@ function Steep:fetchArticles(cfg, library)
             }
             local path = self:fileFor(ready, taken)
             if not self:makeBook(ready, path, message) then return added, removed, skipped, "disk" end
-            files[item.id] = { path = path, title = ready.title }
+            files[item.id] = { path = path, title = ready.title, at = os.time() }
             taken[path] = true
             self:setOption("files", files)
             added = added + 1
@@ -413,7 +466,7 @@ function Steep:sync()
         self:say(_("Steep is not connected yet. Fill in steep.txt and copy it into the plugin's folder, or enter the details under Steep > GitHub connection."))
         return
     end
-    Trapper:info(_("Connecting to Steep…"))
+    if not self.quiet then Trapper:info(_("Connecting to Steep…")) end
     local library, why, code = Api.read(cfg, "library.json")
     if library and type(library.items) ~= "table" then library, why = nil, "unreadable" end
 
@@ -422,51 +475,130 @@ function Steep:sync()
         problem = why
     else
         -- Highlights go first. An article is only cleared away after its passages are safe.
-        local sent
-        sent, why, code = self:sendHighlights(cfg)
+        local sent, finished
+        sent, finished, code = self:sendHighlights(cfg)
         if not sent then
-            problem = why
+            problem = finished
         else
-            if sent > 0 then
-                lines[#lines + 1] = sent == 1 and _("Highlights sent from 1 title.") or T(_("Highlights sent from %1 titles."), sent)
+            if sent > 0 and not self.quiet then
+                lines[#lines + 1] = sent == 1 and _("Sent to Steep from 1 title.") or T(_("Sent to Steep from %1 titles."), sent)
             end
-            local added, removed, skipped, stop, stop_code = self:fetchArticles(cfg, library)
+            local added, removed, skipped, stop, stop_code = self:fetchArticles(cfg, library, finished)
             problem, code = stop, stop_code
             if added > 0 then lines[#lines + 1] = added == 1 and _("1 new article.") or T(_("%1 new articles."), added) end
-            if removed > 0 then lines[#lines + 1] = T(_("%1 archived in Steep and removed here."), removed) end
-            if skipped > 0 then lines[#lines + 1] = T(_("%1 could not be read and will be tried again."), skipped) end
+            if removed > 0 then lines[#lines + 1] = T(_("%1 finished or archived, and removed here."), removed) end
+            if skipped > 0 and not self.quiet then lines[#lines + 1] = T(_("%1 could not be read and will be tried again."), skipped) end
         end
     end
     Trapper:clear()
 
+    if not problem or problem == "stopped" then self:setOption("last_full", os.time()) end
     if problem == "stopped" then
         lines[#lines + 1] = _("Stopped. The rest will come next time.")
     elseif problem then
-        logger.warn("Steep: sync stopped:", problem, code)
-        lines[#lines + 1] = WHY[problem] or WHY.unreadable
-    elseif #lines == 0 then
+        self:trouble(problem, code, lines)
+    elseif #lines == 0 and not self.quiet then
         lines[1] = _("Steep is up to date.")
     end
-    self:say(table.concat(lines, "\n"))
-    if not self.ui.document and FileManager.instance then FileManager.instance:onRefresh() end
+    if #lines > 0 then self:say(table.concat(lines, "\n"), self.quiet and 4 or nil) end
+    if not self.ui.document and FileManager.instance and (not self.quiet or #lines > 0) then FileManager.instance:onRefresh() end
+end
+
+-- An automatic sync speaks up only about what you can put right, and once
+function Steep:trouble(problem, code, lines)
+    logger.warn("Steep: sync stopped:", problem, code)
+    if self.quiet then
+        Auto.failed = os.time()
+        if Auto.told[problem] or not (problem == "access" or problem == "missing" or problem == "disk" or problem == "clock") then return end
+        Auto.told[problem] = true
+    end
+    lines[#lines + 1] = WHY[problem] or WHY.unreadable
+end
+
+function Steep:run(quiet, job)
+    if Auto.running then return end
+    Auto.running = true
+    Trapper:wrap(function()
+        self.quiet = quiet
+        local ok, err = xpcall(job, debug.traceback)
+        self.quiet = nil
+        Auto.running = false
+        if not ok then
+            logger.err("Steep:", err)
+            Trapper:clear()
+            if quiet then
+                Auto.failed = os.time()
+            else
+                self:say(_("Steep ran into a problem. Your highlights are safe on this device. The details are in KOReader's crash.log."))
+            end
+        end
+    end)
 end
 
 function Steep:onSteepSync()
-    if self.syncing then return true end
+    if Auto.running then return true end
     NetworkMgr:runWhenOnline(function()
-        if self.syncing then return end
-        self.syncing = true
-        Trapper:wrap(function()
-            local ok, err = xpcall(function() self:sync() end, debug.traceback)
-            self.syncing = nil
-            if not ok then
-                logger.err("Steep:", err)
-                Trapper:clear()
-                self:say(_("Steep ran into a problem. Your highlights are safe on this device. The details are in KOReader's crash.log."))
-            end
-        end)
+        self:run(false, function() self:sync() end)
     end)
     return true
+end
+
+--[[ ---------- By itself ---------- ]]
+
+local function autoSync()
+    if Auto.instance then Auto.instance:autoSync() end
+end
+
+function Steep:syncSoon(seconds)
+    UIManager:unschedule(autoSync)
+    UIManager:scheduleIn(seconds, autoSync)
+end
+
+function Steep:onNetworkConnected()
+    if Auto.instance == self then self:syncSoon(3) end
+end
+
+-- Notes that a book has something new. It is sent once the book is closed, or when Wi-Fi next comes on.
+function Steep:onCloseDocument()
+    local file = self.ui.document and self.ui.document.file
+    if not file then return end
+    local ok, err = pcall(function()
+        local docs, finished = self:collect({ [file] = true })
+        local doc = docs[1]
+        if doc and self:option("sent", {})[doc.id] ~= fingerprint(doc) then
+            local dirty = self:option("dirty", {})
+            dirty[file] = true
+            self:setOption("dirty", dirty)
+            -- A finished article makes room for the next one
+            if next(finished) then self:setOption("last_full", 0) end
+        end
+    end)
+    if not ok then logger.err("Steep:", err) end
+end
+
+local function recent(moment, seconds)
+    local age = os.time() - num(moment)
+    return age >= 0 and age < seconds -- a clock that was put back must not stop syncing
+end
+
+function Steep:autoSync()
+    if Auto.running or not self:option("auto", true) or recent(Auto.failed, AFTER_FAILURE) then return end
+    local reading = self.ui.document ~= nil
+    local dirty = self:option("dirty", {})
+    local full = not reading and not recent(self:option("last_full"), EVERY)
+    if not full and not next(dirty) then return end
+    if not (NetworkMgr:isWifiOn() and NetworkMgr:isConnected()) then return end
+    local cfg = self:connection()
+    if not cfg or not NetworkMgr:isOnline() then return end
+    self:run(true, function()
+        if full then return self:sync() end
+        -- With a book open, or soon after the last sync, only what is new is sent, and nothing is shown
+        local sent, why, code = self:sendHighlights(cfg, dirty)
+        if sent then return end
+        local lines = {}
+        self:trouble(why, code, lines)
+        if lines[1] then self:say(lines[1]) end
+    end)
 end
 
 function Steep:onSteepOpen()
@@ -498,6 +630,8 @@ function Steep:addToMainMenu(menu_items)
         sub_item_table = {
             { text = _("Sync now"), callback = function() self:onSteepSync() end },
             { text = _("Open Steep articles"), callback = function() self:onSteepOpen() end, separator = true },
+            self:toggle(_("Sync by itself when Wi-Fi is on"), "auto"),
+            self:toggle(_("Archive in Steep what I finish here"), "archive_finished", true),
             {
                 text_func = function() return T(_("Unread articles to keep here: %1"), self:option("limit", 30)) end,
                 keep_menu_open = true,
@@ -517,7 +651,7 @@ function Steep:addToMainMenu(menu_items)
                 end,
             },
             self:toggle(_("Include pictures"), "images"),
-            self:toggle(_("Remove articles archived in Steep"), "remove_archived"),
+            self:toggle(_("Remove finished and archived articles"), "remove_archived"),
             self:toggle(_("Send highlights from my other books too"), "all_books", true),
             {
                 text = _("Bring back articles I deleted here"),

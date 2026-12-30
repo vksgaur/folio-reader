@@ -9,6 +9,11 @@
 
 The plugin copies `steep.txt` into KOReader's settings and deletes it. The token is stored there unencrypted: revoke it on GitHub if the Kobo is lost. Never commit a filled-in `steep.txt`.
 
+## Syncing by itself
+- When Wi-Fi comes on, or you return to the file list, it syncs if the last full sync was over 30 minutes ago. It never turns Wi-Fi on.
+- Closing a book with new highlights sends them straight away if Wi-Fi is on, otherwise at the next connection. With a book open it only sends, and shows nothing.
+- An article marked **Finished** is archived by Steep the next time Steep opens, and leaves the Kobo once that has been sent.
+
 ## How the two stay in step
 - The plugin writes only in the `koreader/` folder of the sync repository: one file per article or book, and `index.json`, written last.
 - Steep only reads that folder (`takeFromKoreader` in `index.html`, `takeKoreader` in `books-core.js`) and adds what is new.

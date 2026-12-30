@@ -5940,7 +5940,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         if (takingKoreader || !isSyncConfigured() || !navigator.onLine) return;
         takingKoreader = true;
         let count = 0;
-        const titles = [];
+        const titles = [], finished = [];
         try {
           await booksReady;
           const index = await ghGetBookJson('koreader/index.json');
@@ -5952,7 +5952,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
             if (!mark || seen[id] === mark || !/^[\w-]+$/.test(id)) continue;
             const doc = await ghGetBookJson('koreader/' + id + '.json');
             if (!doc) continue;
-            const added = doc.kind === 'article' ? await takeKoreaderArticle(doc) : await takeKoreaderBook(doc);
+            const added = doc.kind === 'article' ? await takeKoreaderArticle(doc, finished) : await takeKoreaderBook(doc);
             if (added === null) continue; // open on the screen, or not loaded yet: next time
             if (added) { count += added; titles.push(doc.title || 'Untitled'); }
             seen[id] = mark;
@@ -5963,12 +5963,15 @@ Everything else can wait until you actually miss it. Starting with the basics en
         } finally {
           takingKoreader = false;
         }
-        if (!count) return;
+        if (!count && !finished.length) return;
         if (!currentArticleId) renderLibrary();
-        showToast(count + ' highlight' + (count === 1 ? '' : 's') + ' from your Kobo in ' + (titles.length === 1 ? '“' + titles[0] + '”' : titles.length + ' titles'));
+        const news = [];
+        if (count) news.push(count + ' highlight' + (count === 1 ? '' : 's') + ' from your Kobo in ' + (titles.length === 1 ? '“' + titles[0] + '”' : titles.length + ' titles'));
+        if (finished.length) news.push('Finished on your Kobo and archived: ' + (finished.length === 1 ? '“' + finished[0] + '”' : finished.length + ' articles'));
+        showToast(news.join('. '));
       }
 
-      async function takeKoreaderArticle(doc) {
+      async function takeKoreaderArticle(doc, finished) {
         if (!articles.some((a) => a.id === doc.article)) return 0; // deleted in Steep
         // Start from the latest copy, so that nothing marked on another device is lost
         const latest = await ghGetJsonFile(syncConfig, 'articles/' + doc.article + '.json');
@@ -5983,10 +5986,17 @@ Everything else can wait until you actually miss it. Starting with the basics en
         }
         if (!article.content) return null;
         const added = Books.takeKoreader(article, doc.highlights, Date.now());
-        if (added) article.updatedAt = Date.now();
+        // Each finishing counts once, on whichever device sees it first, so an article you bring back to the Reading List stays there
+        const done = doc.finished ? 'finished:' + doc.finished : '';
+        const isNews = Boolean(done) && !(article.removed && article.removed[done]);
+        if (isNews) {
+          article.removed = Object.assign({}, article.removed, { [done]: 1 });
+          if (!article.archived) { article.archived = true; finished.push(article.title); }
+        }
+        if (added || isNews) article.updatedAt = Date.now();
         saveToStorage(STORAGE_ARTICLES_KEY, articles);
         // One at a time: GitHub refuses two writes to a repository at the same moment
-        if (added) await syncArticleUpsert(article, 'Kobo highlights in: ' + article.title);
+        if (added || isNews) await syncArticleUpsert(article, (isNews ? 'Finished on Kobo: ' : 'Kobo highlights in: ') + article.title);
         return added;
       }
 
