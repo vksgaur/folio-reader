@@ -330,7 +330,7 @@ function Steep:sendDocs(cfg, docs)
             break
         end
         local ok
-        ok, why, code = Api.write(cfg, "koreader/" .. w.doc.id .. ".json", w.doc, "Kobo highlights: " .. w.doc.title)
+        ok, why, code = Api.write(cfg, "koreader/" .. w.doc.id .. ".json", w.doc, "KOReader highlights: " .. w.doc.title)
         if not ok then
             failed_why, failed_code = why, code
             break
@@ -341,7 +341,7 @@ function Steep:sendDocs(cfg, docs)
     -- The index is written last: Steep never sees an entry whose file is not there yet
     if sent > 0 then
         local ok
-        ok, why, code = Api.write(cfg, INDEX, index, "Kobo highlights")
+        ok, why, code = Api.write(cfg, INDEX, index, "KOReader highlights")
         if not ok then return nil, why, code end
     end
     if failed_why then return nil, failed_why, failed_code end
@@ -801,7 +801,7 @@ function Steep:sendBooks(cfg)
         local id = "k-" .. (util.partialMD5(b.path) or md5(b.path))
         if not index.books[id] then
             local ok
-            ok, why, code = Api.upload(cfg, "koreader/books/" .. id .. ".epub", b.path, "Book from Kobo: " .. b.name)
+            ok, why, code = Api.upload(cfg, "koreader/books/" .. id .. ".epub", b.path, "Book from KOReader: " .. b.name)
             if not ok then return sent, why, code, remarks end
             -- The names KOReader read from the book itself. Without them Steep reads them.
             local props = nil
@@ -814,7 +814,7 @@ function Steep:sendBooks(cfg)
                 entry.t, entry.a = self:titleAndAuthor(b.path, props)
             end
             index.books[id] = entry
-            ok, why, code = Api.write(cfg, INDEX, index, "Book from Kobo: " .. b.name)
+            ok, why, code = Api.write(cfg, INDEX, index, "Book from KOReader: " .. b.name)
             if not ok then return sent, why, code, remarks end
             sent = sent + 1
         end
