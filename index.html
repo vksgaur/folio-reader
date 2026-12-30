@@ -5578,6 +5578,21 @@ Everything else can wait until you actually miss it. Starting with the basics en
 
       const parsedOnly = (epub) => ({ v: 1, chapters: epub.chapters, contents: epub.contents, links: epub.links });
 
+      // Another title or author, but the passages you marked are in this text: probably the same book
+      function sameBookByWords(title, author, epub) {
+        let best = null;
+        shelfBooks().filter((b) => !b.file && (b.highlights || []).length).forEach((b) => {
+          const passages = b.highlights.map((h) => ({ text: h.text })).filter((h) => Books.lettersOnly(h.text).length >= 12);
+          const found = passages.length ? Books.placeHighlights(passages, epub.chapters) : 0;
+          const sure = found >= 2 ? found / passages.length >= 0.5 : found === 1 && passages.length === 1 && Books.lettersOnly(passages[0].text).length >= 40;
+          if (sure && (!best || found > best.found)) best = { book: b, found };
+        });
+        if (!best) return null;
+        const n = best.found;
+        const by = (name) => (name ? ' by ' + name : '');
+        return window.confirm('Is “' + title + '”' + by(author) + ' the same book as “' + best.book.title + '”' + by(best.book.author) + '?\n\n' + (n === 1 ? 'The highlight you made there is' : n + ' highlights you made there are') + ' in this text. Choose OK to keep them together.') ? best.book : null;
+      }
+
       async function addEpub(buffer, source, hints = {}) {
         const epub = Books.openEpub(buffer);
         const title = hints.title || epub.title;
@@ -5592,7 +5607,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           const twin = shelfBooks().find((b) => b.file && b.file.hash === fileHash);
           book = twin || newBook(title, author); // a different edition keeps its own place on the shelf
         } else if (!book) {
-          book = newBook(title, author);
+          book = (hints.ask && sameBookByWords(title, author, epub)) || newBook(title, author);
         }
         const already = Boolean(book.file && book.file.hash === fileHash);
         const moved = !book.file && book.highlights.length > 0;
@@ -5619,7 +5634,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           setBookStatus('Opening ' + file.name + '...');
           await new Promise((r) => setTimeout(r, 30));
           try {
-            added.push(await addEpub(await file.arrayBuffer(), 'Your EPUB'));
+            added.push(await addEpub(await file.arrayBuffer(), 'Your EPUB', { ask: true }));
           } catch (err) {
             problems.push(file.name + ': ' + (err.message || 'could not be opened'));
           }
@@ -5642,7 +5657,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           showToast('“' + added[0].book.title + '” moved from Kindle to Books, with its highlights');
           return;
         }
-        showToast(placed ? what + ', with ' + placed + ' Kindle highlight' + (placed === 1 ? '' : 's') + ' marked in the text' : what);
+        showToast(placed ? what + ', with ' + placed + ' highlight' + (placed === 1 ? '' : 's') + ' marked in the text' : what);
       }
 
       async function getClassic(repo, title, author, button) {
@@ -5944,6 +5959,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         try {
           await booksReady;
           const index = await ghGetBookJson('koreader/index.json');
+          await takeKoreaderFiles((index && index.books) || {});
           const items = (index && index.items) || {};
           let seen = {};
           try { seen = JSON.parse(localStorage.getItem(STORAGE_KOREADER_KEY)) || {}; } catch (err) { /* start again: nothing is added twice */ }
@@ -5969,6 +5985,54 @@ Everything else can wait until you actually miss it. Starting with the basics en
         if (count) news.push(count + ' highlight' + (count === 1 ? '' : 's') + ' from your Kobo in ' + (titles.length === 1 ? '“' + titles[0] + '”' : titles.length + ' titles'));
         if (finished.length) news.push('Finished on your Kobo and archived: ' + (finished.length === 1 ? '“' + finished[0] + '”' : finished.length + ' articles'));
         showToast(news.join('. '));
+      }
+
+      // EPUBs put into "Steep Books" on the Kobo. Each is taken once, by whichever device sees it first.
+      async function takeKoreaderFiles(sent) {
+        const KEY = 'steep_koreader_files_v1';
+        let seen = {};
+        try { seen = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (err) { /* looked at again */ }
+        const news = Object.keys(sent).filter((id) => !seen[id] && /^[\w-]+$/.test(id));
+        if (!news.length) return;
+        await syncBooks();
+        for (let i = 0; i < 400 && bookSyncing; i++) await new Promise((r) => setTimeout(r, 300));
+        const taken = ((await ghGetBookJson('books/index.json')) || {}).kobo || {};
+        const added = [];
+        for (const id of news) {
+          if (!taken[id] && !shelfBooks().some((b) => (b.kobo || []).includes(id))) {
+            const about = sent[id] || {};
+            const same = about.t && matchBook(about.t, about.a || '');
+            if (same && currentArticleId === same.id) continue; // open on the screen: next time
+            const buffer = await ghGetBinary(syncConfig, 'koreader/books/' + id + '.epub');
+            if (!buffer) continue;
+            let book = null;
+            try {
+              const epub = Books.openEpub(buffer);
+              const title = about.t || epub.title, author = about.a || epub.author;
+              const old = matchBook(title, author);
+              if (old && currentArticleId === old.id) continue;
+              if (old && old.file) {
+                book = old; // already on the shelf: the two become one, and its file stays as it is
+              } else {
+                const result = await addEpub(buffer, 'Your Kobo', { title, author });
+                book = result.book;
+                added.push(result);
+              }
+            } catch (err) {
+              showToast('“' + (about.t || about.n || 'A book') + '” from your Kobo could not be opened. It may be copy-protected.');
+            }
+            if (book) {
+              book.kobo = Array.from(new Set([].concat(book.kobo || [], id)));
+              saveBook(book);
+            }
+          }
+          seen[id] = 1;
+          try { localStorage.setItem(KEY, JSON.stringify(seen)); } catch (err) { /* looked at again next time */ }
+        }
+        if (added.length) {
+          if (!currentArticleId) renderLibrary();
+          announceAdded(added);
+        }
       }
 
       async function takeKoreaderArticle(doc, finished) {
@@ -7687,6 +7751,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
               await ghPutJsonFile(syncConfig, 'books/' + book.id + '.json', bookFilePayload(book), 'Book: ' + book.title);
               index.items[book.id] = Object.assign({}, index.items[book.id], { u, t: book.title });
               delete index.items[book.id].d;
+              // Which files from the Kobo became this book. Kept after the book is deleted, so it does not return.
+              (book.kobo || []).forEach((k) => { index.kobo = Object.assign({}, index.kobo, { [k]: book.id }); });
             }
             indexChanged = true;
             book.syncedAt = u;

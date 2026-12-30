@@ -3,6 +3,7 @@
 local https = require("ssl.https")
 local http = require("socket.http")
 local ltn12 = require("ltn12")
+local mime = require("mime")
 local rapidjson = require("rapidjson")
 local sha2 = require("ffi/sha2")
 local socket = require("socket")
@@ -48,33 +49,42 @@ local function secureSocket()
     return conn
 end
 
+local request
+
 --- Returns the reply's text, or nil and a reason: network, clock, access, missing, conflict, busy.
+-- body: text, or { source =, size = } for something too large to hold in memory.
 function M.call(cfg, method, path, body, accept, file)
     local parts = {}
     for part in path:gmatch("[^/]+") do
         parts[#parts + 1] = part:gsub("[^%w%-_.~]", function(c) return string.format("%%%02X", c:byte()) end) .. ""
     end
-    local address = string.format("https://%s:%d/repos/%s/%s/contents/%s", M.HOST, M.PORT, cfg.owner, cfg.repo, table.concat(parts, "/"))
+    local address = "/contents/" .. table.concat(parts, "/")
     if method == "GET" then
         address = address .. "?ref=" .. cfg.branch:gsub("[^%w%-_.~]", function(c) return string.format("%%%02X", c:byte()) end)
     end
+    return request(cfg, method, address, body, accept, file)
+end
+
+function request(cfg, method, address, body, accept, file)
+    address = string.format("https://%s:%d/repos/%s/%s%s", M.HOST, M.PORT, cfg.owner, cfg.repo, address)
     local reply = {}
-    -- A whole book can take minutes on slow Wi-Fi
-    socketutil:set_timeout(socketutil.LARGE_BLOCK_TIMEOUT, file and 15 * 60 or socketutil.FILE_TOTAL_TIMEOUT)
+    local stream = type(body) == "table" and body or nil
+    -- A whole book can take minutes on slow Wi-Fi, and GitHub takes its time to answer after a large one
+    socketutil:set_timeout(stream and 180 or socketutil.LARGE_BLOCK_TIMEOUT, (file or stream) and 15 * 60 or socketutil.FILE_TOTAL_TIMEOUT)
     local ok, code, headers = http.request({
         url = address,
         method = method,
         create = secureSocket,
         redirect = false, -- the token goes to GitHub and nowhere else
         sink = file and socketutil.file_sink(file) or socketutil.table_sink(reply),
-        source = body and ltn12.source.string(body) or nil,
+        source = stream and stream.source or body and ltn12.source.string(body) or nil,
         headers = {
             ["Authorization"] = "Bearer " .. cfg.token,
             ["Accept"] = accept or "application/vnd.github+json",
             ["X-GitHub-Api-Version"] = "2022-11-28",
             ["User-Agent"] = "Steep-KOReader",
             ["Content-Type"] = body and "application/json" or nil,
-            ["Content-Length"] = body and #body or nil,
+            ["Content-Length"] = stream and stream.size or body and #body or nil,
         },
     })
     socketutil:reset_timeout()
@@ -141,6 +151,48 @@ function M.write(cfg, path, data, message)
         if why ~= "conflict" then break end
     end
     return nil, why, code
+end
+
+--- Is the repository private? true, false, or nil and why.
+function M.isPrivate(cfg)
+    local text, why, code = request(cfg, "GET", "")
+    if not text then return nil, why, code end
+    local data = decode(text)
+    if not data then return nil, "unreadable" end
+    return data.private == true
+end
+
+--- Sends a file as it is, a little at a time. Does nothing if a file of that name is there already.
+function M.upload(cfg, path, from, message)
+    local there, why, code = M.call(cfg, "GET", path, nil, "application/vnd.github.object+json")
+    if there then return true end
+    if why ~= "missing" then return nil, why, code end
+    local file = io.open(from, "rb")
+    if not file then return nil, "disk" end
+    local size = file:seek("end")
+    file:seek("set", 0)
+    local head = rapidjson.encode({ message = message, branch = cfg.branch }):gsub("}%s*$", "") .. ',"content":"'
+    local step, left = 0, size
+    local function source()
+        if step == 0 then
+            step = 1
+            return head
+        elseif step == 1 then
+            local piece = left > 0 and file:read(math.min(left, 57000)) -- a multiple of 3, so the pieces join up
+            if piece then
+                left = left - #piece
+                return (mime.b64(piece))
+            end
+            step = 2
+            return '"}'
+        end
+        return nil
+    end
+    local ok
+    ok, why, code = M.call(cfg, "PUT", path, { source = source, size = #head + 4 * math.ceil(size / 3) + 2 })
+    file:close()
+    if not ok then return nil, why, code end
+    return true
 end
 
 --- A picture from anywhere on the web. Nothing private is sent.

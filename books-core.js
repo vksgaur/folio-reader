@@ -857,6 +857,7 @@
       out[k] = Object.assign({}, older[k]);
       Object.entries(newer[k] || {}).forEach(([id, m]) => { if (!out[k][id] || (m.u || 0) >= (out[k][id].u || 0)) out[k][id] = m; });
     });
+    if (older.kobo || newer.kobo) out.kobo = Array.from(new Set([].concat(older.kobo || [], newer.kobo || [])));
     out.cover = newer.cover || older.cover || '';
     out.coverUrl = newer.coverUrl || older.coverUrl || '';
     out.file = newer.file || older.file || null;

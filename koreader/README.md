@@ -17,6 +17,8 @@ The plugin copies `steep.txt` into KOReader's settings and deletes it. The token
 ## Books
 EPUBs uploaded to Steep are copied to `Steep Books` in the Kobo's main storage. This needs a private sync repository, because Steep uploads book files only to one. The plugin never removes a book, and a book deleted on the Kobo is not copied again unless you ask for it in the menu.
 
+EPUBs you put in `Steep Books` yourself are uploaded to `koreader/books/`, and listed under `books` in `koreader/index.json`. Steep puts them on its shelf (`takeKoreaderFiles` in `index.html`) and notes in `books/index.json`, under `kobo`, which of its books each became. The plugin reads that note and treats its own copy as that book, so no second copy is fetched.
+
 ## How the two stay in step
 - The plugin writes only in the `koreader/` folder of the sync repository: one file per article or book, and `index.json`, written last.
 - Steep only reads that folder (`takeFromKoreader` in `index.html`, `takeKoreader` in `books-core.js`) and adds what is new.

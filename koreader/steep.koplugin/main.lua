@@ -5,6 +5,7 @@ Articles: unread articles in Steep become EPUBs on this device.
 Books: EPUBs uploaded to Steep are copied to "Steep Books", in the main storage.
 Steep's own highlights: fetched at each full sync, and placed when the book or article is opened.
 Finished: an article marked as finished in KOReader is archived by Steep.
+EPUBs you put in "Steep Books" yourself are sent to Steep, which puts them on its shelf.
 Highlights: passages marked in KOReader go to the "koreader" folder of the repository Steep syncs with.
 Only this plugin writes in that folder, and it writes nowhere else. Steep picks the passages up from
 there and adds them to its own articles and books, so the two never overwrite each other's work.
@@ -43,6 +44,7 @@ local Text = require("steep_text")
 
 local IMAGE_LIMIT = 4 * 1024 * 1024
 local INDEX = "koreader/index.json"
+local BOOK_LIMIT = 25 * 1024 * 1024 -- the same as in Steep
 local EVERY = 30 * 60 -- seconds between automatic syncs
 local AFTER_FAILURE = 5 * 60
 
@@ -719,20 +721,148 @@ end
 
 --[[ ---------- Books ---------- ]]
 
+-- Books in the folder that did not come from Steep and have not been sent. Those that cannot be sent are listed apart.
+function Steep:newBooks()
+    local from_steep, offered = {}, self:option("offered", {})
+    for _, f in pairs(self:option("books", {})) do from_steep[f.path] = true end
+    local list = {}
+    local function look(folder, depth)
+        local ok, iter, dir = pcall(lfs.dir, folder)
+        if not ok then return end
+        for name in iter, dir do
+            if name:sub(1, 1) ~= "." then
+                local path = folder .. "/" .. name
+                local about = lfs.attributes(path)
+                if about and about.mode == "directory" and depth < 4 and name:sub(-4) ~= ".sdr" then
+                    look(path, depth + 1)
+                elseif about and about.mode == "file" and name:lower():sub(-5) == ".epub" and not from_steep[path]
+                    and not (offered[path] and offered[path].size == about.size) then
+                    list[#list + 1] = { path = path, name = name, size = about.size }
+                end
+            end
+        end
+    end
+    if self:option("send_books", true) then look(self.book_folder, 1) end
+    table.sort(list, function(a, b) return a.path < b.path end)
+    return list
+end
+
+-- A zip file has its table of contents at the very end, so this also tells a download that was cut short
+local function wholeEpub(path, size)
+    local file = io.open(path, "rb")
+    if not file then return false end
+    local head = file:read(4)
+    file:seek("set", math.max(0, size - 66000))
+    local tail = file:read("*a") or ""
+    file:close()
+    return head == "PK\3\4" and tail:find("PK\5\6", 1, true) ~= nil
+end
+
+--- Sends books added to the folder on this device. Returns how many, then a problem, its code, and remarks.
+function Steep:sendBooks(cfg)
+    local list, remarks = self:newBooks(), {}
+    if #list == 0 then return 0, nil, nil, remarks end
+    local offered = self:option("offered", {})
+    local ready = {}
+    for __, b in ipairs(list) do
+        if b.size > BOOK_LIMIT then
+            offered[b.path] = { size = b.size }
+            remarks[#remarks + 1] = T(_("“%1” is over 25 MB, so it stays on this device only."), b.name)
+        elseif wholeEpub(b.path, b.size) then
+            ready[#ready + 1] = b
+        end
+    end
+    self:setOption("offered", offered)
+    if #ready == 0 then return 0, nil, nil, remarks end
+
+    local private, why, code = Api.isPrivate(cfg)
+    if private == nil then return 0, why, code, remarks end
+    if not private then
+        if not Auto.told.public then
+            Auto.told.public = true
+            remarks[#remarks + 1] = _("Books are sent only to a private repository, and Steep's is public.")
+        end
+        return 0, nil, nil, remarks
+    end
+    local index
+    index, why, code = Api.read(cfg, INDEX)
+    if not index then
+        if why ~= "missing" then return 0, why, code, remarks end
+        index = { version = 1 }
+    end
+    if type(index.items) ~= "table" then index.items = {} end
+    if type(index.books) ~= "table" then index.books = {} end
+
+    local sent = 0
+    for i, b in ipairs(ready) do
+        if not Trapper:info(T(_("Sending books to Steep: %1 of %2\n\n%3\n\nA large book can take a few minutes. Tap to stop after this one."), i, #ready, b.name)) then
+            return sent, "stopped", nil, remarks
+        end
+        local id = "k-" .. (util.partialMD5(b.path) or md5(b.path))
+        if not index.books[id] then
+            local ok
+            ok, why, code = Api.upload(cfg, "koreader/books/" .. id .. ".epub", b.path, "Book from Kobo: " .. b.name)
+            if not ok then return sent, why, code, remarks end
+            -- The names KOReader read from the book itself. Without them Steep reads them.
+            local props = nil
+            if BookList.hasBookBeenOpened(b.path) then
+                local fine, settings = pcall(BookList.getDocSettings, b.path)
+                props = fine and settings and settings:readSetting("doc_props")
+            end
+            local entry = { s = b.size, n = clean(b.name) }
+            if type(props) == "table" and clean(props.title) ~= "" then
+                entry.t, entry.a = self:titleAndAuthor(b.path, props)
+            end
+            index.books[id] = entry
+            ok, why, code = Api.write(cfg, INDEX, index, "Book from Kobo: " .. b.name)
+            if not ok then return sent, why, code, remarks end
+            sent = sent + 1
+        end
+        offered[b.path] = { size = b.size, id = id }
+        self:setOption("offered", offered)
+    end
+    return sent, nil, nil, remarks
+end
+
+-- Once Steep has put a book from here on its shelf, the copy here is that book: no second one is fetched
+function Steep:linkBooks(index, books)
+    local taken = type(index.kobo) == "table" and index.kobo or {}
+    local waiting, linked = {}, false
+    for path, o in pairs(self:option("offered", {})) do
+        if o.id and lfs.attributes(path, "mode") == "file" then
+            local id = taken[o.id]
+            if type(id) ~= "string" then
+                local name = path:match("([^/]+)%.%w+$") or ""
+                waiting[Place.letters(name)] = true
+            elseif not (books[id] and lfs.attributes(books[id].path, "mode") == "file") then
+                local item = type(index.items) == "table" and index.items[id]
+                if type(item) == "table" and not item.d then
+                    books[id] = { path = path, title = clean(item.t) }
+                    linked = true
+                end
+            end
+        end
+    end
+    if linked then self:setOption("books", books) end
+    return waiting
+end
+
 --- Copies EPUBs uploaded to Steep. A book is never removed from this device by the plugin.
 function Steep:fetchBooks(cfg)
-    if not self:option("fetch_books", true) then return 0 end
     local index, why, code = Api.read(cfg, "books/index.json")
     if not index then
         if why == "missing" then return 0 end
         return 0, why, code
     end
     local books, taken, want = self:option("books", {}), {}, {}
+    local waiting = self:linkBooks(index, books)
+    if not self:option("fetch_books", true) then return 0 end
     local damaged = self:option("damaged", {}) -- not tried again until it changes in Steep
     for _, f in pairs(books) do taken[f.path] = true end
     for id, b in pairs(type(index.items) == "table" and index.items or {}) do
         -- f: the file itself is there. d: removed from Steep.
-        if type(id) == "string" and id:match("^[%w%-_]+$") and type(b) == "table" and b.f and b.f ~= 0 and not b.d and not books[id] and damaged[id] ~= num(b.u) then
+        if type(id) == "string" and id:match("^[%w%-_]+$") and type(b) == "table" and b.f and b.f ~= 0 and not b.d and not books[id] and damaged[id] ~= num(b.u)
+            and not waiting[Place.letters(b.t)] then
             want[#want + 1] = { id = id, title = clean(b.t), u = num(b.u) }
         end
     end
@@ -804,11 +934,18 @@ function Steep:sync()
             end
             local added, removed, skipped, stop, stop_code = self:fetchArticles(cfg, library, finished)
             problem, code = stop, stop_code
-            local new_books = 0
+            local new_books, sent_books, remarks = 0, 0, {}
+            -- Not with a book open: a large file would hold up the reading
+            if not problem and not self.ui.document then sent_books, problem, code, remarks = self:sendBooks(cfg) end
             if not problem then new_books, problem, code = self:fetchBooks(cfg) end
             if not problem then problem, code = self:fetchMarks(cfg, library) end
             if added > 0 then lines[#lines + 1] = added == 1 and _("1 new article.") or T(_("%1 new articles."), added) end
             if new_books > 0 then lines[#lines + 1] = new_books == 1 and _("1 new book.") or T(_("%1 new books."), new_books) end
+            if sent_books > 0 then
+                lines[#lines + 1] = sent_books == 1 and _("1 book sent. Open Steep to see it on your shelf.")
+                    or T(_("%1 books sent. Open Steep to see them on your shelf."), sent_books)
+            end
+            for _, remark in ipairs(remarks) do lines[#lines + 1] = remark end
             if removed > 0 then lines[#lines + 1] = T(_("%1 finished or archived, and removed here."), removed) end
             if skipped > 0 and not self.quiet then lines[#lines + 1] = T(_("%1 could not be read and will be tried again."), skipped) end
         end
@@ -909,7 +1046,7 @@ function Steep:autoSync()
     if Auto.running or not self:option("auto", true) or recent(Auto.failed, AFTER_FAILURE) then return end
     local reading = self.ui.document ~= nil
     local dirty = self:option("dirty", {})
-    local full = not reading and not recent(self:option("last_full"), EVERY)
+    local full = not reading and (not recent(self:option("last_full"), EVERY) or #self:newBooks() > 0)
     if not full and not next(dirty) then return end
     if not (NetworkMgr:isWifiOn() and NetworkMgr:isConnected()) then return end
     local cfg = self:connection()
@@ -985,6 +1122,7 @@ function Steep:addToMainMenu(menu_items)
             },
             self:toggle(_("Include pictures"), "images"),
             self:toggle(_("Copy my Steep books here too"), "fetch_books"),
+            self:toggle(_("Send EPUBs I put in Steep Books"), "send_books"),
             self:toggle(_("Remove finished and archived articles"), "remove_archived"),
             self:toggle(_("Show my Steep highlights here"), "show_marks"),
             self:toggle(_("Send highlights from my other books too"), "all_books", true),
