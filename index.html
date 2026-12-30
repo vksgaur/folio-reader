@@ -2342,7 +2342,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const fullText = getBodyText();
         list.forEach((h) => {
           if (article.kind === 'book' && h.chapter !== bookChapter) return;
-          if (article.kind !== 'book' && h.from === 'koreader' && !h.at && !fullText.includes(h.text)) {
+          if (article.kind !== 'book' && (h.from === 'koreader' || typeof h.start !== 'number') && !h.at && !fullText.includes(h.text)) {
             const words = Books.passageIn(fullText, h.text);
             if (words) h.at = words;
           }

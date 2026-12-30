@@ -89,6 +89,8 @@ function M.call(cfg, method, path, body, accept, file)
     return nil, "access", code
 end
 
+M.encode = rapidjson.encode
+
 local function decode(text)
     local ok, data = pcall(rapidjson.decode, text)
     if ok and type(data) == "table" then return data end
@@ -101,6 +103,8 @@ function M.read(cfg, path)
     if not text then return nil, why, code end
     return decode(text)
 end
+
+M.decode = decode
 
 --- Saves a file from the repository straight to this device, without holding it in memory.
 function M.download(cfg, path, to)

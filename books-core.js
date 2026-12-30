@@ -462,6 +462,26 @@
       if (!text || !key || removed['ko:' + key]) return;
       const id = 'hl-k-' + hash(letters || text); // the same as for an imported file, so neither way makes a second copy
       const note = squash(h.note);
+      if (h.id) {
+        // One of Steep's own, changed on the device. Taken over unless it was changed or removed here meanwhile
+        const mine = list.find((x) => x.id === h.id);
+        const was = h.was || {};
+        if (!mine) return;
+        let news = false;
+        const noteNow = String(h.note || '').trim();
+        if (squash(mine.note) === squash(was.note) && squash(noteNow) !== squash(mine.note)) {
+          if (noteNow) mine.note = noteNow; else delete mine.note;
+          mine.noteUpdatedAt = now;
+          news = true;
+        }
+        if (lettersOnly(was.text) !== letters && lettersOnly(mine.text) === lettersOnly(was.text)) {
+          ['chapter', 'chapterTitle', 'start', 'at', 'prefix', 'suffix'].forEach((k) => delete mine[k]);
+          mine.text = text;
+          news = true;
+        }
+        if (news) { mine.updatedAt = now; changed++; }
+        return;
+      }
       const row = list.find((x) => x.ko === key) || list.find((x) => x.id === id || (letters && lettersOnly(x.text) === letters));
       if (!row) {
         if (removed[id]) return;

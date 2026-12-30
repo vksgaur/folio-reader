@@ -20,6 +20,8 @@ EPUBs uploaded to Steep are copied to `Steep Books` in the Kobo's main storage. 
 ## How the two stay in step
 - The plugin writes only in the `koreader/` folder of the sync repository: one file per article or book, and `index.json`, written last.
 - Steep only reads that folder (`takeFromKoreader` in `index.html`, `takeKoreader` in `books-core.js`) and adds what is new.
+- Steep's own highlights are fetched at each full sync and placed when the book or article is opened (`steep_place.lua` finds them in the text). They carry `steep` = the highlight's id in KOReader's record, and go back only if changed on the Kobo, together with what they were (`was`), so Steep can tell which side changed.
+- Freehand Pencil marks are kept on the iPad only, so they cannot come across.
 - Highlights removed on the Kobo stay in Steep. Highlights removed in Steep do not come back.
 - `steep_text.lua` follows `renderArticleMarkdown` in `index.html`. Change them together.
 - `cacert.pem` is Mozilla's list of certificate authorities (from certifi). KOReader does not check certificates by default; the plugin does.

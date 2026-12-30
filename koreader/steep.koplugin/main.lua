@@ -3,6 +3,7 @@ Steep for KOReader.
 
 Articles: unread articles in Steep become EPUBs on this device.
 Books: EPUBs uploaded to Steep are copied to "Steep Books", in the main storage.
+Steep's own highlights: fetched at each full sync, and placed when the book or article is opened.
 Finished: an article marked as finished in KOReader is archived by Steep.
 Highlights: passages marked in KOReader go to the "koreader" folder of the repository Steep syncs with.
 Only this plugin writes in that folder, and it writes nowhere else. Steep picks the passages up from
@@ -16,6 +17,7 @@ local BookList = require("ui/widget/booklist")
 local DataStorage = require("datastorage")
 local Device = require("device")
 local Dispatcher = require("dispatcher")
+local Event = require("ui/event")
 local FileManager = require("apps/filemanager/filemanager")
 local InfoMessage = require("ui/widget/infomessage")
 local LuaSettings = require("luasettings")
@@ -36,6 +38,7 @@ local T = ffiUtil.template
 
 -- Loaded here because KOReader looks in the plugin's own folder only while the plugin is starting
 local Api = require("steep_api")
+local Place = require("steep_place")
 local Text = require("steep_text")
 
 local IMAGE_LIMIT = 4 * 1024 * 1024
@@ -70,6 +73,7 @@ function Steep:init()
     -- The real path, because KOReader's own records use it
     self.folder = (ffiUtil.realpath(DataStorage:getFullDataDir() .. "/..") or ffiUtil.dirname(DataStorage:getFullDataDir())) .. "/steep"
     -- Books are kept, so they go where KOReader looks for books
+    self.marks_folder = DataStorage:getSettingsDir() .. "/steep_marks"
     self.book_folder = Device.home_dir and (ffiUtil.realpath(Device.home_dir) or Device.home_dir) .. "/Steep Books" or self.folder .. "/Books"
     Dispatcher:registerAction("steep_sync", { category = "none", event = "SteepSync", title = _("Steep: sync"), general = true })
     Dispatcher:registerAction("steep_open", { category = "none", event = "SteepOpen", title = _("Steep: open articles"), general = true })
@@ -177,10 +181,15 @@ function Steep:passages(annotations)
     for _, a in ipairs(annotations or {}) do
         local text = clean(a.text)
         -- Without a drawer it is a page bookmark
-        if a.drawer and text ~= "" and str(a.datetime) ~= "" then
-            local note = clean(a.note)
+        local from_steep = str(a.steep) ~= ""
+        local note = clean(a.note)
+        -- A passage that came from Steep goes back only if it was changed here
+        local as_it_came = from_steep and text == clean(a.steep_text) and note == clean(a.steep_note)
+        if a.drawer and text ~= "" and str(a.datetime) ~= "" and not as_it_came then
             list[#list + 1] = {
                 k = a.datetime,
+                id = from_steep and a.steep or nil,
+                was = from_steep and { text = clean(a.steep_text), note = clean(a.steep_note) } or nil,
                 text = text,
                 note = note ~= "" and note or nil,
                 color = str(a.color) ~= "" and a.color or nil,
@@ -455,6 +464,7 @@ function Steep:fetchArticles(cfg, library, finished)
             local path = self:fileFor(ready.title, taken, self.folder)
             if not self:makeBook(ready, path, message) then return added, removed, skipped, "disk" end
             files[item.id] = { path = path, title = ready.title, at = os.time() }
+            self:keepMarks(item.id, num(item.updatedAt), article.highlights)
             taken[path] = true
             self:setOption("files", files)
             added = added + 1
@@ -465,6 +475,246 @@ function Steep:fetchArticles(cfg, library, finished)
         end
     end
     return added, removed, skipped
+end
+
+--[[ ---------- Highlights made in Steep ---------- ]]
+
+function Steep:marksFile(id)
+    return self.marks_folder .. "/" .. id .. ".json"
+end
+
+-- mark: the moment of the last change in Steep, to know next time whether to fetch again
+function Steep:keepMarks(id, mark, highlights)
+    local list = {}
+    for _, h in ipairs(type(highlights) == "table" and highlights or {}) do
+        if type(h) == "table" and str(h.id) ~= "" and str(h.text) ~= "" then
+            list[#list + 1] = {
+                id = h.id,
+                text = str(h.at) ~= "" and h.at or h.text, -- "at": the words as the book itself has them
+                note = str(h.note),
+                color = str(h.color),
+                ko = str(h.ko),
+                prefix = str(h.prefix),
+                suffix = str(h.suffix),
+                chapter = num(h.chapter),
+                start = num(h.start),
+                when = num(h.createdAt),
+            }
+        end
+    end
+    util.makePath(self.marks_folder)
+    local file = io.open(self:marksFile(id), "wb")
+    if not file then return end
+    -- An empty list would be written as an empty object, so the list is wrapped
+    file:write(Api.encode({ n = #list, list = #list > 0 and list or nil }))
+    file:close()
+    local marks = self:option("marks", {})
+    marks[id] = mark
+    self:setOption("marks", marks)
+end
+
+function Steep:readMarks(id)
+    local file = io.open(self:marksFile(id), "rb")
+    if not file then return nil end
+    local data = Api.decode(file:read("*a"))
+    file:close()
+    if not data then return nil end
+    return type(data.list) == "table" and data.list or {}
+end
+
+--- Fetches the highlights of the books and articles that are on this device, where they changed.
+function Steep:fetchMarks(cfg, library)
+    if not self:option("show_marks", true) then return end
+    local marks, want = self:option("marks", {}), {}
+    local function here(f) return f and lfs.attributes(f.path, "mode") == "file" end
+
+    local files = self:option("files", {})
+    for _, item in ipairs(library.items) do
+        if type(item) == "table" and here(files[item.id]) and marks[item.id] ~= num(item.updatedAt)
+            and (num(item.highlightCount) > 0 or marks[item.id]) then
+            want[#want + 1] = { id = item.id, mark = num(item.updatedAt), path = "articles/" .. item.id .. ".json", title = item.title }
+        end
+    end
+    local books = self:option("books", {})
+    if next(books) then
+        local index, why, code = Api.read(cfg, "books/index.json")
+        if not index and why ~= "missing" then return why, code end
+        for id, b in pairs(index and type(index.items) == "table" and index.items or {}) do
+            if type(b) == "table" and not b.d and here(books[id]) and marks[id] ~= num(b.u) then
+                want[#want + 1] = { id = id, mark = num(b.u), path = "books/" .. id .. ".json", title = b.t }
+            end
+        end
+    end
+    for i, w in ipairs(want) do
+        if not self.quiet and not Trapper:info(T(_("Getting your Steep highlights: %1 of %2\n\n%3"), i, #want, clean(w.title))) then
+            return "stopped"
+        end
+        local data, why, code = Api.read(cfg, w.path)
+        if data then
+            self:keepMarks(w.id, w.mark, data.highlights)
+        elseif why ~= "missing" and why ~= "unreadable" then
+            return why, code
+        end
+    end
+end
+
+local COLORS = { yellow = "yellow", green = "green", blue = "blue", pink = "purple" }
+
+--- Puts Steep's highlights into the book that is open.
+-- KOReader's record of the book remembers which were placed, so one that you delete here stays away.
+function Steep:placeMarks()
+    local ui = self.ui
+    if not (ui.document and ui.rolling and ui.annotation and ui.doc_settings) or not self:option("show_marks", true) then return end
+    local file, id = ui.document.file, nil
+    for _, kind in ipairs({ "books", "files" }) do
+        for one, f in pairs(self:option(kind, {})) do
+            if f.path == file then id = one end
+        end
+    end
+    local rows = id and self:readMarks(id)
+    if not rows then return end
+
+    local state = ui.doc_settings:readSetting("steep") or {}
+    state.placed, state.missed, state.seen = state.placed or {}, state.missed or {}, state.seen or {}
+    local annotations = ui.annotation.annotations
+    local by_id, by_time, by_words = {}, {}, {}
+    for _, a in ipairs(annotations) do
+        if a.drawer then
+            state.seen[a.datetime] = true
+            by_time[a.datetime] = a
+            if a.steep then by_id[a.steep] = a end
+            by_words[Place.letters(a.text)] = a
+        end
+    end
+
+    local in_steep, todo, touched = {}, {}, false
+    for _, h in ipairs(rows) do
+        in_steep[h.id] = true
+        local a = by_id[h.id]
+        local words = Place.letters(h.text)
+        if a then
+            state.placed[h.id] = true
+            local note, now, base = clean(h.note), clean(a.note), clean(a.steep_note)
+            if note ~= base and (now == base or now == note) then
+                -- Changed in Steep, and not here
+                a.note = note ~= "" and note or nil
+                a.steep_note = a.note
+                ui:handleEvent(Event:new("AnnotationsModified", { a,
+                    nb_highlights_added = (now ~= "" and note == "") and 1 or (now == "" and note ~= "") and -1 or nil,
+                    nb_notes_added = (now ~= "" and note == "") and -1 or (now == "" and note ~= "") and 1 or nil }))
+                touched = true
+            end
+            -- A passage made longer or shorter here, and since taken over by Steep
+            if clean(a.text) ~= clean(a.steep_text) and Place.letters(a.text) == words then a.steep_text = a.text end
+        elseif by_time[h.ko] or by_words[words] then
+            state.placed[h.id] = true
+        elseif state.placed[h.id] or (h.ko ~= "" and state.seen[h.ko]) then
+            state.placed[h.id] = true -- deleted here
+        elseif words ~= "" and state.missed[h.id] ~= words then
+            todo[#todo + 1] = h
+        end
+    end
+
+    -- Deleted in Steep, and not changed here
+    for i = #annotations, 1, -1 do
+        local a = annotations[i]
+        if a.steep and not in_steep[a.steep] and clean(a.text) == clean(a.steep_text) and clean(a.note) == clean(a.steep_note) then
+            state.placed[a.steep] = nil
+            state.seen[a.datetime] = nil
+            ui.bookmark:removeItemByIndex(i)
+            touched = true
+        end
+    end
+
+    table.sort(todo, function(a, b)
+        if a.chapter ~= b.chapter then return a.chapter < b.chapter end
+        if a.start ~= b.start then return a.start < b.start end
+        return a.id < b.id
+    end)
+    local added, missed, last, stopped = 0, 0, nil, false
+    for i, h in ipairs(todo) do
+        if #todo > 5 and (i == 1 or i % 5 == 0) then
+            if not Trapper:info(T(_("Adding your Steep highlights: %1 of %2"), i, #todo)) then
+                stopped = true
+                break
+            end
+            if ui.document == nil then return end -- closed meanwhile
+        end
+        local from, to, text = Place.find(ui.document, h.text, h, last)
+        text = text and util.cleanupSelectedText(text)
+        if from and text ~= "" then
+            last = from
+            local datetime = h.ko
+            if datetime == "" then
+                local moment = h.when > 0 and math.floor(h.when / 1000) or os.time()
+                datetime = os.date("%Y-%m-%d %H:%M:%S", moment)
+                while by_time[datetime] do
+                    moment = moment + 1
+                    datetime = os.date("%Y-%m-%d %H:%M:%S", moment)
+                end
+            end
+            local note = clean(h.note) ~= "" and clean(h.note) or nil
+            local item = {
+                page = from, pos0 = from, pos1 = to,
+                text = text,
+                note = note,
+                datetime = datetime,
+                drawer = ui.view.highlight.saved_drawer or "lighten",
+                color = COLORS[h.color] or "yellow",
+                chapter = ui.toc:getTocTitleByPage(from),
+                steep = h.id, steep_text = text, steep_note = note,
+            }
+            by_time[datetime] = item
+            local index = ui.annotation:addItem(item)
+            ui:handleEvent(Event:new("AnnotationsModified", { item,
+                nb_highlights_added = not note and 1 or nil, nb_notes_added = note and 1 or nil, index_modified = index }))
+            state.placed[h.id], state.seen[datetime] = true, true
+            state.missed[h.id] = nil
+            added = added + 1
+        else
+            state.missed[h.id] = Place.letters(h.text)
+            missed = missed + 1
+        end
+    end
+    ui.doc_settings:saveSetting("steep", state)
+    if #todo > 0 then ui.document:clearSelection() end
+    Trapper:clear()
+    if added > 0 or touched then UIManager:setDirty(ui.dialog or "all", "ui") end
+    if missed > 0 then
+        self:say(T(_("%1 of your Steep highlights added. %2 could not be found in this copy of the text. They are still in Steep."), added, missed), 6)
+    elseif stopped then
+        self:say(_("The rest of your Steep highlights will be added when you next open this book."), 4)
+    elseif added > 5 then
+        self:say(T(_("%1 of your Steep highlights added."), added), 3)
+    end
+end
+
+function Steep:onReaderReady()
+    -- Let the page appear first
+    UIManager:scheduleIn(1, function()
+        self:placeSoon()
+    end)
+end
+
+function Steep:placeSoon()
+    if Auto.instance ~= self or not self.ui.document then return end
+    if Auto.running then
+        UIManager:scheduleIn(5, function() self:placeSoon() end)
+        return
+    end
+    self:run(true, function() self:placeMarks() end)
+end
+
+-- Remembers what was marked here, so that a passage you delete is not taken for one still to come
+function Steep:onSaveSettings()
+    local ui = self.ui
+    if not (ui.document and ui.annotation and ui.annotation.annotations and ui.doc_settings) then return end
+    local state = ui.doc_settings:readSetting("steep") or {}
+    state.placed, state.missed, state.seen = state.placed or {}, state.missed or {}, state.seen or {}
+    for _, a in ipairs(ui.annotation.annotations) do
+        if a.drawer and a.datetime then state.seen[a.datetime] = true end
+    end
+    ui.doc_settings:saveSetting("steep", state)
 end
 
 --[[ ---------- Books ---------- ]]
@@ -556,6 +806,7 @@ function Steep:sync()
             problem, code = stop, stop_code
             local new_books = 0
             if not problem then new_books, problem, code = self:fetchBooks(cfg) end
+            if not problem then problem, code = self:fetchMarks(cfg, library) end
             if added > 0 then lines[#lines + 1] = added == 1 and _("1 new article.") or T(_("%1 new articles."), added) end
             if new_books > 0 then lines[#lines + 1] = new_books == 1 and _("1 new book.") or T(_("%1 new books."), new_books) end
             if removed > 0 then lines[#lines + 1] = T(_("%1 finished or archived, and removed here."), removed) end
@@ -573,6 +824,7 @@ function Steep:sync()
         lines[1] = _("Steep is up to date.")
     end
     if #lines > 0 then self:say(table.concat(lines, "\n"), self.quiet and 4 or nil) end
+    if self.ui.document then self:placeMarks() end
     if not self.ui.document and FileManager.instance and (not self.quiet or #lines > 0) then FileManager.instance:onRefresh() end
 end
 
@@ -734,6 +986,7 @@ function Steep:addToMainMenu(menu_items)
             self:toggle(_("Include pictures"), "images"),
             self:toggle(_("Copy my Steep books here too"), "fetch_books"),
             self:toggle(_("Remove finished and archived articles"), "remove_archived"),
+            self:toggle(_("Show my Steep highlights here"), "show_marks"),
             self:toggle(_("Send highlights from my other books too"), "all_books", true),
             {
                 text = _("Bring back what I deleted here"),
