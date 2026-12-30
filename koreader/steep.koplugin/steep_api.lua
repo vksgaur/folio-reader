@@ -49,7 +49,7 @@ local function secureSocket()
 end
 
 --- Returns the reply's text, or nil and a reason: network, clock, access, missing, conflict, busy.
-function M.call(cfg, method, path, body, accept)
+function M.call(cfg, method, path, body, accept, file)
     local parts = {}
     for part in path:gmatch("[^/]+") do
         parts[#parts + 1] = part:gsub("[^%w%-_.~]", function(c) return string.format("%%%02X", c:byte()) end) .. ""
@@ -59,13 +59,14 @@ function M.call(cfg, method, path, body, accept)
         address = address .. "?ref=" .. cfg.branch:gsub("[^%w%-_.~]", function(c) return string.format("%%%02X", c:byte()) end)
     end
     local reply = {}
-    socketutil:set_timeout(socketutil.LARGE_BLOCK_TIMEOUT, socketutil.FILE_TOTAL_TIMEOUT)
+    -- A whole book can take minutes on slow Wi-Fi
+    socketutil:set_timeout(socketutil.LARGE_BLOCK_TIMEOUT, file and 15 * 60 or socketutil.FILE_TOTAL_TIMEOUT)
     local ok, code, headers = http.request({
         url = address,
         method = method,
         create = secureSocket,
         redirect = false, -- the token goes to GitHub and nowhere else
-        sink = socketutil.table_sink(reply),
+        sink = file and socketutil.file_sink(file) or socketutil.table_sink(reply),
         source = body and ltn12.source.string(body) or nil,
         headers = {
             ["Authorization"] = "Bearer " .. cfg.token,
@@ -79,7 +80,7 @@ function M.call(cfg, method, path, body, accept)
     socketutil:reset_timeout()
     if not ok or type(code) ~= "number" then
         code = tostring(code)
-        return nil, code:find("certificate", 1, true) and "clock" or "network", code
+        return nil, code:find("certificate", 1, true) and "clock" or code:find("No space", 1, true) and "disk" or "network", code
     end
     if code == 200 or code == 201 then return table.concat(reply) end
     if code == 404 then return nil, "missing", code end
@@ -99,6 +100,19 @@ function M.read(cfg, path)
     local text, why, code = M.call(cfg, "GET", path, nil, "application/vnd.github.raw+json")
     if not text then return nil, why, code end
     return decode(text)
+end
+
+--- Saves a file from the repository straight to this device, without holding it in memory.
+function M.download(cfg, path, to)
+    local file = io.open(to, "wb")
+    if not file then return nil, "disk" end
+    local ok, why, code = M.call(cfg, "GET", path, nil, "application/vnd.github.raw+json", file)
+    if io.type(file) == "file" then file:close() end
+    if not ok then
+        os.remove(to)
+        return nil, why, code
+    end
+    return true
 end
 
 function M.write(cfg, path, data, message)

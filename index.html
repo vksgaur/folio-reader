@@ -6003,7 +6003,13 @@ Everything else can wait until you actually miss it. Starting with the basics en
       async function takeKoreaderBook(doc) {
         const title = String(doc.title || '').trim();
         if (!title) return 0;
-        const old = matchBook(title, doc.author || '');
+        const onShelf = () => shelfBooks().some((b) => b.id === doc.book);
+        if (doc.book && !onShelf()) {
+          // This device may not have its bookshelf from GitHub yet
+          await syncBooks();
+          for (let i = 0; i < 200 && bookSyncing && !onShelf(); i++) await new Promise((r) => setTimeout(r, 300));
+        }
+        const old = (doc.book && shelfBooks().find((b) => b.id === doc.book)) || matchBook(title, doc.author || '');
         if (old && currentArticleId === old.id) return null;
         const book = old || newBook(title, doc.author || '');
         const added = Books.takeKoreader(book, doc.highlights, Date.now());

@@ -2,6 +2,7 @@
 Steep for KOReader.
 
 Articles: unread articles in Steep become EPUBs on this device.
+Books: EPUBs uploaded to Steep are copied to "Steep Books", in the main storage.
 Finished: an article marked as finished in KOReader is archived by Steep.
 Highlights: passages marked in KOReader go to the "koreader" folder of the repository Steep syncs with.
 Only this plugin writes in that folder, and it writes nowhere else. Steep picks the passages up from
@@ -13,6 +14,7 @@ By itself it syncs when Wi-Fi is already on. It never turns Wi-Fi on.
 
 local BookList = require("ui/widget/booklist")
 local DataStorage = require("datastorage")
+local Device = require("device")
 local Dispatcher = require("dispatcher")
 local FileManager = require("apps/filemanager/filemanager")
 local InfoMessage = require("ui/widget/infomessage")
@@ -67,8 +69,11 @@ function Steep:init()
     self.store = LuaSettings:open(DataStorage:getSettingsDir() .. "/steep.lua")
     -- The real path, because KOReader's own records use it
     self.folder = (ffiUtil.realpath(DataStorage:getFullDataDir() .. "/..") or ffiUtil.dirname(DataStorage:getFullDataDir())) .. "/steep"
+    -- Books are kept, so they go where KOReader looks for books
+    self.book_folder = Device.home_dir and (ffiUtil.realpath(Device.home_dir) or Device.home_dir) .. "/Steep Books" or self.folder .. "/Books"
     Dispatcher:registerAction("steep_sync", { category = "none", event = "SteepSync", title = _("Steep: sync"), general = true })
     Dispatcher:registerAction("steep_open", { category = "none", event = "SteepOpen", title = _("Steep: open articles"), general = true })
+    Dispatcher:registerAction("steep_books", { category = "none", event = "SteepBooks", title = _("Steep: open books"), general = true })
     self.ui.menu:registerToMainMenu(self)
     Auto.instance = self
     -- Back in the file list, for instance because a book was just closed
@@ -204,6 +209,8 @@ function Steep:collect(only)
     local files = self:option("files", {})
     local by_path = {}
     for id, f in pairs(files) do by_path[f.path] = id end
+    local book_at = {}
+    for id, f in pairs(self:option("books", {})) do book_at[f.path] = id end
     local everything = self:option("all_books", true)
     local current = self.ui.document and self.ui.document.file
 
@@ -224,13 +231,14 @@ function Steep:collect(only)
             doc.kind, doc.article, doc.id = "article", article, "a-" .. article:gsub("[^%w%-_]", "_")
         else
             doc.kind, doc.id = "book", "b-" .. md5(file):sub(1, 16)
+            doc.book = book_at[file] -- so Steep knows exactly which of its books this is
         end
         docs[#docs + 1] = doc
     end
     local function visit(file)
         if not file or seen[file] then return end
         seen[file] = true
-        if not everything and not by_path[file] then return end
+        if not everything and not by_path[file] and not book_at[file] then return end
         if file == current and self.ui.annotation then
             -- The open book's latest highlights may not be on disk yet
             add(file, self.ui.annotation.annotations, self.ui.doc_props,
@@ -250,6 +258,7 @@ function Steep:collect(only)
     for _, item in ipairs(ReadHistory.hist) do visit(item.file) end
     -- An article cleared from the history still counts
     for file in pairs(by_path) do visit(file) end
+    for file in pairs(book_at) do visit(file) end
     return docs, finished
 end
 
@@ -330,15 +339,15 @@ end
 
 --[[ ---------- Articles ---------- ]]
 
-function Steep:fileFor(article, taken)
+function Steep:fileFor(title, taken, folder)
     -- Room is left for the name of KOReader's own file beside it
-    local name = clean(article.title):gsub("%s+", " "):gsub("^%.+", "")
-    name = util.getSafeFilename(name, self.folder, 150, 0)
-    if name == "" or name == "nil" then name = "Article" end
-    local path = self.folder .. "/" .. name .. ".epub"
+    local name = clean(title):gsub("%s+", " "):gsub("^%.+", "")
+    name = util.getSafeFilename(name, folder, 150, 0)
+    if name == "" or name == "nil" then name = "Untitled" end
+    local path = folder .. "/" .. name .. ".epub"
     local n = 2
     while taken[path] or lfs.attributes(path, "mode") do
-        path = self.folder .. "/" .. name .. " " .. n .. ".epub"
+        path = folder .. "/" .. name .. " " .. n .. ".epub"
         n = n + 1
     end
     return path
@@ -443,7 +452,7 @@ function Steep:fetchArticles(cfg, library, finished)
                 url = clean(article.url),
                 content = util.fixUtf8(article.content, ""),
             }
-            local path = self:fileFor(ready, taken)
+            local path = self:fileFor(ready.title, taken, self.folder)
             if not self:makeBook(ready, path, message) then return added, removed, skipped, "disk" end
             files[item.id] = { path = path, title = ready.title, at = os.time() }
             taken[path] = true
@@ -456,6 +465,66 @@ function Steep:fetchArticles(cfg, library, finished)
         end
     end
     return added, removed, skipped
+end
+
+--[[ ---------- Books ---------- ]]
+
+--- Copies EPUBs uploaded to Steep. A book is never removed from this device by the plugin.
+function Steep:fetchBooks(cfg)
+    if not self:option("fetch_books", true) then return 0 end
+    local index, why, code = Api.read(cfg, "books/index.json")
+    if not index then
+        if why == "missing" then return 0 end
+        return 0, why, code
+    end
+    local books, taken, want = self:option("books", {}), {}, {}
+    local damaged = self:option("damaged", {}) -- not tried again until it changes in Steep
+    for _, f in pairs(books) do taken[f.path] = true end
+    for id, b in pairs(type(index.items) == "table" and index.items or {}) do
+        -- f: the file itself is there. d: removed from Steep.
+        if type(id) == "string" and id:match("^[%w%-_]+$") and type(b) == "table" and b.f and b.f ~= 0 and not b.d and not books[id] and damaged[id] ~= num(b.u) then
+            want[#want + 1] = { id = id, title = clean(b.t), u = num(b.u) }
+        end
+    end
+    if #want == 0 then return 0 end
+    table.sort(want, function(a, b)
+        if a.u ~= b.u then return a.u > b.u end
+        return a.id < b.id
+    end)
+    util.makePath(self.book_folder)
+
+    local added = 0
+    for i, b in ipairs(want) do
+        if not Trapper:info(T(_("Getting books from Steep: %1 of %2\n\n%3\n\nA large book can take a few minutes. Tap to stop after this one."), i, #want, b.title)) then
+            return added, "stopped"
+        end
+        local path = self:fileFor(b.title, taken, self.book_folder)
+        local part = path .. ".part"
+        local ok
+        ok, why, code = Api.download(cfg, "books/files/" .. b.id .. ".epub", part)
+        if ok then
+            local file = io.open(part, "rb")
+            local head = file and file:read(2)
+            if file then file:close() end
+            if head ~= "PK" then
+                os.remove(part)
+                logger.warn("Steep: not an EPUB:", b.id)
+                damaged[b.id] = b.u
+                self:setOption("damaged", damaged)
+            elseif not os.rename(part, path) then
+                os.remove(part)
+                return added, "disk"
+            else
+                books[b.id] = { path = path, title = b.title }
+                taken[path] = true
+                self:setOption("books", books)
+                added = added + 1
+            end
+        elseif why ~= "missing" then
+            return added, why, code
+        end
+    end
+    return added
 end
 
 --[[ ---------- Sync ---------- ]]
@@ -485,7 +554,10 @@ function Steep:sync()
             end
             local added, removed, skipped, stop, stop_code = self:fetchArticles(cfg, library, finished)
             problem, code = stop, stop_code
+            local new_books = 0
+            if not problem then new_books, problem, code = self:fetchBooks(cfg) end
             if added > 0 then lines[#lines + 1] = added == 1 and _("1 new article.") or T(_("%1 new articles."), added) end
+            if new_books > 0 then lines[#lines + 1] = new_books == 1 and _("1 new book.") or T(_("%1 new books."), new_books) end
             if removed > 0 then lines[#lines + 1] = T(_("%1 finished or archived, and removed here."), removed) end
             if skipped > 0 and not self.quiet then lines[#lines + 1] = T(_("%1 could not be read and will be tried again."), skipped) end
         end
@@ -602,12 +674,20 @@ function Steep:autoSync()
 end
 
 function Steep:onSteepOpen()
-    util.makePath(self.folder)
+    return self:openFolder(self.folder)
+end
+
+function Steep:onSteepBooks()
+    return self:openFolder(self.book_folder)
+end
+
+function Steep:openFolder(folder)
+    util.makePath(folder)
     if self.ui.document then self.ui:onClose() end
     if FileManager.instance then
-        FileManager.instance:reinit(self.folder)
+        FileManager.instance:reinit(folder)
     else
-        FileManager:showFiles(self.folder)
+        FileManager:showFiles(folder)
     end
     return true
 end
@@ -629,7 +709,8 @@ function Steep:addToMainMenu(menu_items)
         sorting_hint = "tools",
         sub_item_table = {
             { text = _("Sync now"), callback = function() self:onSteepSync() end },
-            { text = _("Open Steep articles"), callback = function() self:onSteepOpen() end, separator = true },
+            { text = _("Open Steep articles"), callback = function() self:onSteepOpen() end },
+            { text = _("Open Steep books"), callback = function() self:onSteepBooks() end, separator = true },
             self:toggle(_("Sync by itself when Wi-Fi is on"), "auto"),
             self:toggle(_("Archive in Steep what I finish here"), "archive_finished", true),
             {
@@ -651,21 +732,25 @@ function Steep:addToMainMenu(menu_items)
                 end,
             },
             self:toggle(_("Include pictures"), "images"),
+            self:toggle(_("Copy my Steep books here too"), "fetch_books"),
             self:toggle(_("Remove finished and archived articles"), "remove_archived"),
             self:toggle(_("Send highlights from my other books too"), "all_books", true),
             {
-                text = _("Bring back articles I deleted here"),
+                text = _("Bring back what I deleted here"),
                 keep_menu_open = true,
                 callback = function()
-                    local files, n = self:option("files", {}), 0
-                    for id, f in pairs(files) do
-                        if lfs.attributes(f.path, "mode") ~= "file" then
-                            files[id] = nil
-                            n = n + 1
+                    local n = 0
+                    for _, kind in ipairs({ "files", "books" }) do
+                        local list = self:option(kind, {})
+                        for id, f in pairs(list) do
+                            if lfs.attributes(f.path, "mode") ~= "file" then
+                                list[id] = nil
+                                n = n + 1
+                            end
                         end
+                        self:setOption(kind, list)
                     end
-                    self:setOption("files", files)
-                    self:say(n > 0 and _("They will return at the next sync, if they are still unread in Steep.") or _("Nothing has been deleted here."))
+                    self:say(n > 0 and _("Books, and articles still unread in Steep, will return at the next sync.") or _("Nothing has been deleted here."))
                 end,
             },
             {
