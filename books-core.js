@@ -433,6 +433,64 @@
     return placed;
   }
 
+  // The words of a passage as this text prints them: KOReader joins paragraphs and tidies spaces
+  function passageIn(text, passage) {
+    const spot = findPassage(indexText(text), passage);
+    return spot ? text.slice(spot.start, spot.end) : '';
+  }
+
+  /* ---------------- Passages sent by the Steep plugin for KOReader (koreader/steep.koplugin) ---------------- */
+
+  function koreaderColor(name) {
+    if (/olive|green/.test(name || '')) return 'green';
+    if (/cyan|blue/.test(name || '')) return 'blue';
+    if (/red|orange|purple|pink/.test(name || '')) return 'pink';
+    return 'yellow';
+  }
+
+  /* Adds what is new to target.highlights and returns how many rows changed.
+     h.k is the moment a passage was marked on the device. It stays the same when the passage or its note is edited there.
+     Nothing is ever removed here, and what was removed in Steep stays removed. */
+  function takeKoreader(target, sent, now) {
+    const list = Array.isArray(target.highlights) ? target.highlights : (target.highlights = []);
+    const removed = target.removed || {};
+    let changed = 0;
+    (Array.isArray(sent) ? sent : []).slice(0, 20000).forEach((h, i) => {
+      const text = squash(h && h.text);
+      const key = String((h && h.k) || '');
+      const letters = lettersOnly(text);
+      if (!text || !key || removed['ko:' + key]) return;
+      const id = 'hl-k-' + hash(letters || text); // the same as for an imported file, so neither way makes a second copy
+      const note = squash(h.note);
+      const row = list.find((x) => x.ko === key) || list.find((x) => x.id === id || (letters && lettersOnly(x.text) === letters));
+      if (!row) {
+        if (removed[id]) return;
+        const fresh = { id, text, color: koreaderColor(h.color), from: 'koreader', ko: key, createdAt: Number(h.when) || now + i, updatedAt: now };
+        if (note) fresh.note = note;
+        if (Number(h.page)) fresh.page = Number(h.page);
+        if (h.chapter) fresh.section = oneLine(h.chapter).slice(0, 300);
+        list.push(fresh);
+        changed++;
+        return;
+      }
+      let touched = false;
+      if (!row.ko) { row.ko = key; touched = true; }
+      if (row.from === 'koreader' && lettersOnly(row.text) !== letters) {
+        // The passage was made longer or shorter on the device: find its place again
+        ['chapter', 'chapterTitle', 'start', 'at', 'prefix', 'suffix'].forEach((k) => delete row[k]);
+        row.text = text;
+        touched = true;
+      }
+      if (note !== (row.note || '') && !row.noteUpdatedAt && // not written or cleared in Steep
+          (note || row.from === 'koreader')) {
+        if (note) row.note = note; else delete row.note;
+        touched = true;
+      }
+      if (touched) { row.updatedAt = now; changed++; }
+    });
+    return changed;
+  }
+
   /* ---------------- Kindle exports ---------------- */
 
   function kindleColor(name) {
@@ -494,6 +552,8 @@
   }
 
   // "My Clippings.txt" from a Kindle device
+  // KOReader writes the same kind of file, with a small h in "Your highlight" and never a location
+  const KOREADER_LINE = /^- Your (highlight|note) on page .*? \| Added on /;
   function parseClippings(text) {
     if (!/={10}/.test(text)) return null;
     const books = new Map();
@@ -516,6 +576,24 @@
       const key = title + '|' + author;
       if (!books.has(key)) books.set(key, { title, author, highlights: [], notes: [] });
       const book = books.get(key);
+      const ko = meta.match(KOREADER_LINE);
+      if (ko) {
+        book.from = 'koreader';
+        // A note always comes straight after its passage and carries the same time
+        if (ko[1] === 'note') {
+          const mine = book.last && book.last.when === when ? book.last : null;
+          if (mine) mine.note = body;
+          else attachNote(book.highlights, body, undefined, page ? Number(page[1].replace(/,/g, '')) : undefined);
+          return;
+        }
+        const row = { text: body, page: page ? Number(page[1].replace(/,/g, '')) : undefined, color: 'yellow', when };
+        // The same passage again, from a later export into the same file: the later one is the current one
+        const same = book.highlights.findIndex((x) => (when && x.when === when) || lettersOnly(x.text) === lettersOnly(body));
+        if (same >= 0) book.highlights[same] = row;
+        else book.highlights.push(row);
+        book.last = row;
+        return;
+      }
       if (/\bnote\b/i.test(meta)) {
         book.notes.push({ body, loc, page: page ? Number(page[1].replace(/,/g, '')) : undefined });
         return;
@@ -531,7 +609,7 @@
       if (old >= 0) book.highlights[old] = h;
       else book.highlights.push(h);
     });
-    books.forEach((b) => { b.notes.forEach((n) => attachNote(b.highlights, n.body, n.loc, n.page)); delete b.notes; });
+    books.forEach((b) => { b.notes.forEach((n) => attachNote(b.highlights, n.body, n.loc, n.page)); delete b.notes; delete b.last; });
     const list = Array.from(books.values()).filter((b) => b.highlights.length);
     return list.length ? list : null;
   }
@@ -817,5 +895,5 @@
     return { before: (i > 0 && i < a && !words[i].first && !ends(words[i - 1]) ? '…' : '') + text(i, a), after: text(b + 1, j + 1) + (j > b && j < words.length - 1 && !words[j + 1].first && !ends(words[j]) ? '…' : '') };
   }
 
-  window.SteepBooks = { wordsIn, ends, around, wordsOf, keepWord, bookmarksOf, hash, titleKey, sameAuthor, lettersOnly, openEpub, readImages, placeHighlights, parseKindle, parseCollected, kindleBookmark, CLASSICS, searchClassics, fetchClassic, mergeBooks };
+  window.SteepBooks = { wordsIn, ends, around, wordsOf, keepWord, bookmarksOf, hash, titleKey, sameAuthor, lettersOnly, openEpub, readImages, placeHighlights, parseKindle, parseCollected, kindleBookmark, CLASSICS, searchClassics, fetchClassic, mergeBooks, passageIn, takeKoreader };
 })();

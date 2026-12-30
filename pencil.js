@@ -213,7 +213,7 @@ function edit(add, del, record = true) {
 function toSteep(add, del) {
   const b = bk.book, now = Date.now(), kept = new Set(add.map((i) => i.id)), hls = (l) => l.filter((i) => i.type === 'hl');
   if (!hls(add).length && !hls(del).length) return;
-  for (const d of hls(del)) if (!kept.has(d.id)) { b.highlights = b.highlights.filter((h) => h.id !== d.id); b.removed = { ...b.removed, [d.id]: 1 }; }
+  for (const d of hls(del)) if (!kept.has(d.id)) { b.highlights = b.highlights.filter((h) => h.id !== d.id); b.removed = { ...b.removed, [d.id]: 1, ...(d.src?.ko && { ['ko:' + d.src.ko]: 1 }) }; }
   for (const a of hls(add)) {
     if (b.removed?.[a.id]) a.id = `hl-${now}-${uid().slice(-5)}`; // Steep never brings back a removed id, so undo gives it a new one
     const h = { ...a.src, id: a.id, color: a.c, updatedAt: now };

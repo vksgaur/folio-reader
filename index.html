@@ -1264,7 +1264,7 @@
             <li>Click the bookmark there, wait for it to finish, then press Send to Steep.</li>
           </ol>
           <h3 class="text-sm font-semibold text-main mt-5 mb-2">On a phone or tablet: one book at a time</h3>
-          <p class="text-sm text-sub leading-relaxed mb-3">In the Kindle app, open the book’s notebook and export or share it as a file. Then choose that file here. The My Clippings.txt file from a Kindle device works too.</p>
+          <p class="text-sm text-sub leading-relaxed mb-3">In the Kindle app, open the book’s notebook and export or share it as a file. Then choose that file here. The My Clippings.txt file from a Kindle device works too, and so does KOReader’s myClippings export.</p>
           <label id="kindleDrop" for="kindleInput" class="block rounded-xl border-2 border-dashed border-theme p-5 text-center cursor-pointer text-sm font-medium text-main">Choose Kindle files</label>
           <input id="kindleInput" type="file" accept=".html,.htm,.txt,.json,text/html,text/plain,application/json" multiple class="sr-only" />
           <p class="text-xs text-dim mt-3">Import as often as you like. Only new highlights are added.</p>
@@ -2342,6 +2342,10 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const fullText = getBodyText();
         list.forEach((h) => {
           if (article.kind === 'book' && h.chapter !== bookChapter) return;
+          if (article.kind !== 'book' && h.from === 'koreader' && !h.at && !fullText.includes(h.text)) {
+            const words = Books.passageIn(fullText, h.text);
+            if (words) h.at = words;
+          }
           const loc = locateHighlight(fullText, h);
           if (loc) {
             wrapTextRange(loc.start, loc.end, h);
@@ -2437,7 +2441,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
         article.highlights = (article.highlights || []).filter((x) => x.id !== id);
         orphanHighlightIds.delete(id);
         unwrapHighlight(id);
-        if (article.kind === 'book') article.removed = Object.assign({}, article.removed, { [id]: 1 });
+        const fromKobo = removed && removed.ko; // the Kobo still has it, so remember not to take it again
+        if (article.kind === 'book' || fromKobo) article.removed = Object.assign({}, article.removed, { [id]: 1 }, fromKobo ? { ['ko:' + fromKobo]: 1 } : null);
         persistArticleChange(article, 'Remove highlight in: ' + article.title);
         updateHighlightsCount(article);
         renderHighlightsList();
@@ -2590,7 +2595,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           h.noteUpdatedAt = Date.now();
         } else {
           delete h.note;
-          if (h.from === 'kindle') h.noteUpdatedAt = Date.now(); // so the next import does not bring it back
+          if (h.from === 'kindle' || h.ko) h.noteUpdatedAt = Date.now(); // so the next import does not bring it back
           else delete h.noteUpdatedAt;
         }
         h.updatedAt = Date.now();
@@ -3440,7 +3445,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
       }
 
       function buildArticleFilePayload(article) {
-        return {
+        return Object.assign({
           id: article.id,
           title: article.title || 'Untitled',
           author: article.author || '',
@@ -3452,7 +3457,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           content: article.content || '',
           tags: Array.isArray(article.tags) ? article.tags : [],
           highlights: Array.isArray(article.highlights) ? article.highlights : []
-        };
+        }, article.removed ? { removed: article.removed } : null);
       }
 
       function isSyncConfigured() {
@@ -3640,10 +3645,11 @@ Everything else can wait until you actually miss it. Starting with the basics en
             const remoteArticle = await ghGetJsonFile(syncConfig, 'articles/' + item.id + '.json');
             if (remoteArticle && remoteArticle.data) {
               const target = articles.find((a) => a.id === item.id);
-              if (target) {
+              if (target && !(target.highlights || []).length) { // still without them: a Kobo sync may have been quicker
                 if (remoteArticle.data.content) target.content = remoteArticle.data.content;
                 if (Array.isArray(remoteArticle.data.highlights)) {
                   target.highlights = remoteArticle.data.highlights;
+                  if (remoteArticle.data.removed) target.removed = remoteArticle.data.removed;
                   if (target.highlights.length > 0) loadedAny = true;
                 }
                 saveToStorage(STORAGE_ARTICLES_KEY, articles);
@@ -3678,10 +3684,11 @@ Everything else can wait until you actually miss it. Starting with the basics en
               const remoteArticle = await ghGetJsonFile(syncConfig, 'articles/' + item.id + '.json');
               if (remoteArticle && remoteArticle.data && remoteArticle.data.content) {
                 const target = articles.find((a) => a.id === item.id);
-                if (target) {
+                if (target && !target.content) {
                   target.content = remoteArticle.data.content;
                   if (Array.isArray(remoteArticle.data.highlights)) {
                     target.highlights = remoteArticle.data.highlights;
+                    if (remoteArticle.data.removed) target.removed = remoteArticle.data.removed;
                     if (target.highlights.length > 0) loadedHighlights = true;
                   }
                   saveToStorage(STORAGE_ARTICLES_KEY, articles);
@@ -3776,6 +3783,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
               readingTime: rItem.readingTime || 1,
               tags: Array.isArray(rItem.tags) ? rItem.tags : [],
               highlights: local && Array.isArray(local.highlights) ? local.highlights : [],
+              ...(local && local.removed ? { removed: local.removed } : null),
               highlightCount: rItem.highlightCount || 0,
               content: useLocalContent ? local.content : ''
             });
@@ -3813,7 +3821,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           markSyncSuccess();
           renderLibrary();
           if (!options.silent) showToast('Synced with GitHub');
-          cacheUnreadArticlesOffline();
+          cacheUnreadArticlesOffline().then(takeFromKoreader);
         } catch (err) {
           markSyncError(err);
           if (!options.silent) showToast('Sync failed: ' + lastSyncError);
@@ -4349,6 +4357,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
               article.content = remoteArticle.data.content;
               if (Array.isArray(remoteArticle.data.highlights)) {
                 article.highlights = remoteArticle.data.highlights;
+                if (remoteArticle.data.removed) article.removed = remoteArticle.data.removed;
               }
               saveToStorage(STORAGE_ARTICLES_KEY, articles);
               if (currentArticleId === article.id) {
@@ -5731,7 +5740,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           if (!k.fresh.length && !k.notes.length) continue;
           const book = matchBook(k.title, k.author) || newBook(k.title, k.author);
           k.fresh.forEach((h, i) => {
-            const row = { id: h.id, text: h.text, color: h.color, from: 'kindle', createdAt: h.when || base + i, updatedAt: base };
+            const row = { id: h.id, text: h.text, color: h.color, from: k.from || 'kindle', createdAt: h.when || base + i, updatedAt: base };
             if (h.note) row.note = h.note;
             if (h.loc) row.loc = h.loc;
             if (h.page) row.page = h.page;
@@ -5744,7 +5753,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
             const h = book.highlights.find((x) => x.id === n.id);
             if (h) Object.assign(h, { note: n.note, updatedAt: base });
           });
-          if (!book.source) book.source = 'Kindle';
+          if (!book.source) book.source = k.from === 'koreader' ? 'Kobo' : 'Kindle';
           if (k.coverUrl && !book.coverUrl) book.coverUrl = k.coverUrl;
           if (book.file) {
             const file = await getBookFile(book.id).catch(() => null);
@@ -5853,9 +5862,9 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const tones = ['#7c2d12', '#1e3a5f', '#3f4f2f', '#5b2a4a', '#4a3a28', '#234e52'];
         const coverTone = (b) => tones[parseInt(b.id.slice(-2), 36) % tones.length];
         if (onKindle) {
-          const full = shelfBooks().filter((b) => b.file && b.highlights.some((h) => h.from === 'kindle')).length;
+          const full = shelfBooks().filter((b) => b.file && b.highlights.some((h) => h.from === 'kindle' || h.from === 'koreader')).length;
           document.getElementById('kindleTabNote').textContent = 'These titles hold only your highlights. Add a book’s EPUB and it moves to Books, highlights included.' +
-            (full ? ' ' + full + (full === 1 ? ' book with Kindle highlights is' : ' books with Kindle highlights are') + ' already there.' : '');
+            (full ? ' ' + full + (full === 1 ? ' book with imported highlights is' : ' books with imported highlights are') + ' already there.' : '');
           kindleList.innerHTML = list.map((b) => {
             const first = getOrderedHighlights(b).find((h) => !h.bare);
             const n = b.highlights.length;
@@ -5921,10 +5930,90 @@ Everything else can wait until you actually miss it. Starting with the basics en
         }
       }
 
+      /* ----- Highlights from a Kobo -----
+         The Steep plugin for KOReader leaves passages in the "koreader" folder of the sync repository and writes nowhere else.
+         Steep only reads that folder. Each entry's mark changes when anything in it does. */
+      const STORAGE_KOREADER_KEY = 'steep_koreader_seen_v1';
+      let takingKoreader = false;
+
+      async function takeFromKoreader() {
+        if (takingKoreader || !isSyncConfigured() || !navigator.onLine) return;
+        takingKoreader = true;
+        let count = 0;
+        const titles = [];
+        try {
+          await booksReady;
+          const index = await ghGetBookJson('koreader/index.json');
+          const items = (index && index.items) || {};
+          let seen = {};
+          try { seen = JSON.parse(localStorage.getItem(STORAGE_KOREADER_KEY)) || {}; } catch (err) { /* start again: nothing is added twice */ }
+          for (const id of Object.keys(items)) {
+            const mark = items[id] && items[id].u;
+            if (!mark || seen[id] === mark || !/^[\w-]+$/.test(id)) continue;
+            const doc = await ghGetBookJson('koreader/' + id + '.json');
+            if (!doc) continue;
+            const added = doc.kind === 'article' ? await takeKoreaderArticle(doc) : await takeKoreaderBook(doc);
+            if (added === null) continue; // open on the screen, or not loaded yet: next time
+            if (added) { count += added; titles.push(doc.title || 'Untitled'); }
+            seen[id] = mark;
+            try { localStorage.setItem(STORAGE_KOREADER_KEY, JSON.stringify(seen)); } catch (err) { /* looked at again next time */ }
+          }
+        } catch (err) {
+          // The Kobo's file stays on GitHub, so the next sync picks up from here
+        } finally {
+          takingKoreader = false;
+        }
+        if (!count) return;
+        if (!currentArticleId) renderLibrary();
+        showToast(count + ' highlight' + (count === 1 ? '' : 's') + ' from your Kobo in ' + (titles.length === 1 ? '“' + titles[0] + '”' : titles.length + ' titles'));
+      }
+
+      async function takeKoreaderArticle(doc) {
+        if (!articles.some((a) => a.id === doc.article)) return 0; // deleted in Steep
+        // Start from the latest copy, so that nothing marked on another device is lost
+        const latest = await ghGetJsonFile(syncConfig, 'articles/' + doc.article + '.json');
+        const article = articles.find((a) => a.id === doc.article);
+        if (!article) return 0;
+        if (currentArticleId === doc.article) return null;
+        const there = latest && latest.data;
+        if (there && there.content && (!article.content || (there.updatedAt || 0) >= (article.updatedAt || 0))) {
+          article.content = there.content;
+          article.highlights = Array.isArray(there.highlights) ? there.highlights : [];
+          if (there.removed) article.removed = there.removed;
+        }
+        if (!article.content) return null;
+        const added = Books.takeKoreader(article, doc.highlights, Date.now());
+        if (added) article.updatedAt = Date.now();
+        saveToStorage(STORAGE_ARTICLES_KEY, articles);
+        // One at a time: GitHub refuses two writes to a repository at the same moment
+        if (added) await syncArticleUpsert(article, 'Kobo highlights in: ' + article.title);
+        return added;
+      }
+
+      async function takeKoreaderBook(doc) {
+        const title = String(doc.title || '').trim();
+        if (!title) return 0;
+        const old = matchBook(title, doc.author || '');
+        if (old && currentArticleId === old.id) return null;
+        const book = old || newBook(title, doc.author || '');
+        const added = Books.takeKoreader(book, doc.highlights, Date.now());
+        if (!added) {
+          if (!old) books = books.filter((b) => b !== book);
+          return 0;
+        }
+        if (!book.source) book.source = 'Kobo';
+        if (book.file) {
+          const file = await getBookFile(book.id).catch(() => null);
+          if (file) Books.placeHighlights(book.highlights, file.parsed.chapters);
+        }
+        saveBook(book);
+        return added;
+      }
+
       function bookPlace(h) {
         if (h.chapterTitle) return h.chapterTitle;
         const where = h.page ? 'page ' + h.page : h.loc ? 'location ' + h.loc : '';
-        return [h.section, where].filter(Boolean).join(', ') || (h.from === 'kindle' ? 'Kindle' : '');
+        return [h.section, where].filter(Boolean).join(', ') || (h.from === 'kindle' ? 'Kindle' : h.from === 'koreader' ? 'Kobo' : '');
       }
 
       /* ----- Reading ----- */
