@@ -2663,6 +2663,15 @@ Everything else can wait until you actually miss it. Starting with the basics en
         const tbW = hlToolbar.offsetWidth;
         const tbH = hlToolbar.offsetHeight;
         const isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+        if (isTouch) {
+          // Phones and tablets show their own Copy / Look Up menu right next to the selection,
+          // above or below it, so dock ours at the bottom of the screen where it never collides
+          hlToolbar.style.top = 'auto';
+          hlToolbar.style.bottom = 'calc(16px + env(safe-area-inset-bottom, 0px))';
+          hlToolbar.style.left = Math.round(Math.max(8, (window.innerWidth - tbW) / 2)) + 'px';
+          return;
+        }
+        hlToolbar.style.bottom = 'auto';
         let top = rect.top - tbH - 10;
         if (isTouch || top < 64) top = rect.bottom + 10;
         if (top + tbH > window.innerHeight - 8) top = rect.top - tbH - 10;
