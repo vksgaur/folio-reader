@@ -1,10 +1,11 @@
-const CACHE_NAME = 'steep-app-v20';
+const CACHE_NAME = 'steep-app-v21';
 const APP_SHELL = [
   './',
   './index.html',
   './tailwind.css',
   './vendor/fflate.js',
   './books-core.js',
+  './cards.js',
   './manifest.webmanifest',
   './favicon.svg',
   './favicon-32.png',
@@ -75,7 +76,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Hindi fonts never change: serve from cache, download once on first use
+  // Fonts never change: serve from cache, download once on first use
   if (url.origin === self.location.origin && url.pathname.includes('/fonts/')) {
     event.respondWith(
       caches.match(event.request).then((cached) => {

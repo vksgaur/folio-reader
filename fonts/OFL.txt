@@ -1,4 +1,7 @@
 Copyright 2022 The Noto Project Authors (https://github.com/notofonts/devanagari)
+Copyright 2011 The Alegreya Project Authors (https://github.com/huertatipografica/Alegreya)
+Khand, Rozha One: Copyright (c) 2014, Indian Type Foundry (info@indiantypefoundry.com)
+Tiro Devanagari Hindi: Copyright 2020 The Indigo Project Authors (https://github.com/TiroTypeworks/Indigo)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

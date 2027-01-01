@@ -865,7 +865,11 @@
       <section id="marginHighlightCard" class="hidden margin-card rounded-xl p-4 sm:p-5 mb-6" aria-label="From Your Margins">
         <div class="flex items-center justify-between gap-3 mb-2.5">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-dim">From Your Margins</span>
-          <button id="marginShuffleBtn" type="button" class="icon-btn h-7 px-2 -mr-1 rounded-md text-xs font-medium inline-flex items-center gap-1.5" title="Show another highlight" aria-label="Show another highlight">
+          <span class="flex items-center gap-1 -mr-1"><button id="marginCardBtn" type="button" class="icon-btn h-7 px-2 rounded-md text-xs font-medium inline-flex items-center gap-1.5" title="Make a picture of this highlight to share">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18H5z"/><path d="M9 3v18M12.5 9H16M12.5 13H16"/></svg>
+            <span>Card</span>
+          </button>
+          <button id="marginShuffleBtn" type="button" class="icon-btn h-7 px-2 rounded-md text-xs font-medium inline-flex items-center gap-1.5" title="Show another highlight" aria-label="Show another highlight">
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/>
               <path d="m18 2 4 4-4 4"/>
@@ -874,7 +878,7 @@
               <path d="m18 14 4 4-4 4"/>
             </svg>
             <span>Another</span>
-          </button>
+          </button></span>
         </div>
         <button id="marginOpenBtn" type="button" class="w-full text-left flex gap-3 group focus:outline-none">
           <span id="marginHighlightColorBar" class="hl-dot hl-dot-yellow"></span>
@@ -1442,7 +1446,7 @@
   </div>
 
   <!-- ================= HIGHLIGHT TOOLBAR ================= -->
-  <div id="hlToolbar" class="hidden popover-panel fixed z-50 rounded-3xl px-2 py-1.5 flex flex-wrap items-center gap-1.5" style="max-width: calc(100vw - 16px);" role="toolbar" aria-label="Highlight options">
+  <div id="hlToolbar" class="hidden popover-panel fixed z-50 rounded-3xl px-2 py-1.5 flex flex-wrap items-center gap-1 sm:gap-1.5" style="max-width: calc(100vw - 16px);" role="toolbar" aria-label="Highlight options">
     <button type="button" class="hl-swatch" data-hl-color="yellow" title="Yellow highlight" aria-label="Yellow highlight"></button>
     <button type="button" class="hl-swatch" data-hl-color="green" title="Green highlight" aria-label="Green highlight"></button>
     <button type="button" class="hl-swatch" data-hl-color="blue" title="Blue highlight" aria-label="Blue highlight"></button>
@@ -1454,12 +1458,12 @@
         <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
       </svg>
     </button>
-    <button id="hlNoteBtn" type="button" class="icon-btn h-8 px-2.5 rounded-full flex items-center justify-center gap-1.5 text-xs font-medium" title="Write a margin note" aria-label="Write a margin note">
+    <button id="hlNoteBtn" type="button" class="icon-btn h-8 px-2 sm:px-2.5 rounded-full flex items-center justify-center gap-1.5 text-xs font-medium" title="Write a margin note" aria-label="Write a margin note">
       <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
         <path d="M8 9h8M8 13h5"/>
       </svg>
-      <span id="hlNoteBtnLabel">Note</span>
+      <span id="hlNoteBtnLabel" class="hidden sm:inline">Note</span>
     </button>
     <button id="hlMeaningBtn" type="button" class="hidden icon-btn h-8 px-2.5 rounded-full flex items-center justify-center gap-1.5 text-xs font-medium" title="Look up this word">
       <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1-2-1.5Zm0 0A2 2 0 0 1 6 17h14"/></svg>
@@ -1469,12 +1473,16 @@
       <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
       <span id="hlFindBtnLabel">In book</span>
     </button>
-    <button id="hlCornerBtn" type="button" class="hidden icon-btn h-8 px-2.5 rounded-full flex items-center justify-center gap-1.5 text-xs font-medium" title="Send this passage to your Corner site" aria-label="Send to Corner">
+    <button id="hlCornerBtn" type="button" class="hidden icon-btn h-8 px-2 sm:px-2.5 rounded-full flex items-center justify-center gap-1.5 text-xs font-medium" title="Send this passage to your Corner site" aria-label="Send to Corner">
       <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M7 17 17 7"/>
         <path d="M8 7h9v9"/>
       </svg>
-      <span>Corner</span>
+      <span class="hidden sm:inline">Corner</span>
+    </button>
+    <button id="hlCardBtn" type="button" class="hidden icon-btn h-8 px-2 sm:px-2.5 rounded-full flex items-center justify-center gap-1.5 text-xs font-medium" title="Make a picture of this passage to share" aria-label="Make a card">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18H5z"/><path d="M9 3v18M12.5 9H16M12.5 13H16"/></svg>
+      <span>Card</span>
     </button>
     <button id="hlRemoveBtn" type="button" class="hidden icon-btn w-8 h-8 rounded-full flex items-center justify-center" title="Remove highlight" aria-label="Remove highlight">
       <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1517,9 +1525,10 @@
   <datalist id="tagSuggestions"></datalist>
 
   <!-- ================= TOAST NOTIFICATION ================= -->
-  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full text-xs font-medium shadow-lg pointer-events-none" style="background-color: var(--text-primary); color: var(--bg-page);" role="status" aria-live="polite"></div>
+  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full text-xs font-medium shadow-lg pointer-events-none" style="z-index: 80; background-color: var(--text-primary); color: var(--bg-page);" role="status" aria-live="polite"></div>
 
   <script src="vendor/fflate.js"></script>
+  <script src="cards.js"></script>
   <script src="books-core.js"></script>
   <script>
     (function () {
@@ -2694,6 +2703,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         });
         hlRemoveBtn.classList.toggle('hidden', state.mode !== 'edit');
         hlCornerBtn.classList.toggle('hidden', state.mode !== 'edit');
+        document.getElementById('hlCardBtn').classList.toggle('hidden', state.mode !== 'edit' || Boolean((findHighlight(state.id) || {}).bare));
         const picked = state.mode === 'new' ? state.sel.text : '';
         hlMeaningBtn.classList.toggle('hidden', !lookupWord(picked));
         hlFindBtn.classList.toggle('hidden', !picked || !bookText || bookChapter < 0 || picked.length > 60 || /\n/.test(picked));
@@ -3031,8 +3041,11 @@ Everything else can wait until you actually miss it. Starting with the basics en
                 <button type="button" class="flex-1 min-w-0 text-left" data-jump-hl="${escapeHtml(h.id)}" ${missing ? 'disabled' : ''}>
                   <span class="block text-sm text-main leading-snug line-clamp-4" style="font-family: var(--reader-font);">${escapeHtml(h.text)}</span>
                   ${h.note ? `<span class="block text-[13px] text-sub italic leading-snug mt-1.5 pl-2 whitespace-pre-line line-clamp-4" style="border-left: 2px solid var(--quote-border); font-family: var(--reader-font);">${escapeHtml(h.note)}</span>` : ''}
-                  ${place ? `<span class="block text-[11px] text-dim mt-1">${escapeHtml(place)}</span>` : ''}
+                  ${place || h.shared ? `<span class="block text-[11px] text-dim mt-1">${escapeHtml([place, sharedWhen(h)].filter(Boolean).join(' · '))}</span>` : ''}
                   ${missing ? '<span class="block text-[11px] text-dim mt-1">This text is no longer in the article</span>' : ''}
+                </button>
+                <button type="button" class="icon-btn w-7 h-7 rounded-md flex items-center justify-center shrink-0" data-card-hl="${escapeHtml(h.id)}" title="Make a card" aria-label="Make a card of this passage">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18H5z"/><path d="M9 3v18M12.5 9H16M12.5 13H16"/></svg>
                 </button>
                 <button type="button" class="icon-btn w-7 h-7 rounded-md flex items-center justify-center shrink-0" data-corner-hl="${escapeHtml(h.id)}" title="Send to Corner" aria-label="Send this passage to Corner">
                   <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
@@ -3061,6 +3074,62 @@ Everything else can wait until you actually miss it. Starting with the basics en
         else marks[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
         marks.forEach((m) => m.classList.add('hl-flash'));
         setTimeout(() => marks.forEach((m) => m.classList.remove('hl-flash')), 1400);
+      }
+
+      /* ---------------- Cards: a highlight as a picture to share (cards.js) ---------------- */
+
+      const sharedWhen = (h) => (h.shared ? 'Shared ' + new Date(h.shared).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+
+      // The words around a passage, a page's worth on either side, with their paragraphs
+      async function cardContext(item, h) {
+        let text = '';
+        if (item.kind === 'book') {
+          if (typeof h.chapter !== 'number') return null;
+          const row = currentBook === item && bookText ? { parsed: bookText } : item.file ? await getBookFile(item.id).catch(() => null) : null;
+          const chapter = row && row.parsed.chapters[h.chapter];
+          if (!chapter) return null;
+          const box = document.createElement('template');
+          box.innerHTML = chapter.html;
+          box.content.querySelectorAll('a[data-goto], sup').forEach((n) => { if (/^[\[(]?(\d{1,4}|[*†‡§]+)[\])]?$/.test(n.textContent.trim())) n.remove(); });
+          box.content.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, blockquote, div, br').forEach((n) => n.after('\n'));
+          text = box.content.textContent;
+        } else {
+          if (!item.content) return null;
+          const box = document.createElement('div');
+          box.innerHTML = renderArticleMarkdown(item.content);
+          box.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, blockquote').forEach((n) => n.after('\n'));
+          text = box.textContent;
+        }
+        const words = Books.passageIn(text, SteepCards.tidy(h.text));
+        const at = words ? text.indexOf(words) : -1;
+        if (at < 0) return null;
+        const clean = (t) => t.replace(/[ \t\u00a0]+/g, ' ').replace(/\s*\n\s*/g, '\n');
+        let before = clean(text.slice(Math.max(0, at - 900), at)), after = clean(text.slice(at + words.length, at + words.length + 1400));
+        if (at > 900) before = before.replace(/^\S*\s/, '');
+        // Quotation marks and full stops at the edges belong to the passage, so they must not stand there twice
+        const first = /^[^\p{L}\p{N}\s]+/u.exec(h.text.trim()), last = /[^\p{L}\p{N}\p{M}\s]+$/u.exec(SteepCards.tidy(h.text));
+        if (first && before.trimEnd().endsWith(first[0])) before = before.trimEnd().slice(0, -first[0].length);
+        if (last && after.trimStart().startsWith(last[0])) after = after.trimStart().slice(last[0].length);
+        return { before, after };
+      }
+
+      function makeCard(item, id) {
+        const h = item && (item.highlights || []).find((x) => x.id === id);
+        if (!h) return;
+        SteepCards.open({
+          text: h.text,
+          note: h.note,
+          title: item.title,
+          author: item.author || (item.kind === 'book' ? '' : item.source),
+          cover: item.cover,
+          context: () => cardContext(item, h),
+          toast: showToast,
+          onShared: () => {
+            h.shared = h.updatedAt = Date.now();
+            persistArticleChange(item, 'Shared a highlight from: ' + item.title);
+            if (getCurrentArticle() === item) renderHighlightsList();
+          }
+        });
       }
 
       /* ---------------- Send to Corner ---------------- */
@@ -4907,6 +4976,11 @@ Everything else can wait until you actually miss it. Starting with the basics en
         renderMarginHighlightCard(true);
       });
 
+      document.getElementById('marginCardBtn').addEventListener('click', () => {
+        if (!currentMarginPick) return;
+        makeCard(articles.find((a) => a.id === currentMarginPick.articleId) || findBook(currentMarginPick.articleId), currentMarginPick.highlightId);
+      });
+
       marginOpenBtn.addEventListener('click', () => {
         if (!currentMarginPick) return;
         openReader(currentMarginPick.articleId, currentMarginPick.highlightId);
@@ -5210,6 +5284,12 @@ Everything else can wait until you actually miss it. Starting with the basics en
           }
           return;
         }
+        if (e.target.closest('#hlCardBtn') && hlToolbarState.mode === 'edit') {
+          const id = hlToolbarState.id;
+          hideHlToolbar();
+          makeCard(getCurrentArticle(), id);
+          return;
+        }
         if (e.target.closest('#hlCornerBtn') && hlToolbarState.mode === 'edit') {
           const id = hlToolbarState.id;
           hideHlToolbar();
@@ -5293,6 +5373,12 @@ Everything else can wait until you actually miss it. Starting with the basics en
           notesOnly = view.getAttribute('data-hl-view') === 'notes';
           renderHighlightsList();
           highlightsPopover.scrollTop = 0;
+          return;
+        }
+        const toCard = e.target.closest('[data-card-hl]');
+        if (toCard) {
+          closeHighlightsPopover();
+          makeCard(getCurrentArticle(), toCard.getAttribute('data-card-hl'));
           return;
         }
         const toCorner = e.target.closest('[data-corner-hl]');
@@ -7247,6 +7333,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
                 <p><mark class="hl hl-${color}" data-hl-id="${escapeHtml(h.id)}">${escapeHtml(h.text).replace(/\n+/g, '<br>')}</mark></p>
                 ${h.note ? `<p class="passage-note">${escapeHtml(h.note)}</p>` : ''}
                 <div class="passage-meta">${typeof h.chapter === 'number' && bookText ? `<button type="button" data-read-at="${escapeHtml(h.id)}">Read in the book</button>` : `<span>${escapeHtml(h.page ? 'Page ' + h.page : h.loc ? 'Location ' + h.loc : heading ? '' : place)}</span>`}
+                  <button type="button" data-passage-card="${escapeHtml(h.id)}">Make a card</button>
                   <button type="button" data-passage-corner="${escapeHtml(h.id)}">Send to Corner</button>
                   <button type="button" data-passage-copy="${escapeHtml(h.id)}">Copy</button></div>
               </div>`;
@@ -8013,6 +8100,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
           if (h) showChapter(h.chapter).then(() => jumpToHighlight(id));
           return;
         }
+        const card = e.target.closest('[data-passage-card]');
+        if (card) makeCard(getCurrentArticle(), card.getAttribute('data-passage-card'));
         const corner = e.target.closest('[data-passage-corner]');
         if (corner) sendHighlightToCorner(corner.getAttribute('data-passage-corner'));
         const copy = e.target.closest('[data-passage-copy]');
