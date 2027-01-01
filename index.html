@@ -854,7 +854,7 @@
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 5v14M5 12h14"/>
             </svg>
-            <span>Save Article</span>
+            <span id="saveBtnLabel">Save Article</span>
           </button>
         </div>
       </div>
@@ -893,7 +893,7 @@
         </button>
       </section>
 
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-theme pb-3 mb-6">
+      <div class="flex flex-col justify-between gap-4 border-b border-theme pb-3 mb-6">
         <div class="flex items-center justify-between sm:justify-start gap-3 sm:gap-6 whitespace-nowrap" role="tablist" aria-label="Reading lists">
           <button id="tabUnread" type="button" role="tab" aria-selected="true" class="nav-tab active pb-3 -mb-3 text-sm font-medium flex items-center gap-2">
             <span>Reading List</span>
@@ -911,10 +911,14 @@
             <span>Kindle</span>
             <span id="kindleCount" class="hidden sm:inline text-xs px-1.5 py-0.5 rounded-full subtle-bg text-sub font-normal">0</span>
           </button>
+          <button id="tabSites" type="button" role="tab" aria-selected="false" class="nav-tab pb-3 -mb-3 text-sm font-medium flex items-center gap-2">
+            <span>Sites</span>
+            <span id="sitesCount" class="hidden sm:inline text-xs px-1.5 py-0.5 rounded-full subtle-bg text-sub font-normal">0</span>
+          </button>
         </div>
 
-        <div class="flex items-center gap-2 w-full sm:w-auto">
-          <div class="relative flex-1 sm:w-60">
+        <div class="flex items-center gap-2 w-full">
+          <div class="relative flex-1">
             <svg class="w-4 h-4 text-dim absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="11" cy="11" r="8"/>
               <path d="m21 21-4.3-4.3"/>
@@ -937,6 +941,8 @@
       <div id="tagFilterRow" class="hidden flex flex-wrap items-center gap-1.5 mb-5" aria-label="Filter by tag"></div>
 
       <div id="articleList" class="space-y-3"></div>
+
+      <div id="siteShelf" class="hidden"></div>
 
       <div id="bookShelf" class="hidden">
         <div id="booksActions" class="flex flex-wrap gap-2 mb-6">
@@ -1290,9 +1296,10 @@
       </div>
 
       <div id="saveModeTabs" class="px-5 pt-4">
-        <div class="grid grid-cols-2 gap-1 p-1 rounded-lg subtle-bg">
+        <div class="grid grid-cols-3 gap-1 p-1 rounded-lg subtle-bg">
           <button id="modeUrlBtn" type="button" class="seg-btn active h-8 rounded-md text-xs font-medium">Fetch from URL</button>
           <button id="modePasteBtn" type="button" class="seg-btn h-8 rounded-md text-xs font-medium">Paste Article</button>
+          <button id="modeSiteBtn" type="button" class="seg-btn h-8 rounded-md text-xs font-medium">Keep as Site</button>
         </div>
       </div>
 
@@ -1312,6 +1319,7 @@
           <div id="fetchErrorBox" class="hidden rounded-lg p-3 text-xs border" style="background-color: var(--accent-soft); border-color: var(--quote-border); color: var(--text-primary);">
             <div id="fetchErrorText" class="mb-2"></div>
             <button id="switchToPasteBtn" type="button" class="font-semibold underline underline-offset-2">Paste the article text manually instead →</button>
+            <button id="switchToSiteBtn" type="button" class="block mt-2 font-semibold underline underline-offset-2">Keep the website in Sites instead</button>
           </div>
 
           <div class="flex items-center justify-end gap-2 pt-2">
@@ -1529,6 +1537,7 @@
 
   <script src="vendor/fflate.js"></script>
   <script src="cards.js"></script>
+  <script src="sites.js"></script>
   <script src="books-core.js"></script>
   <script>
     (function () {
@@ -2099,6 +2108,30 @@ Everything else can wait until you actually miss it. Starting with the basics en
         }, 1500));
       }
 
+      /* ---------------- Sites: websites to come back to (sites.js) ---------------- */
+
+      const siteShelf = document.getElementById('siteShelf');
+      const saveBtnLabel = document.getElementById('saveBtnLabel');
+      const sites = window.SteepSites({
+        root: siteShelf,
+        esc: escapeHtml,
+        toast: showToast,
+        urlKey,
+        domain: extractDomain,
+        tagList: parseTagList,
+        hash: window.SteepBooks.hash,
+        fetchSlow: fetchWithTimeout,
+        config: () => (isSyncConfigured() ? syncConfig : null),
+        readJson: ghGetJsonFile,
+        headers: getGitHubHeaders,
+        toBase64: utf8ToBase64,
+        ink: window.SteepCards.tile,
+        busy: () => syncState === 'syncing' || bookSyncing,
+        steepUrl: window.location.origin + window.location.pathname,
+        query: () => searchQuery,
+        changed: () => { if (!currentArticleId) renderLibrary(); }
+      });
+
       /* ---------------- From Your Margins & Random Article ---------------- */
 
       function getAllCachedHighlights() {
@@ -2168,6 +2201,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
       }
 
       function openRandomArticle() {
+        if (activeTab === 'sites') { sites.random(); return; }
         const baseList = activeTab === 'unread'
           ? articles.filter((a) => !a.archived)
           : articles.filter((a) => a.archived);
@@ -3899,6 +3933,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           markSyncSuccess();
           renderLibrary();
           if (!options.silent) showToast('Synced with GitHub');
+          sites.syncSoon(300);
           cacheUnreadArticlesOffline().then(takeFromKoreader);
         } catch (err) {
           markSyncError(err);
@@ -4208,12 +4243,20 @@ Everything else can wait until you actually miss it. Starting with the basics en
           document.getElementById(tabId).classList.toggle('active', activeTab === name);
           document.getElementById(tabId).setAttribute('aria-selected', String(activeTab === name));
         });
+        const onSites = activeTab === 'sites';
+        document.getElementById('sitesCount').textContent = String(sites.count());
+        document.getElementById('tabSites').classList.toggle('active', onSites);
+        document.getElementById('tabSites').setAttribute('aria-selected', String(onSites));
+        siteShelf.classList.toggle('hidden', !onSites);
         bookShelf.classList.toggle('hidden', !onBooks);
-        articleListEl.classList.toggle('hidden', onBooks);
+        articleListEl.classList.toggle('hidden', onBooks || onSites);
         randomArticleBtn.classList.toggle('hidden', onBooks);
         randomArticleBtn.classList.toggle('flex', !onBooks);
-        searchInput.placeholder = onBooks ? 'Search books and passages...' : 'Search saved articles...';
-        searchInput.setAttribute('aria-label', onBooks ? 'Search books and passages' : 'Search saved articles');
+        searchInput.placeholder = onSites ? 'Search sites...' : onBooks ? 'Search books and passages...' : 'Search saved articles...';
+        searchInput.setAttribute('aria-label', onSites ? 'Search sites' : onBooks ? 'Search books and passages' : 'Search saved articles');
+        randomArticleBtn.title = onSites ? 'Open a site you have not visited yet (R)' : 'Open a random article (R)';
+        randomArticleBtn.setAttribute('aria-label', onSites ? 'Open a random site' : 'Open a random article');
+        saveBtnLabel.textContent = onSites ? 'Add a Site' : 'Save Article';
 
         unreadCountEl.textContent = String(unreadItems.length);
         archivedCountEl.textContent = String(archivedItems.length);
@@ -4224,6 +4267,12 @@ Everything else can wait until you actually miss it. Starting with the basics en
         tabArchived.setAttribute('aria-selected', String(activeTab === 'archived'));
 
         renderMarginHighlightCard(false);
+        if (onSites) {
+          tagFilterRow.classList.add('hidden');
+          emptyStateEl.classList.add('hidden');
+          sites.render();
+          return;
+        }
         if (onBooks) {
           tagFilterRow.classList.add('hidden');
           renderShelf();
@@ -4738,6 +4787,13 @@ Everything else can wait until you actually miss it. Starting with the basics en
         } catch (err) {
           return;
         }
+        if (params.has('site')) {
+          try { window.history.replaceState(null, '', window.location.pathname + window.location.hash); } catch (err) { /* harmless */ }
+          activeTab = 'sites';
+          renderLibrary();
+          sites.receive({ url: params.get('site'), title: params.get('title'), about: params.get('about'), small: params.get('small') === '1' && Boolean(window.opener || window.name === 'steepSite') });
+          return;
+        }
         if (!['save', 'url', 'text', 'title'].some((k) => params.has(k))) return;
 
         const sharedText = params.get('text') || '';
@@ -4771,6 +4827,16 @@ Everything else can wait until you actually miss it. Starting with the basics en
         }
       }
 
+      let fetchTurn = 0;
+      function keepAsSite() {
+        const url = fetchUrlInput.value.trim();
+        fetchTurn++;
+        closeSaveModal();
+        activeTab = 'sites';
+        renderLibrary();
+        if (url) sites.receive({ url }); else sites.openAdd();
+      }
+
       async function handleFetchUrlSubmit(e) {
         e.preventDefault();
         const rawUrl = fetchUrlInput.value.trim();
@@ -4802,10 +4868,12 @@ Everything else can wait until you actually miss it. Starting with the basics en
         fetchSubmitBtn.disabled = true;
         fetchSubmitLabel.textContent = 'Extracting...';
 
+        const mine = ++fetchTurn;
         try {
           const parsed = await extractArticleFromUrl(normalizedUrl, (msg) => {
             fetchStatusHint.textContent = msg;
           });
+          if (mine !== fetchTurn) return; // kept as a site meanwhile
 
           const now = Date.now();
           const newArticle = {
@@ -5016,7 +5084,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
         showToast('Theme: ' + { light: 'Light', sepia: 'Sepia', dusk: 'Dim', dim: 'Kobo', dark: 'Dark' }[prefs.theme]);
       });
 
-      openSaveModalBtn.addEventListener('click', () => openSaveModal('url'));
+      const startSaving = () => (activeTab === 'sites' ? sites.openAdd() : openSaveModal('url'));
+      openSaveModalBtn.addEventListener('click', startSaving);
       emptySaveBtn.addEventListener('click', () => openSaveModal('url'));
 
       restoreSamplesBtn.addEventListener('click', () => {
@@ -5410,6 +5479,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
       closeSaveModalBtn.addEventListener('click', closeSaveModal);
       cancelUrlBtn.addEventListener('click', closeSaveModal);
       cancelPasteBtn.addEventListener('click', closeSaveModal);
+      document.getElementById('modeSiteBtn').addEventListener('click', keepAsSite);
+      document.getElementById('switchToSiteBtn').addEventListener('click', keepAsSite);
       modeUrlBtn.addEventListener('click', () => setSaveModalMode('url'));
       modePasteBtn.addEventListener('click', () => setSaveModalMode('paste'));
       switchToPasteBtn.addEventListener('click', () => {
@@ -5511,11 +5582,11 @@ Everything else can wait until you actually miss it. Starting with the basics en
             return;
           }
         }
-        const noModalOpen = !currentArticleId && bookModal.classList.contains('hidden') && saveModal.classList.contains('hidden') && syncModal.classList.contains('hidden') && deleteModal.classList.contains('hidden');
+        const noModalOpen = !currentArticleId && !sites.isOpen() && bookModal.classList.contains('hidden') && saveModal.classList.contains('hidden') && syncModal.classList.contains('hidden') && deleteModal.classList.contains('hidden');
         if (!isTyping && !e.metaKey && !e.ctrlKey && !e.altKey && noModalOpen) {
           if (e.key === 'n' || e.key === 'N') {
             e.preventDefault();
-            openSaveModal('url');
+            startSaving();
           } else if ((e.key === 'r' || e.key === 'R') && activeTab !== 'books' && activeTab !== 'kindle') {
             e.preventDefault();
             openRandomArticle();
@@ -6085,6 +6156,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         if (always !== true && Date.now() - lastLook < 45000) return;
         lastLook = Date.now();
         scheduleBookSync(0);
+        sites.syncSoon(600);
         takeFromKoreader().then(markNewcomers);
       }
       window.addEventListener('focus', lookForNews);
@@ -7953,6 +8025,11 @@ Everything else can wait until you actually miss it. Starting with the basics en
       }
 
       /* ----- Clicks ----- */
+      document.getElementById('tabSites').addEventListener('click', () => {
+        activeTab = 'sites';
+        renderLibrary();
+        sites.syncSoon(50);
+      });
       document.getElementById('tabBooks').addEventListener('click', () => {
         activeTab = 'books';
         renderLibrary();

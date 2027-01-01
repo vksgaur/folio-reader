@@ -1,4 +1,4 @@
-const CACHE_NAME = 'steep-app-v21';
+const CACHE_NAME = 'steep-app-v22';
 const APP_SHELL = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const APP_SHELL = [
   './vendor/fflate.js',
   './books-core.js',
   './cards.js',
+  './sites.js',
   './manifest.webmanifest',
   './favicon.svg',
   './favicon-32.png',

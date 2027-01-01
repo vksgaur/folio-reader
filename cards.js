@@ -446,5 +446,8 @@
     return close;
   }
 
-  window.SteepCards = { open, draw, tidy, loadType, INKS, inkForTitle, inkFromCover, shortTitle, realAuthor };
+  // A small square in a title's own colour, for lists
+  const tile = (title) => { const i = inkForTitle(title), p = palette(i, false); return { ground: p.cloth, type: p.onCloth }; };
+
+  window.SteepCards = { tile, open, draw, tidy, loadType, INKS, inkForTitle, inkFromCover, shortTitle, realAuthor };
 })();
