@@ -4431,6 +4431,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         libraryView.classList.remove('hidden');
         renderLibrary();
         window.scrollTo({ top: 0, behavior: 'instant' });
+        if (waitingForClose) { waitingForClose = false; lookForNews(true); }
       }
 
       function updateScrollProgress() {
@@ -4914,6 +4915,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
       randomArticleBtn.addEventListener('click', openRandomArticle);
 
       quickSyncBtn.addEventListener('click', () => {
+        lastLook = Date.now();
         pullFromGitHub({ silent: false, pushLocalIfMissing: false });
         scheduleBookSync(500);
       });
@@ -5960,6 +5962,51 @@ Everything else can wait until you actually miss it. Starting with the basics en
       const STORAGE_KOREADER_KEY = 'steep_koreader_seen_v1';
       let takingKoreader = false;
 
+      // Highlights can arrive on a device that does not have the book itself yet, so they get their place when it is opened
+      const leftoversTried = {};
+      function placeLeftovers(book) {
+        const left = (book.highlights || []).filter((h) => typeof h.chapter !== 'number');
+        const key = left.map((h) => h.id).join();
+        if (!left.length || leftoversTried[book.id] === key) return;
+        leftoversTried[book.id] = key;
+        if (!Books.placeHighlights(left, bookText.chapters)) return;
+        const now = Date.now();
+        left.forEach((h) => { if (typeof h.chapter === 'number') h.updatedAt = now; });
+        saveBook(book);
+      }
+
+      // Marks highlights that arrived while the book is open. The page does not move.
+      function markNewcomers() {
+        const book = currentBook;
+        if (!book || currentArticleId !== book.id || !bookText || bookChapter < 0 || noteEditorState) return;
+        const chosen = window.getSelection();
+        if (chosen && !chosen.isCollapsed) return; // in the middle of marking something: next time
+        placeLeftovers(book);
+        const fresh = (book.highlights || []).filter((h) => h.chapter === bookChapter && !orphanHighlightIds.has(h.id) && !getMarksFor(h.id).length);
+        if (!fresh.length) return;
+        const orphans = orphanHighlightIds;
+        applyHighlights({ kind: 'book', highlights: fresh });
+        orphans.forEach((id) => orphanHighlightIds.add(id));
+        updateHighlightsCount(book);
+        renderHighlightsList();
+        scheduleMarginLayout();
+      }
+
+      // Steep left open in a tab looks for news when you come back to it, and every two minutes while it is in view
+      let lastLook = Date.now();
+      function lookForNews(always) {
+        if (document.hidden || !isSyncConfigured() || !navigator.onLine || syncState === 'syncing') return;
+        if (always !== true && Date.now() - lastLook < 45000) return;
+        lastLook = Date.now();
+        scheduleBookSync(0);
+        takeFromKoreader().then(markNewcomers);
+      }
+      window.addEventListener('focus', lookForNews);
+      document.addEventListener('visibilitychange', lookForNews);
+      setInterval(lookForNews, 120000);
+
+      let waitingForClose = false; // news for an article that is open on the screen
+
       async function takeFromKoreader() {
         if (takingKoreader || !isSyncConfigured() || !navigator.onLine) return;
         takingKoreader = true;
@@ -5978,7 +6025,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
             const doc = await ghGetBookJson('koreader/' + id + '.json');
             if (!doc) continue;
             const added = doc.kind === 'article' ? await takeKoreaderArticle(doc, finished) : await takeKoreaderBook(doc);
-            if (added === null) continue; // open on the screen, or not loaded yet: next time
+            if (added === null) { waitingForClose = true; continue; } // open on the screen, or not loaded yet: next time
             if (added) { count += added; titles.push(doc.title || 'Untitled'); }
             seen[id] = mark;
             try { localStorage.setItem(STORAGE_KOREADER_KEY, JSON.stringify(seen)); } catch (err) { /* looked at again next time */ }
@@ -6083,7 +6130,6 @@ Everything else can wait until you actually miss it. Starting with the basics en
           for (let i = 0; i < 200 && bookSyncing && !onShelf(); i++) await new Promise((r) => setTimeout(r, 300));
         }
         const old = (doc.book && shelfBooks().find((b) => b.id === doc.book)) || matchBook(title, doc.author || '');
-        if (old && currentArticleId === old.id) return null;
         const book = old || newBook(title, doc.author || '');
         const added = Books.takeKoreader(book, doc.highlights, Date.now());
         if (!added) {
@@ -6096,6 +6142,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           if (file) Books.placeHighlights(book.highlights, file.parsed.chapters);
         }
         saveBook(book);
+        if (currentBook === book) markNewcomers();
         return added;
       }
 
@@ -6144,6 +6191,8 @@ Everything else can wait until you actually miss it. Starting with the basics en
             showToast(err.message || 'This book could not be opened on this device.');
           }
         }
+
+        if (bookText) placeLeftovers(book);
 
         const passage = passageId && (book.highlights || []).find((h) => h.id === passageId);
         if (!bookText || (passage && typeof passage.chapter !== 'number')) {
@@ -7802,6 +7851,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           }
           noteBookSync('');
           if (changedHere && !currentArticleId) renderLibrary();
+          if (changedHere) markNewcomers();
         } catch (err) {
           const left = books.some((b) => b.dirty);
           noteBookSync(left ? 'Some book changes are saved on this device but not on GitHub yet. Steep will try again.' : '');
