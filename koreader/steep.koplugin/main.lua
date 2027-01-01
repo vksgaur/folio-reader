@@ -194,7 +194,8 @@ function Steep:passages(annotations)
                 was = from_steep and { text = clean(a.steep_text), note = clean(a.steep_note) } or nil,
                 text = text,
                 note = note ~= "" and note or nil,
-                color = str(a.color) ~= "" and a.color or nil,
+                -- Steep keeps its own colour, whatever shade this screen needs
+                color = from_steep and a.steep_color or str(a.color) ~= "" and a.color or nil,
                 chapter = str(a.chapter) ~= "" and clean(a.chapter) or nil,
                 page = tonumber(a.pageref) or tonumber(a.pageno) or nil,
                 when = milliseconds(a.datetime),
@@ -562,6 +563,32 @@ end
 
 local COLORS = { yellow = "yellow", green = "green", blue = "blue", pink = "purple" }
 
+-- On a black and white screen KOReader darkens the text behind a colour, and blue, green and pink become
+-- hard to read through. "gray" is the light shade it uses there for its own highlights.
+local function shade(color)
+    if Device.screen:isColorEnabled() then return color end
+    return "gray"
+end
+
+-- Passages placed by versions before 1.5 still have their colour. Each is changed once, so a colour you choose here stays
+function Steep:lightenMarks()
+    local ui, changed = self.ui, {}
+    if not (ui.document and ui.annotation and ui.annotation.annotations) then return end
+    for __, a in ipairs(ui.annotation.annotations) do
+        if a.steep and a.drawer and not a.steep_color then
+            a.steep_color = str(a.color) ~= "" and a.color or "yellow"
+            if a.color ~= shade(a.steep_color) then
+                a.color = shade(a.steep_color)
+                changed[#changed + 1] = a
+            end
+        end
+    end
+    if #changed > 0 then
+        ui:handleEvent(Event:new("AnnotationsModified", changed))
+        UIManager:setDirty(ui.dialog or "all", "ui")
+    end
+end
+
 --- Puts Steep's highlights into the book that is open.
 -- KOReader's record of the book remembers which were placed, so one that you delete here stays away.
 function Steep:placeMarks()
@@ -662,7 +689,8 @@ function Steep:placeMarks()
                 note = note,
                 datetime = datetime,
                 drawer = ui.view.highlight.saved_drawer or "lighten",
-                color = COLORS[h.color] or "yellow",
+                color = shade(COLORS[h.color] or "yellow"),
+                steep_color = COLORS[h.color] or "yellow",
                 chapter = ui.toc:getTocTitleByPage(from),
                 steep = h.id, steep_text = text, steep_note = note,
             }
@@ -704,7 +732,10 @@ function Steep:placeSoon()
         UIManager:scheduleIn(5, function() self:placeSoon() end)
         return
     end
-    self:run(true, function() self:placeMarks() end)
+    self:run(true, function()
+        self:lightenMarks()
+        self:placeMarks()
+    end)
 end
 
 -- Remembers what was marked here, so that a passage you delete is not taken for one still to come
