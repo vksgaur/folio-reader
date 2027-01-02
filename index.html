@@ -3156,6 +3156,12 @@ Everything else can wait until you actually miss it. Starting with the basics en
           title: item.title,
           author: item.author || (item.kind === 'book' ? '' : item.source),
           cover: item.cover,
+          book: item.kind === 'book',
+          names: item.card, // the book's name and writer as you corrected them
+          onNames: (names) => {
+            item.card = names; // null, not absent: an absent one would come back from another device
+            persistArticleChange(item, 'Card names for: ' + item.title);
+          },
           context: () => cardContext(item, h),
           toast: showToast,
           onShared: () => {
@@ -3569,7 +3575,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
           content: article.content || '',
           tags: Array.isArray(article.tags) ? article.tags : [],
           highlights: Array.isArray(article.highlights) ? article.highlights : []
-        }, article.removed ? { removed: article.removed } : null);
+        }, article.removed ? { removed: article.removed } : null, 'card' in article ? { card: article.card } : null);
       }
 
       function isSyncConfigured() {
@@ -3762,6 +3768,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
                 if (Array.isArray(remoteArticle.data.highlights)) {
                   target.highlights = remoteArticle.data.highlights;
                   if (remoteArticle.data.removed) target.removed = remoteArticle.data.removed;
+                  if ('card' in remoteArticle.data) target.card = remoteArticle.data.card;
                   if (target.highlights.length > 0) loadedAny = true;
                 }
                 saveToStorage(STORAGE_ARTICLES_KEY, articles);
@@ -3801,6 +3808,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
                   if (Array.isArray(remoteArticle.data.highlights)) {
                     target.highlights = remoteArticle.data.highlights;
                     if (remoteArticle.data.removed) target.removed = remoteArticle.data.removed;
+                    if ('card' in remoteArticle.data) target.card = remoteArticle.data.card;
                     if (target.highlights.length > 0) loadedHighlights = true;
                   }
                   saveToStorage(STORAGE_ARTICLES_KEY, articles);
@@ -3896,6 +3904,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
               tags: Array.isArray(rItem.tags) ? rItem.tags : [],
               highlights: local && Array.isArray(local.highlights) ? local.highlights : [],
               ...(local && local.removed ? { removed: local.removed } : null),
+              ...(local && 'card' in local ? { card: local.card } : null),
               highlightCount: rItem.highlightCount || 0,
               content: useLocalContent ? local.content : ''
             });
@@ -4485,6 +4494,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
               if (Array.isArray(remoteArticle.data.highlights)) {
                 article.highlights = remoteArticle.data.highlights;
                 if (remoteArticle.data.removed) article.removed = remoteArticle.data.removed;
+                if ('card' in remoteArticle.data) article.card = remoteArticle.data.card;
               }
               saveToStorage(STORAGE_ARTICLES_KEY, articles);
               if (currentArticleId === article.id) {
@@ -6260,7 +6270,7 @@ Everything else can wait until you actually miss it. Starting with the basics en
         if (there && there.content && (!article.content || (there.updatedAt || 0) >= (article.updatedAt || 0))) {
           article.content = there.content;
           article.highlights = Array.isArray(there.highlights) ? there.highlights : [];
-          if (there.removed) article.removed = there.removed;
+          if (there.removed) article.removed = there.removed; if ('card' in there) article.card = there.card;
         }
         if (!article.content) return null;
         const added = Books.takeKoreader(article, doc.highlights, Date.now());

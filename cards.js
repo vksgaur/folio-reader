@@ -51,6 +51,14 @@
     { id: 'bottle', name: 'Bottle green', L: 0.38, C: 0.075, H: 163 }, { id: 'haldi', name: 'Haldi', L: 0.79, C: 0.155, H: 80 },
     { id: 'peacock', name: 'Peacock', L: 0.45, C: 0.09, H: 218 }, { id: 'jamun', name: 'Jamun', L: 0.34, C: 0.105, H: 335 }, { id: 'slate', name: 'Slate', L: 0.35, C: 0.018, H: 250 }
   ];
+  // Soft grounds with dark type. "deep" is how strong the same hue is where it has to be read
+  const SOFTS = [
+    { id: 'white', name: 'White', L: 0.985, C: 0.003, H: 90, deep: 0.02 }, { id: 'ivory', name: 'Ivory', L: 0.95, C: 0.024, H: 92, deep: 0.055 },
+    { id: 'sepia', name: 'Sepia', L: 0.875, C: 0.05, H: 78, deep: 0.075 }, { id: 'peach', name: 'Peach', L: 0.9, C: 0.04, H: 55, deep: 0.1 },
+    { id: 'rose', name: 'Rose', L: 0.89, C: 0.031, H: 14, deep: 0.1 }, { id: 'lavender', name: 'Lavender', L: 0.88, C: 0.032, H: 300, deep: 0.1 },
+    { id: 'sky', name: 'Sky', L: 0.895, C: 0.031, H: 236, deep: 0.09 }, { id: 'pista', name: 'Pistachio', L: 0.9, C: 0.042, H: 142, deep: 0.075 }, { id: 'butter', name: 'Butter', L: 0.93, C: 0.062, H: 97, deep: 0.08 }
+  ];
+  const soften = (ink) => ({ id: 'soft-' + ink.id, name: ink.id === 'cover' ? 'From the cover, soft' : 'Soft ' + ink.name.toLowerCase(), L: 0.89, C: clamp(ink.C * 0.3, 0.006, 0.042), H: ink.H, deep: clamp(ink.C, 0.015, 0.1) });
   const inkForTitle = (title) => { let n = 7; for (const ch of String(title)) n = (n * 31 + ch.codePointAt(0)) >>> 0; return INKS[n % INKS.length]; };
 
   // The colour a cover is remembered by: its most present real colour, made deep enough to carry a title
@@ -82,6 +90,14 @@
     });
   }
   function palette(ink, dark) {
+    if (ink.deep) {
+      const { L, C, H, deep } = ink, text = oklch(0.3, deep * 0.62, H);
+      return {
+        cloth: oklch(L, C, H), onCloth: text, onClothSoft: oklch(0.43, deep * 0.8, H), band: oklch(0.36, deep * 0.8, H, 0.34),
+        paper: dark ? oklch(0.215, 0.014, H) : oklch(Math.min(0.99, Math.max(0.972, L + 0.03)), C * 0.24, H), ink: dark ? oklch(0.905, 0.012, H) : oklch(0.25, deep * 0.4, H), faint: dark ? oklch(0.905, 0.012, H, 0.3) : oklch(0.25, deep * 0.4, H, 0.3),
+        accent: dark ? oklch(0.82, clamp(deep, 0.02, 0.09), H) : oklch(0.45, deep, H), mark: dark ? oklch(0.42, clamp(deep, 0.025, 0.08), H) : oklch(Math.min(L, 0.91), Math.max(C * 1.15, 0.014), H), fold: dark ? 'rgba(0,0,0,0.34)' : oklch(0.3, deep * 0.5, H, 0.17)
+      };
+    }
     const { L, C, H } = ink, bright = L > 0.66, t = Math.min(C, 0.16) / 0.16;
     return {
       cloth: oklch(L, C, H), onCloth: bright ? oklch(0.22, 0.04, H) : oklch(0.965, 0.018 * t, H), onClothSoft: bright ? oklch(0.22, 0.04, H, 0.72) : oklch(0.965, 0.018 * t, H, 0.76), band: bright ? oklch(0.22, 0.04, H, 0.4) : oklch(0.96, 0.03 * t, H, 0.42),
@@ -139,13 +155,69 @@
     if (x.measureText(text).width > width) { while (text.length > 4 && x.measureText(text + '…').width > width) text = text.slice(0, -1).trimEnd(); text = text.replace(/[\s,'‘“(:-]+$/, '') + '…'; }
     return { text, size };
   }
-  // What a reader would call the book: no "(Hindi Edition)", and no subtitle that runs on
+  /* ---------- Names. A downloaded file often carries the website, the publisher, the year and the writer in its title ---------- */
+  const SHOP = 'z-?lib(?:rary)?|1lib|libgen|library genesis|oceanofpdf|pdfdrive|pdfroom|anna.?s archive|epubdrive|ebookelo|dokumen|vdoc|allbookserve|bookszone|archive|scribd|mindlily';
+  const SITE = new RegExp('(?:www\\.)?(?:' + SHOP + ')(?:\\.[a-z]{2,4}){0,2}', 'i');
+  const lettersIn = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[\p{L}\p{M}]+/gu) || [];
+  // Whether the words are the writer's name, in any order: "Dubey, Divya Prakash", "Jeffers"
+  function isWriter(part, author) {
+    const a = new Set(lettersIn(author)), p = lettersIn(part).filter((w) => !/^(and|by|translation|translator|editor|ed)$/.test(w));
+    if (!a.size || !p.length || p.length > 14) return false;
+    const hits = p.filter((w) => a.has(w)), all = new Set(hits);
+    return hits.some((w) => w.length > 2) && (hits.length === p.length || (all.size === a.size && hits.length >= 2) || (a.size === 1 && hits.length === 1 && p.length <= 6 && /[,_;]/.test(part)));
+  }
+  // "( … )" at the very end, with any brackets inside it
+  function lastBracket(t) {
+    if (!/\)$/.test(t)) return null;
+    for (let i = t.length - 1, n = 0; i >= 0; i--) { if (t[i] === ')') n++; else if (t[i] === '(' && --n === 0) return { rest: t.slice(0, i).trim(), inside: t.slice(i + 1, -1).trim() }; }
+    return null;
+  }
+  const EDITION = /\s*[-,]?\s*\b(?:(?:revised|updated|expanded|illustrated|annotated|anniversary|international|new|first|second|third|fourth|fifth|\d+(?:st|nd|rd|th))(?:\s+and\s+|\s+|\s*&\s*))+(?:edition|edn?)\b\.?/i;
+  function realAuthor(a) {
+    let t = String(a || '').trim();
+    if (/@|^(unknown|un-?named|unnamed|na|n\/a|anonymous|author|admin|user|calibre)$/i.test(t) || SITE.test(t) || /\b(?:www\.|\.com\b|\.org\b)/i.test(t)) return '';
+    t = t.replace(/_/g, ' ').replace(/,?\s*\(?\b1\d{3}\s*[-–]\s*(?:\d{4})?\)?\.?$/, '').replace(/,\s*(?:M\.?D\.?|Ph\.?D\.?)$/i, '').replace(/(?:,| and| &)\s+[^,]*\b(?:press|publications?|publishers?|publishing)$/i, '').trim();
+    const turn = /^([^\s,]+),\s*([^,]+)$/.exec(t); // "Guha, Ramachandra"
+    if (turn && !/\s(?:and|&)\s/.test(turn[2]) && turn[2].split(/\s+/).length < 4) t = turn[2] + ' ' + turn[1];
+    if (/[A-Z]{3}/.test(t) && t === t.toUpperCase()) t = t.toLowerCase().replace(/(^|[\s.-])(\p{L})/gu, (m, x, y) => x + y.toUpperCase());
+    return t.replace(/\s+/g, ' ');
+  }
+  // What a reader would call the book, and who wrote it
+  function cleanNames(title, author) {
+    const given = String(title || '').trim();
+    let t = given, who = realAuthor(author), file = false;
+    t = t.replace(/(^|\s)(\p{Lu})_(?=\s)/gu, '$1$2.').replace(/\.(?:epub|pdf|mobi|azw3?)$/i, '').replace(/\s*\(\d\)$/, '');
+    const joined = /_/.test(t) && !/\s/.test(t); // a file name, with _ for every space
+    if (new RegExp('^_*' + SITE.source + '[_\\s-]+', 'i').test(t)) { t = t.replace(new RegExp('^_*' + SITE.source + '[_\\s-]+', 'i'), ''); file = true; }
+    if (joined) { t = t.replace(/__+/g, ': ').replace(/_/g, ' ').trim(); file = true; }
+    for (let b; (b = lastBracket(t)) && b.rest && SITE.test(b.inside) && b.inside.length < 40;) { t = b.rest; file = true; }
+    const tail = new RegExp('\\s*(?:-+|\\||\\[)\\s*' + SITE.source + '\\]?$', 'i'); if (tail.test(t)) { t = t.replace(tail, '').trim(); file = true; }
+    // "(2012_2017, Random House)" and, before it, "-Penguin Books"
+    const year = /\s*\((?:1[5-9]|20)\d\d(?:_\d{4})?(?:,[^()]*)?\)$/;
+    if (year.test(t) && t.replace(year, '').length > 3) { t = t.replace(year, ''); const p = /\s?-\s?(\p{Lu}[^-_]{2,60})$/u.exec(t); if (/ - /.test(t) && p && t.indexOf(' - ') < p.index) t = t.slice(0, p.index); file = true; }
+    // The writer, in brackets or after a dash or an underscore, at either end
+    const b = lastBracket(t);
+    if (b && b.rest && (isWriter(b.inside, who) || (file && !who && !/edition|hindi|book \d/i.test(b.inside)))) { if (!who) who = realAuthor(b.inside.replace(/\s*\[.*$/, '')); t = b.rest; }
+    const end = /^(.{2,}?)(?:\s+--\s+|\s+[-–]\s+|_\s?)([^_]+)$/.exec(t), ends = t.lastIndexOf(' - ') > 0 ? [t.slice(0, t.lastIndexOf(' - ')), t.slice(t.lastIndexOf(' - ') + 3)] : end && [end[1], end[2]];
+    const dashes = /^(.{2,}?)\s+--\s+(.+)$/.exec(t), surnameOnly = (p) => !file && lettersIn(p).length < lettersIn(who).length; // "Gandhi - A Life" is a title
+    const start = /^(.{2,90}?)\s+-\s+(.{2,})$/.exec(t);
+    if (dashes && isWriter(dashes[2], who)) t = dashes[1];
+    else if (start && isWriter(start[1], who) && !surnameOnly(start[1])) t = start[2];
+    else if (ends && isWriter(ends[1], who) && !surnameOnly(ends[1])) t = ends[0];
+    else if (end && isWriter(end[2], who) && !surnameOnly(end[2])) t = end[1];
+    else if (ends && joined && !who && ends[1].split(/\s+/).length < 5) { who = realAuthor(ends[1]); t = ends[0]; }
+    t = t.replace(/\s*_\s+/g, ': ').replace(/_/g, ' ');
+    // What the shop added
+    t = t.replace(/\s*\((?:[^()]*(?:edition|hindi|quick reads|guides?|\bbook \d+)[^()]*|vintage|picador|penguin[^()]*|harper[^()]*)\)/gi, '').replace(EDITION, '');
+    t = t.replace(/\s+([:,])/g, '$1').replace(/\s+/g, ' ').replace(/^[\s:,-]+|[\s:,_-]+$/g, '');
+    return { title: t || given, author: who };
+  }
+  // Short enough for a spine: without a subtitle that runs on
   function shortTitle(title) {
-    let t = String(title || '').replace(/\s*\((?:[^()]*(?:edition|hindi|quick reads|guides?)[^()]*)\)/gi, '').trim() || String(title || '');
+    let t = String(title || '');
     if (t.length > 34) { const cut = t.split(/\s*[:|।]\s+|\s+:\s*|\s*\|\s*/)[0]; if (cut.length >= 4) t = cut; }
     return t.trim();
   }
-  const realAuthor = (a) => (/@|^(unknown|na|n\/a|anonymous)$/i.test(String(a || '').trim()) ? '' : String(a || '').trim());
 
   // Without footnote numbers, or a quotation mark whose partner was left behind in the book
   function tidy(text) {
@@ -315,7 +387,8 @@
     .cm-looks [aria-pressed="true"] canvas { outline: 3px solid var(--accent); }
     .cm-inks { display: flex; flex-wrap: wrap; gap: 9px; }
     .cm .cm-inks button { width: 34px; height: 34px; border-radius: 3px; }
-    .cm-inks [aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--accent); }
+    .cm .cm-inks button { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.13); }
+    .cm .cm-inks [aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--accent); }
     .cm-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; }
     .cm .cm-seg button { min-height: 38px; font-size: 13px; }
     .cm .cm-seg button + button { border-left: 1px solid var(--border-color); }
@@ -326,6 +399,10 @@
     .cm summary { font-size: 13px; font-weight: 600; color: var(--text-secondary); cursor: pointer; padding: 6px 0; }
     .cm textarea, .cm input[type="text"] { box-sizing: border-box; width: 100%; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-page); color: var(--text-primary); font: 16px/1.5 Georgia, "Steep Devanagari Serif", serif; padding: 9px 11px; margin-bottom: 12px; }
     .cm input[type="text"] { font: 16px Inter, "Steep Devanagari Sans", sans-serif; }
+    .cm input#cmBook { margin-bottom: 8px; }
+    .cm input#cmAuthor { margin-bottom: 6px; }
+    .cm-hint { font-size: 12.5px; line-height: 1.45; color: var(--text-muted); margin: 0; }
+    .cm .cm-hint button { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; padding: 2px 0; }
     .cm-warn { font-size: 13px; line-height: 1.45; margin: 0 0 12px; color: var(--accent); }
     .cm-do { display: flex; gap: 8px; padding: 12px 18px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border-color); }
     .cm .cm-do button { flex: 1; min-height: 44px; border-radius: 9px; border: 1px solid var(--border-color); font-size: 14px; font-weight: 600; white-space: nowrap; padding: 0 10px; }
@@ -347,9 +424,14 @@
     if (!LOOKS[s.look]) s.look = 'spine';
     if (!SIZES[s.size]) s.size = 'portrait';
     const original = tidy(o.text);
-    const card = { text: original, title: shortTitle(o.title), author: realAuthor(o.author), before: '', after: '' };
-    const own = inkForTitle(o.title);
-    let ink = own, fromCover = null, file = null, turn = 0, closed = false;
+    // As Steep would have them. An article's title comes from its page and needs no cleaning
+    const given = o.book ? cleanNames(o.title, o.author) : { title: o.title, author: String(o.author || '').trim() };
+    const plain = { t: shortTitle(given.title), a: given.author };
+    const card = { text: original, title: o.names ? o.names.t : plain.t, author: o.names ? o.names.a : plain.a, before: '', after: '' };
+    let known = { t: card.title, a: card.author };
+    // A book keeps its own colour, deep or soft, whichever kind you chose last
+    const own = inkForTitle(o.title), usual = (i) => (s.soft ? soften(i) : i);
+    let ink = usual(own), picked = false, fromCover = null, file = null, turn = 0, closed = false;
 
     const box = document.createElement('div');
     box.className = 'cm'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'cmTitle');
@@ -359,13 +441,16 @@
       <div class="cm-side"><div class="cm-options">
         <p class="cm-warn" role="status" hidden></p>
         <fieldset><legend>Style</legend><div class="cm-looks">${Object.keys(LOOKS).map((k) => `<button type="button" data-look="${k}"><canvas aria-hidden="true"></canvas>${LOOKS[k][0]}</button>`).join('')}</div></fieldset>
-        <fieldset><legend>Colour</legend><div class="cm-inks"></div><label class="cm-check" style="margin-top:8px"><input type="checkbox" data-dark> Dark paper</label></fieldset>
+        <fieldset><legend>Book and writer</legend>
+          <input type="text" id="cmBook" autocomplete="off" aria-label="Book" placeholder="Book">
+          <input type="text" id="cmAuthor" autocomplete="off" aria-label="Writer" placeholder="Writer">
+          <p class="cm-hint"><span data-names></span> <button type="button" data-plain hidden>Undo my changes</button></p></fieldset>
+        <fieldset><legend>Soft colours</legend><div class="cm-inks" data-soft></div></fieldset>
+        <fieldset><legend>Deep colours</legend><div class="cm-inks" data-deep></div><label class="cm-check" style="margin-top:8px"><input type="checkbox" data-dark> Dark paper</label></fieldset>
         <fieldset><legend>Size</legend><div class="cm-seg">${Object.keys(SIZES).map((k) => `<button type="button" data-size="${k}">${SIZES[k].name}</button>`).join('')}</div></fieldset>
         <label class="cm-check" ${o.note ? '' : 'hidden'} style="margin-bottom:14px"><input type="checkbox" data-note> Show my note</label>
-        <details><summary>Edit the words</summary>
+        <details><summary>Edit the passage, add your name</summary>
           <label class="cm-l" for="cmText">Passage</label><textarea id="cmText" rows="5"></textarea>
-          <label class="cm-l" for="cmBook">Book</label><input type="text" id="cmBook" autocomplete="off">
-          <label class="cm-l" for="cmAuthor">Writer</label><input type="text" id="cmAuthor" autocomplete="off">
           <label class="cm-l" for="cmSign">Your name or handle</label><input type="text" id="cmSign" autocomplete="off" maxlength="40" placeholder="Leave empty for none">
         </details>
       </div><div class="cm-do"><button type="button" class="cm-main" data-do="share">Share</button><button type="button" data-do="save">Save image</button><button type="button" data-do="copy">Copy</button></div></div>`;
@@ -379,9 +464,20 @@
     if (!canShare) $('[data-do="save"]').classList.add('cm-main');
 
     const spec = (look, size) => ({ look, size, ink, dark: s.dark, text: card.text || ' ', title: card.title, author: card.author, sign: (s.sign || '').trim(), note: o.note && s.note ? o.note.trim() : '', before: card.text === original ? card.before : '', after: card.text === original ? card.after : '' });
+    const choices = () => { const mine = fromCover || own; return { soft: [soften(mine)].concat(SOFTS), deep: (fromCover ? [fromCover] : []).concat(INKS) }; };
     function inks() {
-      const list = (fromCover ? [fromCover] : []).concat(INKS);
-      $('.cm-inks').innerHTML = list.map((i) => `<button type="button" data-ink="${i.id}" aria-label="${i.name}" title="${i.name}" aria-pressed="${i.id === ink.id}" style="background:${oklch(i.L, i.C, i.H)}"></button>`).join('');
+      const all = choices();
+      ['soft', 'deep'].forEach((k) => { $('[data-' + k + ']').innerHTML = all[k].map((i) => `<button type="button" data-ink="${i.id}" aria-label="${i.name}" title="${i.name}" aria-pressed="${i.id === ink.id}" style="background:${oklch(i.L, i.C, i.H)}"></button>`).join(''); });
+    }
+    function names() {
+      const mine = card.title !== plain.t || card.author !== plain.a;
+      $('[data-plain]').hidden = !mine;
+      $('[data-names]').textContent = mine ? 'Steep will use this on every card from here.' : 'Change them if anything extra has slipped in.';
+    }
+    function keepNames() {
+      if (card.title === known.t && card.author === known.a) return;
+      known = { t: card.title, a: card.author };
+      if (o.onNames) o.onNames(card.title === plain.t && card.author === plain.a ? null : known);
     }
     async function render() {
       const mine = ++turn;
@@ -394,7 +490,7 @@
       $('[data-dark]').parentNode.hidden = s.look === 'poster';
       box.querySelectorAll('[data-size]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.size === s.size)));
       warn.hidden = fits;
-      warn.textContent = fits ? '' : 'This passage is too long for the card, so part of it is cut off. ' + (s.size === 'story' ? 'Shorten it under “Edit the words”.' : 'Choose Story, or shorten it under “Edit the words”.');
+      warn.textContent = fits ? '' : 'This passage is too long for the card, so part of it is cut off. ' + (s.size === 'story' ? 'Shorten it under “Edit the passage”.' : 'Choose Story, or shorten it under “Edit the passage”.');
       // Ready before the button is pressed: a phone allows sharing only straight after a tap
       big.toBlob((blob) => {
         if (mine !== turn || !blob) return;
@@ -402,8 +498,8 @@
         file = new File([blob], name + '.png', { type: 'image/png' });
       }, 'image/png');
     }
-    const change = (part) => { Object.assign(s, part); keep({ look: s.look, size: s.size, dark: s.dark, sign: s.sign, note: s.note }); render(); };
-    function close() { if (closed) return; closed = true; document.removeEventListener('keydown', keys, true); document.documentElement.style.overflow = ''; box.remove(); if (was && was.focus) was.focus({ preventScroll: true }); }
+    const change = (part) => { Object.assign(s, part); keep({ look: s.look, size: s.size, dark: s.dark, sign: s.sign, note: s.note, soft: s.soft }); render(); };
+    function close() { if (closed) return; closed = true; keepNames(); document.removeEventListener('keydown', keys, true); document.documentElement.style.overflow = ''; box.remove(); if (was && was.focus) was.focus({ preventScroll: true }); }
     function keys(e) {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
       if (e.key === 'Tab') {
@@ -414,6 +510,7 @@
     }
     const done = (how, words) => { o.onShared && o.onShared(how); if (words) o.toast && o.toast(words); };
     async function act(how) {
+      keepNames();
       if (!file) { o.toast && o.toast('The card is still being drawn. Try again in a moment.'); return; }
       if (how === 'share') {
         try { await navigator.share({ files: [file] }); done('share', 'Card shared'); } catch (err) { if (err.name !== 'AbortError') o.toast && o.toast('Sharing did not work here. Use Save image instead.'); }
@@ -428,7 +525,8 @@
       if ('x' in b.dataset) close();
       else if (b.dataset.look) change({ look: b.dataset.look });
       else if (b.dataset.size) change({ size: b.dataset.size });
-      else if (b.dataset.ink) { ink = b.dataset.ink === 'cover' ? fromCover : INKS.find((i) => i.id === b.dataset.ink); inks(); render(); }
+      else if (b.dataset.ink) { const all = choices(), soft = Boolean(b.closest('[data-soft]')); ink = all[soft ? 'soft' : 'deep'].find((i) => i.id === b.dataset.ink); picked = true; inks(); $('[data-ink="' + ink.id + '"]').focus({ preventScroll: true }); change({ soft }); }
+      else if ('plain' in b.dataset) { $('#cmBook').value = card.title = plain.t; $('#cmAuthor').value = card.author = plain.a; names(); change({}); $('#cmBook').focus(); }
       else if (b.dataset.do) act(b.dataset.do);
     });
     box.addEventListener('change', (e) => { if ('dark' in e.target.dataset) change({ dark: e.target.checked }); if ('note' in e.target.dataset) change({ note: e.target.checked }); });
@@ -436,12 +534,12 @@
     box.addEventListener('input', (e) => {
       const id = e.target.id; if (!/^cm(Text|Book|Author|Sign)$/.test(id)) return;
       if (id === 'cmText') card.text = e.target.value.trim(); else if (id === 'cmBook') card.title = e.target.value.trim(); else if (id === 'cmAuthor') card.author = e.target.value.trim(); else s.sign = e.target.value;
-      file = null; clearTimeout(typing); typing = setTimeout(() => change({}), 250);
+      names(); file = null; clearTimeout(typing); typing = setTimeout(() => change({}), 250);
     });
     document.addEventListener('keydown', keys, true);
     document.documentElement.style.overflow = 'hidden';
-    document.body.appendChild(box); inks(); render(); $('[data-x]').focus({ preventScroll: true });
-    inkFromCover(o.cover).then((c) => { if (c && !closed) { fromCover = c; if (ink === own) ink = c; inks(); render(); } });
+    document.body.appendChild(box); names(); inks(); render(); $('[data-x]').focus({ preventScroll: true });
+    inkFromCover(o.cover).then((c) => { if (c && !closed) { fromCover = c; if (!picked) ink = usual(c); inks(); render(); } });
     if (o.context) Promise.resolve(o.context()).then((c) => { if (c && !closed) { card.before = c.before || ''; card.after = c.after || ''; render(); } }).catch(() => {});
     return close;
   }
@@ -449,5 +547,5 @@
   // A small square in a title's own colour, for lists
   const tile = (title) => { const i = inkForTitle(title), p = palette(i, false); return { ground: p.cloth, type: p.onCloth }; };
 
-  window.SteepCards = { tile, open, draw, tidy, loadType, INKS, inkForTitle, inkFromCover, shortTitle, realAuthor };
+  window.SteepCards = { tile, open, draw, cleanNames, soften, SOFTS, tidy, loadType, INKS, inkForTitle, inkFromCover, shortTitle, realAuthor };
 })();
